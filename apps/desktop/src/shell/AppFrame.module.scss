@@ -1,0 +1,38 @@
+.shell {
+  --app-edge: 8px;
+  --app-page-gutter: 24px;
+  --app-page-padding: var(--app-page-gutter);
+  --app-page-max-width: 1280px;
+  /* 统一的内容边界偏移：顶栏、接入切换带、页面标题、动作区和正文卡片共同遵守这一条对齐线。 */
+  --app-shell-inset: max(var(--app-page-padding), calc((100% - var(--app-page-max-width)) / 2));
+  --app-dock-clearance: 100px;
+  --app-title-band: 48px;
+  --app-title-band-gap: var(--oa-space-4);
+  --app-content-left: 0px;
+  --window-safe-top: var(--window-header-height);
+  --window-menu-top: var(--window-safe-top);
+  --window-corner-safe-bottom: 0px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--oa-ambient-glow), var(--vscode-editor-background);
+}
+
+.windows {
+  --window-corner-safe-bottom: 6px;
+}
+
+/* 普通浏览器调试/访问模式无需 32px 原生窗口标题栏占位，消除顶部多余留白。 */
+.browserMode {
+  --window-header-height: 0px;
+  --window-safe-top: 0px;
+  --window-menu-top: 0px;
+}
+
+@media (max-width: 767px) {
+  .shell {
+    --app-page-gutter: 16px;
+    --app-dock-clearance: 76px;
+  }
+}

@@ -1,0 +1,666 @@
+//! Executes one logical round of Tool calls and results.
+use std::collections::HashSet;
+use std::time::Duration;
+
+use tokio_util::sync::CancellationToken;
+
+use crate::{
+    model::{
+        normalize_tool_name, CheckpointId, PreparedRun, ToolCall, ToolResult, ToolRoundAssistant,
+        ToolRoundId,
+    },
+    store::Store,
+};
+
+use super::{
+    CommitBarrier, CommitCause, MessageBatch, MessagesCommitted, RunCommand, RunEvent, RunFailure,
+    RunOutcome, RunPort,
+};
+
+/// 快速本地只读/编辑工具的超时上限（2 分钟）。
+const FAST_LOCAL_TOOL_TIMEOUT: Duration = Duration::from_secs(2 * 60);
+/// 联网搜索/抓取、生图与 MCP 工具的超时上限（5 分钟）。
+const NETWORK_AND_MCP_TOOL_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+/// Shell / Subagent / 交互确认与未知工具的兜底上限（30 分钟）。
+const LONG_TOOL_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
+/// 按工具类型分档返回执行超时上限：
+/// - 快速本地工具（2m）：Read / Write / StrReplace / Edit / PatchEdit* / Glob / Grep / Semble 等
+/// - 网络与 MCP 工具（5m）：WebSearch / WebFetch / GenerateImage / CallMcpTool / mcp_* 等
+/// - 长时间/交互/兜底工具（30m）：Shell / Bash / Task / AskQuestion / CreatePlan 等
+pub(crate) fn tool_timeout(name: &str) -> Duration {
+    let trimmed = name.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let canonical = normalize_tool_name(trimmed);
+    let compact: String = canonical
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    match compact.as_str() {
+        "read" | "write" | "strreplace" | "edit" | "patchedit" | "patcheditlines"
+        | "patcheditspan" | "editnotebook" | "delete" | "glob" | "grep" | "readlints"
+        | "todowrite" | "updatecurrentstep" | "switchmode" | "semblesearch"
+        | "semblefindrelated" => FAST_LOCAL_TOOL_TIMEOUT,
+        "websearch" | "webfetch" | "generateimage" | "callmcptool" | "fetchmcpresource"
+        | "readmcpresource" | "listmcpresources" | "getmcptools" => NETWORK_AND_MCP_TOOL_TIMEOUT,
+        _ if lower.starts_with("mcp_") || lower.contains("__") => NETWORK_AND_MCP_TOOL_TIMEOUT,
+        _ => LONG_TOOL_TIMEOUT,
+    }
+}
+
+pub(super) struct ToolRound {
+    pub id: ToolRoundId,
+    pub assistant: ToolRoundAssistant,
+    pub calls: Vec<ToolCall>,
+    pub recovered_started_at_ms: Option<u64>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn execute(
+    store: &Store,
+    prepared: &PreparedRun,
+    client: &mut RunPort,
+    cancellation: &CancellationToken,
+    checkpoint: CheckpointId,
+    round: ToolRound,
+    insertions: Vec<MessageBatch>,
+    accounted: &mut HashSet<String>,
+) -> std::result::Result<CheckpointId, RunOutcome> {
+    execute_with_timeouts(
+        store,
+        prepared,
+        client,
+        cancellation,
+        checkpoint,
+        round,
+        insertions,
+        accounted,
+        tool_timeout,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn execute_with_timeouts(
+    store: &Store,
+    prepared: &PreparedRun,
+    client: &mut RunPort,
+    cancellation: &CancellationToken,
+    mut checkpoint: CheckpointId,
+    round: ToolRound,
+    insertions: Vec<MessageBatch>,
+    accounted: &mut HashSet<String>,
+    timeout_for: fn(&str) -> Duration,
+) -> std::result::Result<CheckpointId, RunOutcome> {
+    let ToolRound {
+        id: round_id,
+        assistant,
+        calls,
+        recovered_started_at_ms,
+    } = round;
+    store
+        .create_tool_round(
+            &round_id,
+            &prepared.run_id,
+            checkpoint,
+            &assistant,
+            &calls,
+            recovered_started_at_ms,
+        )
+        .await
+        .map_err(failed)?;
+    tracing::info!(
+        round_id = %round_id,
+        checkpoint_id = checkpoint.0,
+        calls = calls.len(),
+        "tool round started"
+    );
+    send(
+        client,
+        RunEvent::MessagesCommitted(MessagesCommitted {
+            checkpoint_id: checkpoint,
+            tool_round_version: 0,
+            cause: CommitCause::ToolRoundStarted(round_id.clone()),
+            barrier: CommitBarrier::None,
+        }),
+    )
+    .await?;
+    send(
+        client,
+        RunEvent::ExecuteToolRound {
+            round_id: round_id.clone(),
+            calls: calls.clone(),
+        },
+    )
+    .await?;
+
+    let mut remaining = calls.len();
+    let mut completed_call_ids = HashSet::new();
+    let mut pending_insertions = insertions;
+    let mut break_messages = None;
+    let round_started = tokio::time::Instant::now();
+    let call_deadlines = calls
+        .iter()
+        .map(|call| {
+            let timeout = timeout_for(&call.name);
+            (round_started + timeout, timeout)
+        })
+        .collect::<Vec<_>>();
+    // 工具结果由客户端回传，链路卡住时这里会按各自档位静默等待。每 30 秒留一条
+    // "还在等谁"的日志：出问题时能立刻从应用日志看出是哪个工具没有回报，而不是只能
+    // 等超时后再猜。
+    let mut wait_notice = tokio::time::interval(Duration::from_secs(30));
+    wait_notice.tick().await;
+    while remaining > 0 {
+        let next_deadline = calls
+            .iter()
+            .zip(&call_deadlines)
+            .filter(|(call, _)| !completed_call_ids.contains(&call.call_id))
+            .map(|(_, (deadline, _))| *deadline)
+            .min()
+            .expect("remaining > 0 implies at least one incomplete call");
+        let command = tokio::select! {
+            biased;
+            _ = cancellation.cancelled() => return Err(RunOutcome::Cancelled),
+            _ = tokio::time::sleep_until(next_deadline) => {
+                let now = tokio::time::Instant::now().max(next_deadline);
+                for (call, (deadline, timeout)) in calls.iter().zip(&call_deadlines) {
+                    if completed_call_ids.contains(&call.call_id) || *deadline > now {
+                        continue;
+                    }
+                    tracing::warn!(
+                        round_id = %round_id,
+                        call_id = %call.call_id,
+                        tool = %call.name,
+                        timeout_secs = timeout.as_secs(),
+                        "tool call timed out waiting for result; committing timeout error result"
+                    );
+                    let result = ToolResult {
+                        call_id: call.call_id.clone(),
+                        content: format!(
+                            "Tool {} timed out after {}s without reporting a result.",
+                            call.name,
+                            timeout.as_secs()
+                        ),
+                        is_error: true,
+                        image: None,
+                    };
+                    let committed = store
+                        .commit_tool_result(
+                            &prepared.conversation_id,
+                            &prepared.run_id,
+                            &round_id,
+                            &result,
+                        )
+                        .await
+                        .map_err(failed)?;
+                    checkpoint = committed.checkpoint_id;
+                    completed_call_ids.insert(call.call_id.clone());
+                    accounted.insert(call.call_id.clone());
+                    remaining -= 1;
+                    let (barrier, ready) = if committed.settled {
+                        let (barrier, ready) = CommitBarrier::before_continue();
+                        (barrier, Some(ready))
+                    } else {
+                        (CommitBarrier::None, None)
+                    };
+                    send(
+                        client,
+                        RunEvent::MessagesCommitted(MessagesCommitted {
+                            checkpoint_id: checkpoint,
+                            tool_round_version: committed.tool_round_version,
+                            cause: CommitCause::ToolResult {
+                                call_id: call.call_id.clone(),
+                                interrupted: true,
+                                settled: committed.settled,
+                            },
+                            barrier,
+                        }),
+                    )
+                    .await?;
+                    if let Some(ready) = ready {
+                        super::engine::wait_for_state_ready(ready, cancellation).await?;
+                    }
+                }
+                continue;
+            }
+            _ = wait_notice.tick() => {
+                let outstanding = calls
+                    .iter()
+                    .filter(|call| !completed_call_ids.contains(&call.call_id))
+                    .map(|call| call.name.as_str())
+                    .collect::<Vec<_>>();
+                tracing::warn!(
+                    round_id = %round_id,
+                    outstanding = ?outstanding,
+                    "tool round is still waiting for tool results"
+                );
+                continue;
+            }
+            command = client.commands.recv() => command,
+        };
+        let Some(command) = command else {
+            return Err(client_failure());
+        };
+        match command {
+            RunCommand::ToolResult(result) => {
+                let call_id = result.call_id.clone();
+                if completed_call_ids.contains(&call_id) {
+                    continue;
+                }
+                // 更早轮次已经收过尾的调用（超时补的 interrupted，或前一轮已提交）：
+                // 客户端补发/重复上报时不能再提交。store 只认本轮调用，遇到这种 call_id
+                // 会报 `unknown tool result call_id`，工具轮失败不经过重试，整轮 run 会被判死；
+                // 模型轮里的同类迟到结果本来就是忽略的，这里保持一致。
+                //
+                // 但 call_id 只在轮内有效：客户端会跨轮复用同一个 id（见 interrupt 用例
+                // `a_later_round_may_reuse_an_interrupted_call_id`）。属于本轮 `calls` 的
+                // 结果必须接收，否则这一轮永远等不到结果。
+                let belongs_to_round = calls.iter().any(|call| call.call_id == call_id);
+                if !belongs_to_round && already_accounted(&call_id, accounted) {
+                    tracing::debug!(
+                        round_id = %round_id,
+                        call_id,
+                        "ignoring a tool result the run already accounted for"
+                    );
+                    continue;
+                }
+                let committed = store
+                    .commit_tool_result(
+                        &prepared.conversation_id,
+                        &prepared.run_id,
+                        &round_id,
+                        &result,
+                    )
+                    .await
+                    .map_err(failed)?;
+                checkpoint = committed.checkpoint_id;
+                completed_call_ids.insert(call_id.clone());
+                accounted.insert(call_id.clone());
+                tracing::info!(
+                    round_id = %round_id,
+                    call_id,
+                    checkpoint_id = checkpoint.0,
+                    tool_round_version = committed.tool_round_version,
+                    completion_seq = committed.completion_seq,
+                    settled = committed.settled,
+                    "tool result committed"
+                );
+                remaining -= 1;
+                let (barrier, ready) = if committed.settled {
+                    let (barrier, ready) = CommitBarrier::before_continue();
+                    (barrier, Some(ready))
+                } else {
+                    (CommitBarrier::None, None)
+                };
+                send(
+                    client,
+                    RunEvent::MessagesCommitted(MessagesCommitted {
+                        checkpoint_id: checkpoint,
+                        tool_round_version: committed.tool_round_version,
+                        cause: CommitCause::ToolResult {
+                            call_id,
+                            interrupted: false,
+                            settled: committed.settled,
+                        },
+                        barrier,
+                    }),
+                )
+                .await?;
+                if let Some(ready) = ready {
+                    super::engine::wait_for_state_ready(ready, cancellation).await?;
+                }
+            }
+            RunCommand::BreakMessages(messages) => {
+                break_messages = Some(messages);
+                break;
+            }
+            RunCommand::InsertMessages(insertion) => pending_insertions.push(insertion),
+            RunCommand::Cancel => return Err(RunOutcome::Cancelled),
+        }
+    }
+
+    // 收到新的用户消息打断时，还没回报的调用按用户意图补齐 interrupted 结果，
+    // 确保轮次收在"每个调用都有结果"上。
+    checkpoint = interrupt_remaining(
+        store,
+        prepared,
+        client,
+        cancellation,
+        checkpoint,
+        &round_id,
+        &calls,
+        &completed_call_ids,
+        accounted,
+        "Tool execution was interrupted by a newer user message.",
+    )
+    .await?;
+    checkpoint = super::messages::append_batches(
+        store,
+        prepared,
+        client,
+        cancellation,
+        checkpoint,
+        pending_insertions,
+    )
+    .await?
+    .0;
+    if let Some(messages) = break_messages {
+        checkpoint = super::messages::append_batches(
+            store,
+            prepared,
+            client,
+            cancellation,
+            checkpoint,
+            vec![messages],
+        )
+        .await?
+        .0;
+    }
+    Ok(checkpoint)
+}
+
+/// 给还没有回报的调用各补一条 interrupted 工具结果。
+#[allow(clippy::too_many_arguments)]
+async fn interrupt_remaining(
+    store: &Store,
+    prepared: &PreparedRun,
+    client: &mut RunPort,
+    cancellation: &CancellationToken,
+    mut checkpoint: CheckpointId,
+    round_id: &ToolRoundId,
+    calls: &[ToolCall],
+    completed: &HashSet<String>,
+    accounted: &mut HashSet<String>,
+    reason: &str,
+) -> std::result::Result<CheckpointId, RunOutcome> {
+    for call in calls
+        .iter()
+        .filter(|call| !completed.contains(&call.call_id))
+    {
+        let result = ToolResult {
+            call_id: call.call_id.clone(),
+            content: reason.into(),
+            is_error: true,
+            image: None,
+        };
+        let committed = store
+            .commit_tool_result(
+                &prepared.conversation_id,
+                &prepared.run_id,
+                round_id,
+                &result,
+            )
+            .await
+            .map_err(failed)?;
+        checkpoint = committed.checkpoint_id;
+        accounted.insert(call.call_id.clone());
+        let (barrier, ready) = if committed.settled {
+            let (barrier, ready) = CommitBarrier::before_continue();
+            (barrier, Some(ready))
+        } else {
+            (CommitBarrier::None, None)
+        };
+        send(
+            client,
+            RunEvent::MessagesCommitted(MessagesCommitted {
+                checkpoint_id: checkpoint,
+                tool_round_version: committed.tool_round_version,
+                cause: CommitCause::ToolResult {
+                    call_id: call.call_id.clone(),
+                    interrupted: true,
+                    settled: committed.settled,
+                },
+                barrier,
+            }),
+        )
+        .await?;
+        if let Some(ready) = ready {
+            super::engine::wait_for_state_ready(ready, cancellation).await?;
+        }
+    }
+    Ok(checkpoint)
+}
+
+async fn send(client: &RunPort, event: RunEvent) -> std::result::Result<(), RunOutcome> {
+    client
+        .events
+        .send(event)
+        .await
+        .map_err(|_| client_failure())
+}
+
+fn failed(error: crate::Error) -> RunOutcome {
+    RunOutcome::Failed(error.into())
+}
+
+fn client_failure() -> RunOutcome {
+    RunOutcome::Failed(RunFailure::Client("client event channel closed".into()))
+}
+
+/// 这个结果是否属于**更早轮次**：`accounted` 在轮次之间共享，本轮正常提交的结果也会
+/// 进集合（`completed_call_ids` 已先挡住同轮重复），所以这里命中的只可能是迟到结果。
+fn already_accounted(call_id: &str, accounted: &HashSet<String>) -> bool {
+    accounted.contains(call_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 回归(C-03)：上一轮（含 30 分钟超时补成的 interrupted）已收尾的 call_id 不能
+    /// 再提交给本轮——store 会报未知 call_id 并把整轮判死。
+    #[test]
+    fn results_already_accounted_by_an_earlier_round_are_ignored() {
+        let mut accounted = HashSet::new();
+        accounted.insert("call-1".to_owned());
+        assert!(already_accounted("call-1", &accounted));
+        assert!(!already_accounted("call-2", &accounted));
+        assert!(!already_accounted("call-1", &HashSet::new()));
+    }
+
+    #[test]
+    fn tool_timeout_classifies_local_network_mcp_and_long_tools() {
+        for fast in [
+            "Read",
+            "Write",
+            "StrReplace",
+            "str_replace",
+            "Edit",
+            "PatchEdit",
+            "PatchEditLines",
+            "PatchEditSpan",
+            "EditNotebook",
+            "Delete",
+            "Glob",
+            "Grep",
+            "ReadLints",
+            "TodoWrite",
+            "UpdateCurrentStep",
+            "SwitchMode",
+            "SembleSearch",
+            "SembleFindRelated",
+        ] {
+            assert_eq!(tool_timeout(fast), FAST_LOCAL_TOOL_TIMEOUT, "{fast}");
+        }
+
+        for medium in [
+            "WebSearch",
+            "web_search",
+            "WebFetch",
+            "GenerateImage",
+            "CallMcpTool",
+            "FetchMcpResource",
+            "ListMcpResources",
+            "GetMcpTools",
+            "mcp_playwright_click",
+            "server__tool",
+        ] {
+            assert_eq!(
+                tool_timeout(medium),
+                NETWORK_AND_MCP_TOOL_TIMEOUT,
+                "{medium}"
+            );
+        }
+
+        for long in [
+            "Shell",
+            "Bash",
+            "Task",
+            "AskQuestion",
+            "CreatePlan",
+            "Other",
+        ] {
+            assert_eq!(tool_timeout(long), LONG_TOOL_TIMEOUT, "{long}");
+        }
+    }
+
+    #[tokio::test]
+    async fn mixed_timeout_round_times_out_short_call_while_long_call_succeeds() {
+        fn mixed_timeouts(name: &str) -> Duration {
+            match name {
+                "Read" => Duration::from_millis(40),
+                _ => Duration::from_secs(5),
+            }
+        }
+
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::connect(&format!(
+            "sqlite://{}",
+            directory.path().join("test.db").display()
+        ))
+        .await
+        .unwrap();
+        let conversation_id = crate::model::ConversationId::new("mixed-timeout-conv");
+        let root_checkpoint_id = store.ensure_conversation(&conversation_id).await.unwrap();
+        let run_id = crate::model::RunId::new("mixed-timeout-run");
+        let prepared = PreparedRun {
+            run_id: run_id.clone(),
+            cursor_request_id: None,
+            conversation_id: conversation_id.clone(),
+            kind: crate::model::RunKind::Root,
+            model: crate::model::ModelSpec::new("test-model"),
+            prompt: crate::model::PromptSpec {
+                instructions: String::new(),
+                tools: Vec::new(),
+            },
+            initial_messages: Vec::new(),
+            action: crate::model::RunAction::Start,
+            base_checkpoint_id: root_checkpoint_id,
+        };
+        let base_checkpoint_id = store.claim_run(&prepared).await.unwrap().head_checkpoint_id;
+        let (mut port, mut session, handle) = super::super::channel(run_id, 32);
+
+        let calls = vec![
+            ToolCall {
+                index: 0,
+                call_id: "call-read".into(),
+                model_call_id: "m0".into(),
+                name: "Read".into(),
+                arguments_text: "{}".into(),
+                arguments: serde_json::json!({}),
+                argument_error: None,
+            },
+            ToolCall {
+                index: 1,
+                call_id: "call-shell".into(),
+                model_call_id: "m0".into(),
+                name: "Shell".into(),
+                arguments_text: "{}".into(),
+                arguments: serde_json::json!({}),
+                argument_error: None,
+            },
+        ];
+        let round = ToolRound {
+            id: ToolRoundId::new("round-1"),
+            assistant: ToolRoundAssistant {
+                model_call_id: "m0".into(),
+                text: String::new(),
+                thinking: String::new(),
+                replay_state: None,
+            },
+            calls,
+            recovered_started_at_ms: None,
+        };
+
+        let store_task = store.clone();
+        let cancel = CancellationToken::new();
+        let driver = tokio::spawn(async move {
+            let mut saw_read_timeout = false;
+            while let Some(event) = session.events.recv().await {
+                if let RunEvent::MessagesCommitted(committed) = event {
+                    let is_last = committed.barrier.is_required();
+                    match committed.cause {
+                        CommitCause::ToolResult {
+                            call_id,
+                            interrupted,
+                            settled,
+                        } if call_id == "call-read" => {
+                            assert!(interrupted, "超时补结果必须置 interrupted=true");
+                            assert!(!settled, "Read 超时时 Shell 还在运行");
+                            saw_read_timeout = true;
+                            handle
+                                .tool_result(ToolResult {
+                                    call_id: "call-shell".into(),
+                                    content: "shell finished".into(),
+                                    is_error: false,
+                                    image: None,
+                                })
+                                .await;
+                        }
+                        CommitCause::ToolResult {
+                            call_id,
+                            interrupted,
+                            settled,
+                        } if call_id == "call-shell" => {
+                            assert!(!interrupted);
+                            assert!(settled);
+                        }
+                        _ => {}
+                    }
+                    committed.barrier.complete(Ok(()));
+                    if is_last {
+                        break;
+                    }
+                }
+            }
+            assert!(saw_read_timeout);
+        });
+
+        let mut accounted = HashSet::new();
+        let final_checkpoint = execute_with_timeouts(
+            &store_task,
+            &prepared,
+            &mut port,
+            &cancel,
+            base_checkpoint_id,
+            round,
+            Vec::new(),
+            &mut accounted,
+            mixed_timeouts,
+        )
+        .await
+        .unwrap();
+        driver.await.unwrap();
+
+        let history = store
+            .load_checkpoint_messages(final_checkpoint)
+            .await
+            .unwrap();
+        let results: Vec<_> = history
+            .iter()
+            .filter_map(|message| match &message.content {
+                crate::model::MessageContent::ToolResult(result) => Some(result),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(results.len(), 2);
+        let read_result = results.iter().find(|r| r.call_id == "call-read").unwrap();
+        assert!(read_result.is_error);
+        assert!(read_result.content.contains("timed out after 0s"));
+        let shell_result = results.iter().find(|r| r.call_id == "call-shell").unwrap();
+        assert!(!shell_result.is_error);
+        assert_eq!(shell_result.content, "shell finished");
+    }
+}

@@ -1,0 +1,126 @@
+@use "../../styles/typography" as type;
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-md);
+}
+
+.label {
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-semibold;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.3;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 0;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px 0 8px;
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-md);
+  background: var(--oa-surface-raised);
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+  box-shadow: var(--oa-shadow-card);
+  cursor: pointer;
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:hover {
+    border-color: var(--oa-border-strong);
+    background: var(--vscode-list-hoverBackground);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &.active {
+    border-color: var(--oa-accent);
+    background: var(--oa-accent-soft);
+    box-shadow: inset 0 0 0 0.5px var(--oa-accent);
+    color: var(--vscode-foreground);
+    font-weight: type.$font-weight-semibold;
+  }
+}
+
+.iconBox {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: grid;
+  place-items: center;
+  background: var(--oa-brand-badge-bg, var(--oa-surface-well));
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-sm);
+}
+
+.customIconBox {
+  color: var(--oa-accent);
+
+  .chip.active & {
+    background: color-mix(in srgb, var(--oa-accent) 16%, transparent);
+  }
+}
+
+.chipText {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.icon,
+.vectorIcon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.icon {
+  border-radius: var(--oa-radius-xs);
+  object-fit: contain;
+}
+
+.checkBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--oa-accent);
+  color: #ffffff;
+  border: 2px solid var(--oa-surface-well);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 16%);
+  pointer-events: none;
+}

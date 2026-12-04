@@ -1,0 +1,52 @@
+@use "../../styles/typography" as type;
+
+.root {
+  min-width: 0;
+}
+
+.list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+}
+
+.tab {
+  position: relative;
+  min-height: 30px;
+  padding: 0 14px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-foreground);
+  }
+
+  &[aria-selected="true"] {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-raised);
+    font-weight: type.$font-weight-semibold;
+    box-shadow: var(--oa-shadow-card);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.panel {
+  min-width: 0;
+  padding-top: 16px;
+}

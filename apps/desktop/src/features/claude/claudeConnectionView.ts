@@ -1,0 +1,270 @@
+import type {
+  ClaudeConfigSource,
+  ClaudeDesktopTakeover,
+  ClaudeSettings,
+  ClaudeStatus,
+  ClaudeTakeover,
+  ClaudeTakeoverConflict,
+  ClaudeTakeoverState,
+} from "../../shared/api";
+import type { EntryStatus } from "../../shell/connectionStatus";
+import type { StatusTone } from "../../shared/ui/StatusPill";
+
+/**
+ * Claude 接入页的纯推导。
+ *
+ * 页面只负责渲染与发请求；"现在通没通、按钮能不能点"都从这里算，这样状态矩阵可以
+ * 单测，不必启动整个应用。
+ */
+
+export type ClaudeConnectionState =
+  | "checking"
+  | "disabled"
+  | "unavailable"
+  | "pending-apply"
+  | "taken-over"
+  | "stale"
+  | "conflict"
+  | "managed"
+  | "idle";
+
+/**
+ * 顶栏与切换带上的一个状态。
+ *
+ * 优先级：配置冲突 > 配置已过期 > 网关未启用 / 未监听 > 已接管 > 受管配置 > 待应用。
+ * 「已接管」只在网关确实监听时出现：网关关着还显示绿色，等于告诉用户请求正在走网关，
+ * 而实际上一条都进不来。
+ */
+export function claudeConnectionView(
+  status: ClaudeStatus | null,
+  takeover: ClaudeTakeover | null,
+): EntryStatus<ClaudeConnectionState> {
+  if (!status) return { state: "checking", tone: "idle", label: t("读取中…") };
+  if (!takeover) return { state: "checking", tone: "idle", label: t("读取中…") };
+  const state = takeover.desktop.state;
+  if (state === "conflict") return { state: "conflict", tone: "bad", label: t("配置冲突") };
+  // 收据与客户端文件仍一致，但网关地址、令牌或模型列表变了：客户端指着旧配置。
+  if (state === "stale") return { state: "stale", tone: "warn", label: t("配置已过期") };
+  if (!status.enabled) return { state: "disabled", tone: "idle", label: t("未启用") };
+  if (!status.listening) return { state: "unavailable", tone: "bad", label: t("网关不可用") };
+  if (state === "applied") return { state: "taken-over", tone: "ok", label: t("已接管") };
+  if (state === "managed") return { state: "managed", tone: "warn", label: t("受管配置") };
+  if (state === "ready") {
+    return { state: "pending-apply", tone: "warn", label: t("待应用配置") };
+  }
+  return { state: "idle", tone: "idle", label: t("未检测到客户端") };
+}
+
+/** 状态卡只列「还没做完的下一步」，与 Codex 页保持同一形状。 */
+export interface ClaudeNextStep {
+  key: string;
+  label: string;
+  hint: string;
+}
+
+export function claudeOutstandingSteps(
+  status: ClaudeStatus | null,
+  takeover: ClaudeTakeover | null,
+  desktopModelCount: number,
+  libraryModelCount: number,
+  /** 模型草稿与最近一次应用不一致：只有这时才必须退出 Claude 重写 profile。 */
+  desktopModelsDirty = false,
+): ClaudeNextStep[] {
+  if (!status || !takeover) return [];
+  const steps: ClaudeNextStep[] = [];
+  if (!status.enabled) {
+    steps.push({ key: "enable", label: t("启用并保存网关"), hint: t("在下方「接入配置」里启用网关并保存") });
+  } else if (!status.listening) {
+    steps.push({ key: "gateway", label: t("启动网关"), hint: t("检查端口是否被占用后保存") });
+  }
+  if (desktopModelCount === 0) {
+    steps.push(libraryModelCount === 0
+      ? { key: "models", label: t("添加模型"), hint: t("先在模型库添加至少一个模型") }
+      : { key: "models", label: t("选择模型"), hint: t("在下方模型列表里至少选一个") });
+  }
+  // 已接管且模型没改动时，Claude 正在运行是正常使用状态，不该提示退出；只有要
+  // 重新写 profile 或接管还没完成时，运行中的客户端才挡路。
+  if (takeover.desktop.running && (desktopModelsDirty || takeover.desktop.state !== "applied")) {
+    steps.push({ key: "quit", label: t("完全退出 Claude"), hint: t("应用接管前需要先关闭 Claude") });
+  } else if (takeover.desktop.state === "ready") {
+    steps.push({ key: "apply", label: t("应用到 Claude"), hint: t("点击右上角「应用到 Claude」") });
+  }
+  return steps.slice(0, 2);
+}
+
+const takeoverLabels: Record<ClaudeTakeoverState, () => string> = {
+  missing: () => t("未检测到"),
+  ready: () => t("待接管"),
+  applied: () => t("已接管"),
+  stale: () => t("配置已过期"),
+  conflict: () => t("配置冲突"),
+  managed: () => t("受管配置"),
+};
+
+export function claudeTakeoverStateLabel(state: ClaudeTakeoverState): string {
+  return takeoverLabels[state]();
+}
+
+export function claudeTakeoverStateTone(state: ClaudeTakeoverState): StatusTone {
+  switch (state) {
+    case "applied": return "ok";
+    case "conflict": return "bad";
+    case "stale":
+    case "ready":
+    case "managed": return "warn";
+    default: return "idle";
+  }
+}
+
+export function claudeConfigSourceLabel(source: ClaudeConfigSource): string {
+  switch (source) {
+    case "local": return t("本地配置");
+    case "user_policy": return t("用户策略");
+    case "machine_policy": return t("机器策略");
+    default: return t("未检测到");
+  }
+}
+
+export interface ClaudeActionGate {
+  /** 「应用接管」：网关可用、设置已保存、Desktop 处于可写状态。 */
+  apply: boolean;
+  /** 「撤销接管」：服务端有归属当前安装的接管收据就显示；网关关着、配置冲突时也能撤。 */
+  undo: boolean;
+  /** 撤销为什么点不了；可以点时是 null。运行中的 Claude 会拒绝写文件，按钮置灰。 */
+  undoBlockedReason: string | null;
+  /** 按钮为什么点不了；可以点时是 null。 */
+  applyBlockedReason: string | null;
+}
+
+export interface ClaudeGateInput {
+  settings: ClaudeSettings | null;
+  status: ClaudeStatus | null;
+  takeover: ClaudeTakeover | null;
+  /** Desktop 的模型草稿。 */
+  desktopModels?: string[];
+  /** 设置还有未保存的改动：先保存，再应用，避免写入一半旧值。 */
+  dirty: boolean;
+}
+
+/**
+ * Desktop 接管的按钮可用性。
+ *
+ * 撤销只看服务端的接管收据（`restorable`），不看 enabled/listening，也不从备份文件
+ * 推断：网关关掉、配置冲突时，用户仍然要能撤回已经写进客户端的东西。
+ *
+ * `stale` 不是冲突：客户端文件仍归本应用接管，只是内容过期；网关就绪时允许重新应用。
+ *
+ * 运行中的 Claude 会拒绝写 profile（服务端同样拒绝撤销），所以撤销按钮保留显示、
+ * 只置灰并给出原因：按钮直接消失会让用户以为接管已经无法撤回。
+ */
+export function claudeActionGate(input: ClaudeGateInput): ClaudeActionGate {
+  const takeover = input.takeover;
+  const entry = takeover?.desktop;
+  const undo = Boolean(entry?.restorable);
+  const undoBlockedReason = undo && entry?.running
+    ? t("Claude Desktop 正在运行，请先完全退出。")
+    : null;
+  const blocked = (reason: string): ClaudeActionGate => ({
+    apply: false,
+    undo,
+    undoBlockedReason,
+    applyBlockedReason: reason,
+  });
+
+  if (!input.settings || !input.status) return blocked(t("正在读取网关状态…"));
+  if (!input.settings.enabled) return blocked(t("先启用并保存 Claude 网关。"));
+  if (!input.status.listening) return blocked(t("网关还没有监听；检查端口后保存设置。"));
+  if (!input.settings.default_model_hash) return blocked(t("先在网关里选择默认模型。"));
+  if (input.dirty) return blocked(t("有未保存的改动"));
+  if (!takeover) return blocked(t("正在读取接管状态…"));
+
+  if (takeover.desktop.state === "missing") return blocked(t("没有检测到 Claude Desktop。"));
+  if (takeover.desktop.running) return blocked(t("Claude Desktop 正在运行，请先完全退出。"));
+  if (takeover.desktop.guided || takeover.desktop.state === "managed") {
+    return blocked(t("Claude Desktop 需要按引导手工填写，本应用不写入配置。"));
+  }
+  if (takeover.desktop.state === "conflict") return blocked(t("Claude Desktop 的配置存在冲突，先处理下面的条目。"));
+  if ((input.desktopModels ?? []).length === 0) return blocked(t("至少选择一个模型。"));
+  return { apply: true, undo, undoBlockedReason, applyBlockedReason: null };
+}
+
+/** 引导视图只在受管或明确只能手工配置时出现。 */
+export function claudeDesktopGuided(takeover: ClaudeDesktopTakeover | null): boolean {
+  return Boolean(takeover && (takeover.guided || takeover.state === "managed"));
+}
+
+export interface ClaudeTokenRotationGate {
+  /** false 时按钮禁用，并把 `reason` 显示在令牌旁边。 */
+  allowed: boolean;
+  reason: string | null;
+}
+
+/**
+ * 令牌轮换的按钮门槛。
+ *
+ * Desktop 接管处于 applied/stale 时服务端直接拒绝轮换（400）：新的令牌写不回正在
+ * 生效的 Desktop 配置，客户端会立刻失效。必须先撤销 Desktop 接管。运行中还要先
+ * 完全退出客户端：这时连撤销和恢复都不写文件。
+ */
+export function claudeTokenRotationGate(takeover: ClaudeTakeover | null): ClaudeTokenRotationGate {
+  const desktop = takeover?.desktop;
+  if (desktop?.running) {
+    return {
+      allowed: false,
+      reason: t("Claude Desktop 正在运行，请先完全退出。"),
+    };
+  }
+  if (desktop?.state === "applied" || desktop?.state === "stale") {
+    return {
+      allowed: false,
+      reason: t("先撤销 Claude Desktop 接管（运行中先完全退出）再轮换令牌。"),
+    };
+  }
+  return { allowed: true, reason: null };
+}
+
+export interface ClaudeConflictGroups {
+  /** 会拦住写入的条目。 */
+  blocking: ClaudeTakeoverConflict[];
+  /** 只提示、不挡路的条目。 */
+  hints: ClaudeTakeoverConflict[];
+}
+
+/** 冲突与提示分开呈现：两者对用户的含义不同，不能混在一张列表里。 */
+export function claudeConflictGroups(conflicts: ClaudeTakeoverConflict[]): ClaudeConflictGroups {
+  return {
+    blocking: conflicts.filter((conflict) => conflict.blocking),
+    hints: conflicts.filter((conflict) => !conflict.blocking),
+  };
+}
+
+/**
+ * 撤销后服务端保留的条目。
+ *
+ * 撤销只还原"当前值仍等于接管值"的键；用户之后改过的内容会留在客户端里。页面必须
+ * 把这些条目显示出来，而不是无条件说"已撤销"。
+ */
+const keptAfterUndoCodes = new Set([
+  "user_modified",
+  "env_replaced",
+  "env_removed",
+  "undo_kept_profile",
+  "applied_id_changed",
+]);
+
+export function claudeUndoKept(conflicts: ClaudeTakeoverConflict[]): ClaudeTakeoverConflict[] {
+  return conflicts.filter((conflict) => keptAfterUndoCodes.has(conflict.code));
+}
+
+/** 客户端状态的一句话说明；放在状态卡里，不重复页面用途。 */
+export function claudeTakeoverDescription(state: ClaudeTakeoverState | null): string {
+  if (!state) return t("正在读取接管状态…");
+  switch (state) {
+    case "missing": return t("没有检测到 Claude Desktop。");
+    case "ready": return t("配置已就绪，可以应用接管。");
+    case "applied": return t("模型请求已走本机网关。");
+    case "stale": return t("客户端仍指向旧的网关配置。");
+    case "conflict": return t("配置里已有本应用之外的内容，先处理冲突。");
+    case "managed": return t("配置由系统策略托管，本应用不会改写它。");
+  }
+}

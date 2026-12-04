@@ -1,0 +1,83 @@
+@use "../../styles/typography" as type;
+
+.root {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+  height: 32px;
+  padding: 0 10px 0 12px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  transition:
+    border-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast);
+
+  &:hover:not(:focus-within) {
+    border-color: var(--oa-border-strong);
+  }
+
+  &:focus-within {
+    border-color: var(--oa-accent);
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.icon {
+  flex: 0 0 auto;
+  color: var(--vscode-descriptionForeground);
+}
+
+.input {
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 100%;
+  padding: 0;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: type.$font-size-xs;
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  &::placeholder {
+    color: var(--oa-text-muted);
+  }
+}
+
+.clear {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}

@@ -1,0 +1,84 @@
+@use "../../styles/typography" as type;
+
+.region {
+  position: fixed;
+  z-index: 16000;
+  /* 落在顶部三条带之下：导航条 + 接入切换带 + 标题带的下边界就是内容上边界
+     （--app-content-top 由 AppLayout 声明），再留一档间距。提示条因此既不压住
+     主菜单入口，也不与接入切换带、标题带重叠；间距同时保证 8px 的入场位移
+     不会越过标题带。以前这里写死 48px，比导航条下沿还低，长提示会盖住主菜单。 */
+  top: calc(var(--app-content-top) + var(--oa-space-3));
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--oa-space-4);
+  pointer-events: none;
+}
+
+.message {
+  max-width: min(560px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--oa-space-3);
+  padding: 12px var(--oa-space-4);
+  color: var(--vscode-notifications-foreground);
+  background: var(--vscode-notifications-background);
+  border: 1px solid var(--vscode-notifications-border);
+  border-radius: var(--oa-overlay-radius);
+  box-shadow: var(--oa-dropdown-shadow);
+  font-size: type.$font-size-xs;
+  line-height: type.$line-height-snug;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  animation: enter 200ms var(--oa-ease-out);
+  transition: opacity 200ms var(--oa-ease-out), transform 200ms var(--oa-ease-out);
+
+  > div {
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: var(--vscode-descriptionForeground);
+  }
+}
+
+/* 失败必须一眼看出来，并且要能从背景里跳出来。 */
+.message[data-tone="error"] {
+  color: var(--vscode-foreground);
+  border-color: color-mix(in srgb, var(--oa-bad) 45%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--oa-bad) 18%, transparent),
+    var(--oa-dropdown-shadow);
+
+  > div { color: var(--oa-bad); }
+}
+
+.text {
+  min-width: 0;
+}
+
+.leaving {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message {
+    animation: none;
+    transition: none;
+  }
+}

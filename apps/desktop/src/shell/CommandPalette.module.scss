@@ -1,0 +1,196 @@
+@use "../styles/typography" as type;
+
+.mask {
+  position: fixed;
+  z-index: 17000;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 10vh var(--oa-space-4) var(--oa-space-4);
+  background: var(--oa-modal-mask);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+/* 顶部对齐大圆角极简面板（24px 圆角，背景不透明防止透底双层边框） */
+.panel {
+  width: min(560px, 100%);
+  max-height: min(580px, 78vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-xl);
+  box-shadow: var(--oa-dropdown-shadow);
+}
+
+.search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+  padding: 0 var(--oa-space-4);
+  min-height: 48px;
+  border-bottom: 1px solid var(--oa-border-subtle);
+}
+
+.searchIcon {
+  flex: 0 0 auto;
+  color: var(--oa-text-muted);
+}
+
+.search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  font-size: type.$font-size-base;
+
+  /* 覆盖全局 :focus-visible { box-shadow: var(--oa-focus-ring); }，保持极简纯白搜索框 */
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  &::placeholder {
+    color: var(--oa-text-muted);
+  }
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(58vh, 420px);
+  overflow-y: auto;
+  padding: var(--oa-space-1) 0;
+}
+
+.item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+  padding: 10px var(--oa-space-4);
+  color: color-mix(in srgb, var(--vscode-dropdown-foreground) 84%, transparent);
+  text-align: left;
+  background: transparent;
+  font-size: type.$font-size-base;
+  cursor: pointer;
+  transition: background-color 80ms ease, color 80ms ease;
+
+  &[data-active] {
+    color: var(--vscode-dropdown-foreground);
+    background: var(--oa-surface-well);
+  }
+}
+
+.itemMain {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--oa-space-2);
+}
+
+.itemLabel {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: type.$font-weight-regular;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemHint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--oa-text-muted);
+  font-size: type.$font-size-2xs;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemGroup {
+  flex: 0 0 auto;
+  color: var(--oa-text-muted);
+  font-size: type.$font-size-2xs;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: var(--oa-space-6) var(--oa-space-4);
+  text-align: center;
+}
+
+.emptyTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-base;
+  font-weight: type.$font-weight-medium;
+}
+
+.emptyHint {
+  margin-top: var(--oa-space-1);
+  color: var(--oa-text-muted);
+  font-size: type.$font-size-2xs;
+}
+
+.footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+  padding: var(--oa-space-2) var(--oa-space-4);
+  color: var(--oa-text-muted);
+  background: transparent;
+  border-top: 1px solid var(--oa-border-subtle);
+  font-size: type.$font-size-3xs;
+}
+
+.footerHints {
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-3);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.resultCount {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  color: var(--oa-text-muted);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-xs);
+  font-family: var(--oa-ui-font);
+  font-size: type.$font-size-3xs;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .footerHints {
+    display: none;
+  }
+}

@@ -1,0 +1,146 @@
+@use "../../../styles/typography" as type;
+
+.root {
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+}
+
+/* The custom range is a dialog, not a sixth preset: it opens a panel, and giving it
+   the same shape as the presets suggested it would just switch the range. It follows
+   the segmented control's geometry so the row reads as one control group. */
+.customTrigger {
+  height: 32px;
+  padding: 0 13px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+  box-shadow: var(--oa-shadow-card);
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+    border-color: var(--oa-border-strong);
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--oa-accent-text, var(--oa-accent));
+    background: var(--oa-accent-soft);
+    border-color: color-mix(in srgb, var(--oa-accent) 28%, transparent);
+    font-weight: type.$font-weight-semibold;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.popover {
+  position: fixed;
+  /* Above the page and modal shells, but below nested dropdowns, tooltips,
+     notifications and the command palette. The model picker opens from here. */
+  z-index: 14100;
+  display: grid;
+  gap: var(--oa-space-3);
+  width: 320px;
+  padding: var(--oa-space-4);
+  overflow: auto;
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border);
+  border-radius: var(--oa-overlay-radius);
+  box-shadow: var(--oa-dropdown-shadow);
+
+  label {
+    display: grid;
+    gap: 6px;
+
+    > span {
+      color: var(--vscode-descriptionForeground);
+      font-size: type.$font-size-2xs;
+    }
+
+    input {
+      width: 100%;
+      height: 30px;
+      padding: 0 10px;
+      color: var(--vscode-input-foreground);
+      background: var(--vscode-input-background);
+      border: 1px solid var(--vscode-input-border);
+      border-radius: var(--oa-radius-md);
+      font-size: type.$font-size-xs;
+
+      &:focus-visible {
+        outline: none;
+        border-color: var(--oa-accent);
+      }
+    }
+  }
+}
+
+.popoverTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+}
+
+.quickPresets {
+  display: flex;
+  gap: 8px;
+
+  button {
+    flex: 1 1 0;
+    height: 30px;
+    color: var(--vscode-descriptionForeground);
+    background: var(--oa-surface-well);
+    border: 1px solid transparent;
+    border-radius: var(--oa-radius-pill);
+    font: inherit;
+    font-size: type.$font-size-2xs;
+    font-weight: type.$font-weight-medium;
+    transition:
+      color var(--oa-transition-fast),
+      background-color var(--oa-transition-fast),
+      border-color var(--oa-transition-fast);
+
+    &:hover { color: var(--vscode-foreground); }
+
+    &[aria-pressed="true"] {
+      color: var(--oa-accent-text, var(--oa-accent));
+      background: var(--oa-accent-soft);
+      border-color: color-mix(in srgb, var(--oa-accent) 28%, transparent);
+      font-weight: type.$font-weight-semibold;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--oa-focus-ring);
+    }
+  }
+}
+
+.filterRow {
+  min-width: 0;
+}
+
+/* 「应用」为什么点不了：写在两个输入框下面，和它们同宽。 */
+.rangeProblem {
+  color: var(--vscode-errorForeground, #f14c4c);
+  font-size: type.$font-size-2xs;
+}
+
+.popoverActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--oa-space-2);
+  padding-top: var(--oa-space-1);
+}

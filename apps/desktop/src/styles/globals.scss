@@ -1,0 +1,183 @@
+@use "./typography" as type;
+@use "./themes";
+
+/* 窗口不在前台（失焦或隐藏）时把所有动画暂停：内容看不见，合成器却仍在按 60fps 画
+   （实测 WebView2 的 GPU 进程是整套进程里最大的一块）。回到前台会从当前帧继续。 */
+html[data-idle] *,
+html[data-idle] *::before,
+html[data-idle] *::after {
+  animation-play-state: paused !important;
+}
+
+@font-face {
+  font-family: "HFKos";
+  src: url("../shared/assets/fonts/HFKos-R.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --window-header-height: 32px;
+  --oa-ui-font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+  --oa-code-font: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  /* HFKos 只有 99 个字形（ASCII），「¥」「·」这类符号不在其中，浏览器会顺着列表
+     往后找。这里第二项写的是系统字体名而不是内嵌家族：macOS 上就是它原本的苹方，
+     Windows 上自然落到 UI 字体。之前放的是一份 10.9 MB 的 PingFang-Medium.ttf
+     内嵌字体，只要界面上出现一个「¥」，整个文件就会被下载。 */
+  --oa-number-font: "HFKos", "PingFang SC", var(--oa-ui-font);
+  font-family: var(--oa-ui-font);
+  font-size: type.$font-size-base;
+  /* A real default line height: most components never set one, so text used to
+     inherit the browser default and read as cramped. */
+  line-height: type.$line-height-normal;
+  letter-spacing: type.$letter-spacing-wide;
+  color: var(--vscode-foreground);
+  background: transparent;
+  font-synthesis: weight;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-platform="macos"] {
+  --window-header-height: 30px;
+}
+
+/* Headings carry weight and tracking rather than a bigger size alone. */
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-size: type.$font-size-base;
+  font-weight: type.$font-weight-semibold;
+  line-height: type.$line-height-snug;
+  letter-spacing: type.$letter-spacing-tight;
+}
+
+/* Numbers line up in columns and charts. */
+strong,
+b {
+  font-weight: type.$font-weight-semibold;
+}
+
+small {
+  font-size: type.$font-size-xs;
+  line-height: type.$line-height-snug;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--oa-focus-ring);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  color: var(--vscode-editor-selectionForeground);
+  background: var(--vscode-editor-selectionBackground);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}
+
+.scroll-shadow-top[data-scrolled="true"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--app-content-top),
+    black calc(var(--app-content-top) + 16px),
+    black 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent var(--app-content-top),
+    black calc(var(--app-content-top) + 16px),
+    black 100%
+  );
+}
+
+.scroll-shadow-bottom {
+  --scroll-shadow-bottom-size: 16px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0,
+    black calc(100% - var(--scroll-shadow-bottom-size)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black 0,
+    black calc(100% - var(--scroll-shadow-bottom-size)),
+    transparent 100%
+  );
+}
+
+/* 细滑滚动条（复刻 4px 视觉细条 + 10px 舒适抓握热区） */
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+}
+
+.scroll-slim::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.scroll-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-slim::-webkit-scrollbar-thumb {
+  background-color: var(--vscode-scrollbarSlider-background);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* 隐藏 Windows Chrome 滚动条上下三角箭头按钮 */
+.scroll-slim::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.scroll-slim::-webkit-scrollbar-thumb:hover {
+  background-color: var(--vscode-scrollbarSlider-hoverBackground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

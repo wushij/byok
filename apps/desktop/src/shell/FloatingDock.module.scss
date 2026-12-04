@@ -1,0 +1,264 @@
+@use "../styles/typography" as type;
+
+/* 固定于页面底部居中（left: 50%; translateX(-50%)），图标扩大时向两侧对称展开、向上浮动 */
+.desktopRoot {
+  position: fixed;
+  z-index: 12600;
+  bottom: calc(16px + var(--window-corner-safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dockDesktop {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 64px;
+  padding: 0 16px 12px;
+  background: var(--oa-dock-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--oa-dock-border);
+  border-radius: 18px;
+  box-shadow: var(--oa-dock-shadow);
+}
+
+.group {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.itemTrigger {
+  position: relative;
+  display: block;
+  padding: 0;
+  color: inherit;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &[aria-current="page"] .itemBubble {
+    color: var(--oa-dock-active-fg);
+    background: var(--oa-dock-active-bg);
+
+    &::after {
+      content: "";
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--oa-dock-active-dot);
+      box-shadow: 0 0 8px var(--oa-dock-active-dot);
+      transform: translateX(-50%);
+    }
+  }
+}
+
+.itemBubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  color: var(--oa-dock-item-fg);
+  background: var(--oa-dock-item-bg);
+  border-radius: var(--oa-radius-pill);
+  transition: background-color 150ms ease, color 150ms ease;
+
+  &:hover {
+    background: var(--oa-dock-item-hover);
+  }
+}
+
+.iconBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  pointer-events: none;
+
+  svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+  }
+}
+
+.badgeDot {
+  position: absolute;
+  top: calc(14.64% - 3px);
+  right: calc(14.64% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--oa-dock-bg);
+  background: var(--oa-warn);
+
+  &[data-tone="ok"] { background: var(--oa-ok); }
+  &[data-tone="warn"] { background: var(--oa-warn); }
+  &[data-tone="bad"] { background: var(--oa-bad); }
+  &[data-tone="idle"] { background: var(--oa-text-muted); }
+}
+
+.dividerWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  margin: 12px 4px 0;
+  padding: 0 4px;
+}
+
+.dividerLine {
+  width: 1px;
+  height: 100%;
+  background: var(--oa-border);
+}
+
+/* 底部 Dock 的悬浮标签向正上方弹出 */
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  z-index: 12700;
+  width: max-content;
+  max-width: 240px;
+  padding: 3px 9px;
+  color: var(--oa-dock-tooltip-fg);
+  background: var(--oa-dock-tooltip-bg);
+  border: 1px solid var(--oa-dock-tooltip-border);
+  border-radius: var(--oa-radius-sm);
+  box-shadow: var(--oa-tooltip-shadow);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.spin {
+  animation: dock-spin 0.8s linear infinite;
+}
+
+@keyframes dock-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 移动端右下角收拢栏 */
+.mobileRoot {
+  display: none;
+  position: fixed;
+  z-index: 12600;
+  right: 16px;
+  bottom: calc(16px + var(--window-corner-safe-bottom));
+  -webkit-app-region: no-drag;
+}
+
+.dockMobile {
+  position: relative;
+}
+
+.mobileMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  max-height: min(70dvh, 420px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+}
+
+.mobileDivider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-top: 4px;
+}
+
+.mobileDividerLine {
+  width: 20px;
+  height: 1px;
+  background: var(--oa-border);
+}
+
+.mobileDividerLabel {
+  color: var(--oa-text-muted);
+  font-size: type.$font-size-3xs;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mobileItem,
+.mobileToggle {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--oa-dock-item-fg);
+  text-decoration: none;
+  background: var(--oa-dock-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--oa-dock-border);
+  border-radius: var(--oa-radius-pill);
+  box-shadow: var(--oa-dock-shadow);
+  cursor: pointer;
+
+  &[aria-current="page"] {
+    background: var(--oa-dock-active-bg);
+    color: var(--oa-dock-active-fg);
+  }
+}
+
+.mobileGlyph,
+.mobileToggleIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+}
+
+@media (max-width: 767px) {
+  .desktopRoot {
+    display: none;
+  }
+
+  .mobileRoot {
+    display: block;
+  }
+}

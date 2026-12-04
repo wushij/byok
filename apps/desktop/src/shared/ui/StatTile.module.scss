@@ -1,0 +1,107 @@
+@use "../../styles/typography" as type;
+
+.root {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-3);
+  padding: var(--oa-card-padding);
+  color: inherit;
+  text-align: left;
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-card-radius);
+  box-shadow: var(--oa-shadow-card);
+  font: inherit;
+  transition:
+    border-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &[data-interactive] {
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--oa-border-strong);
+      box-shadow: var(--oa-shadow-raised);
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--oa-focus-ring);
+    }
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+  min-width: 0;
+}
+
+.label {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  letter-spacing: type.$letter-spacing-normal;
+  line-height: 1.25;
+}
+
+.body {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+}
+
+.figures {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.value {
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-2xl;
+  font-weight: type.$font-weight-semibold;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &[data-tone="ok"] { color: var(--oa-ok); }
+  &[data-tone="warn"] { color: var(--oa-warn); }
+  &[data-tone="bad"] { color: var(--oa-bad); }
+  &[data-tone="accent"] { color: var(--oa-accent); }
+}
+
+.hint {
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--oa-text-muted);
+  font-size: type.$font-size-2xs;
+  line-height: type.$line-height-snug;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.visualRight {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.visualBottom {
+  display: flex;
+  align-items: flex-end;
+  padding-top: 2px;
+}

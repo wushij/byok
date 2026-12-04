@@ -1,0 +1,1146 @@
+@use "../../styles/typography" as type;
+
+.page {
+  display: grid;
+  gap: var(--oa-section-gap);
+}
+
+/* 接入与功能设置是同一页的两个分区：两个都挂着，只显示当前分区，草稿才不会丢。 */
+.section {
+  display: grid;
+  gap: var(--oa-section-gap);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* ---------- 模型库的工具条 ---------- */
+
+.modelToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oa-space-2);
+  padding: var(--oa-space-3) var(--oa-card-padding);
+}
+
+.modelSearch {
+  width: 260px;
+  flex: 0 1 260px;
+}
+
+/* 批量测试不是主操作，但它是这个页面最常用的动作：所有模型的连通性一次问清。 */
+.batchTest,
+.addModel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  color: var(--vscode-foreground);
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:hover:not(:disabled) {
+    background: var(--oa-surface-well);
+    border-color: var(--oa-border-strong);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.addModel {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--vscode-button-background) 28%, transparent);
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-button-foreground);
+    background: var(--oa-button-hover);
+    border-color: var(--oa-button-hover);
+  }
+}
+
+/* ---------- 模型卡片 ---------- */
+
+.modelGrid {
+  /* 卡片最小宽度留足 300px（配合右上工具收拢后，模型名可用宽度约 260px+），
+     1280px 桌面窗口下自然排 3 列、超宽屏 4 列、窄屏自适应降列。 */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--oa-space-4);
+}
+
+.modelGroups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-3);
+}
+
+.groupCard {
+  padding: 2px var(--oa-space-3) var(--oa-space-2);
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+}
+
+.groupToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+  padding: var(--oa-space-2) 2px;
+  color: var(--vscode-foreground);
+  text-align: left;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.groupChevron {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--vscode-descriptionForeground);
+  transition: transform var(--oa-transition-base);
+
+  &[data-open="true"] {
+    transform: rotate(90deg);
+  }
+}
+
+.groupLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupCount {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  color: var(--vscode-descriptionForeground);
+  background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 999px;
+  font-size: type.$font-size-3xs;
+  font-variant-numeric: tabular-nums;
+}
+
+.groupSettings {
+  flex: 0 0 auto;
+  padding: 4px 2px;
+  color: var(--vscode-descriptionForeground);
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--vscode-foreground);
+  }
+}
+
+.modelList {
+  display: flex;
+  flex-direction: column;
+}
+
+.modelRow {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.4fr) minmax(0, 1.6fr) auto auto;
+  align-items: center;
+  gap: var(--oa-space-2) var(--oa-space-3);
+  padding: var(--oa-space-2) 2px;
+  border-top: 1px solid var(--oa-border);
+}
+
+.modelRowIdentity {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+}
+
+.modelRowBrandBadge {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border-radius: var(--oa-radius-md);
+  background: var(--oa-brand-badge-bg, var(--oa-surface-well));
+  border: 1px solid var(--oa-brand-badge-border, var(--oa-border));
+  color: var(--vscode-foreground);
+}
+
+.modelRowName {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  .modelRowNameText,
+  .modelRowModelId {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .modelRowNameText {
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-medium;
+  }
+
+  .modelRowModelId {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+  }
+}
+
+.modelRowChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.modelCard {
+  position: relative;
+  padding: 15px;
+  transition:
+    border-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:hover {
+    border-color: var(--oa-border-strong);
+    box-shadow: var(--oa-shadow-raised);
+  }
+}
+
+.modelCardContent {
+  min-width: 0;
+  /* 卡片高度由同一行的最高卡片决定（grid 默认 stretch）：内容撑满、操作行贴底，
+     各卡片保持统一的状态栏槽位，测试前后高度一致对齐。 */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-3);
+}
+
+.modelCardTop {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.modelBrandBadge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: var(--oa-brand-badge-bg, var(--oa-surface-well));
+  border: 1px solid var(--oa-brand-badge-border, var(--oa-border));
+  color: var(--vscode-foreground);
+}
+
+.modelCardName {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  .modelCardNameText,
+  .modelCardModelId {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .modelCardNameText {
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-base;
+    font-weight: type.$font-weight-semibold;
+    line-height: 1.32;
+    letter-spacing: type.$letter-spacing-tight;
+  }
+
+  .modelCardModelId {
+    color: var(--vscode-descriptionForeground);
+    font-family: var(--oa-ui-font);
+    font-size: type.$font-size-2xs;
+    line-height: 1.3;
+  }
+}
+
+.modelCardTools {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 能力标签与供应商接口：家族/参数在左，供应商接口统一放在本行右侧对齐。 */
+.modelCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.sourceChip {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  overflow: hidden;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-sunken);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  font-size: type.$font-size-3xs;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-sunken);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  font-size: type.$font-size-3xs;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &[data-kind="family"] {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+    font-weight: type.$font-weight-medium;
+  }
+
+  &[data-tone="accent"] {
+    color: var(--oa-accent-text, var(--oa-accent));
+    background: var(--oa-accent-soft);
+    border-color: color-mix(in srgb, var(--oa-accent) 30%, transparent);
+  }
+}
+
+.modelCardTest {
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+}
+
+.modelCardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modelCard .modelCardActions {
+  /* 仅网格卡片底栏贴底并与上方内容隔开；分组列表行内复用时保持同行垂直居中。 */
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--oa-border-subtle);
+}
+
+.modelCardUtilButtons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modelCardActionButtons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.testButton,
+.secondaryAction,
+.subtleAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  color: var(--vscode-foreground);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--vscode-foreground) 8%, var(--oa-surface-well));
+    border-color: var(--oa-border-strong);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.secondaryAction {
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border-color: var(--oa-border);
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+    border-color: var(--oa-border-strong);
+  }
+}
+
+.subtleAction {
+  gap: 4px;
+  padding: 0 7px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border-color: transparent;
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+    border-color: var(--oa-border);
+  }
+}
+
+.deleteButton:hover:not(:disabled) {
+  color: var(--vscode-errorForeground, #f48771);
+  background: color-mix(in srgb, var(--vscode-errorForeground, #f48771) 10%, transparent);
+  border-color: color-mix(in srgb, var(--vscode-errorForeground, #f48771) 28%, transparent);
+}
+
+.sortHandle {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--oa-radius-sm);
+  opacity: 0.52;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 160ms ease, border-color 160ms ease, background-color 160ms ease;
+
+  &:hover,
+  &:focus-visible,
+  .modelCard:hover & {
+    color: var(--vscode-foreground);
+    background: var(--vscode-list-hoverBackground);
+    border-color: var(--oa-border);
+    opacity: 1;
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.2;
+  }
+}
+
+.sortGhost {
+  opacity: 0.4;
+}
+
+.sortChosen {
+  border-color: var(--vscode-focusBorder);
+}
+
+.sortDragging {
+  cursor: grabbing;
+}
+
+/* ---------- Cursor 页：证书与模型摘要 ---------- */
+
+.statusCard {
+  overflow: hidden;
+}
+
+.configBody {
+  display: grid;
+  gap: 0;
+  padding: 0 var(--oa-card-padding);
+}
+
+.configBlock {
+  display: grid;
+  gap: var(--oa-space-2);
+  padding: var(--oa-space-3) 0;
+  border-top: 1px solid var(--oa-border);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.configHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-2);
+
+  >strong {
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-semibold;
+  }
+}
+
+.configCount {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  font-variant-numeric: tabular-nums;
+}
+
+.configLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: 1.5;
+
+  >span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  >button {
+    flex: 0 0 auto;
+  }
+}
+
+.draftNote {
+  color: var(--oa-warn);
+  font-size: type.$font-size-2xs;
+}
+
+.configDetails {
+  margin-top: 2px;
+
+  summary {
+    width: fit-content;
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--vscode-foreground);
+    }
+  }
+
+  &[open] summary {
+    margin-bottom: var(--oa-space-2);
+  }
+}
+
+.configFacts {
+  display: grid;
+  gap: var(--oa-space-2);
+}
+
+.caBody {
+  display: grid;
+  gap: var(--oa-space-3);
+  padding: var(--oa-card-padding);
+}
+
+/* 模型来源：三选一，切换会改变代理配置与模型列表，所以把说明紧跟在控件下面。 */
+.modeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oa-space-2);
+}
+
+.modeNote {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: 1.5;
+}
+
+.modeList {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+    line-height: 1.5;
+
+    &::before {
+      content: "·";
+      color: var(--oa-accent);
+    }
+  }
+}
+
+.caFact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--oa-space-3);
+
+  >div {
+    display: grid;
+    gap: 3px;
+  }
+
+  strong {
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-semibold;
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+  }
+}
+
+/* 安装命令按代码排版：它要被复制到终端里，不是给人读的句子。 */
+.caCommand {
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+  padding: var(--oa-space-2) var(--oa-space-2) var(--oa-space-2) var(--oa-space-3);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: var(--oa-radius-sm);
+
+  code {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--vscode-textLink-foreground);
+    font-family: var(--oa-code-font);
+    font-size: type.$font-size-2xs;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--vscode-descriptionForeground);
+    background: transparent;
+    border: 0;
+    border-radius: var(--oa-radius-xs);
+
+    &:hover {
+      color: var(--vscode-foreground);
+      background: var(--vscode-list-hoverBackground);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--oa-focus-ring);
+    }
+  }
+}
+
+.modelSummary {
+  display: grid;
+  gap: var(--oa-space-2);
+  padding: var(--oa-card-padding);
+}
+
+.modelCount {
+  color: var(--vscode-foreground);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-lg;
+  font-variant-numeric: tabular-nums;
+}
+
+.modelNames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 3px 9px;
+    color: var(--vscode-descriptionForeground);
+    background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+    border-radius: 999px;
+    font-size: type.$font-size-2xs;
+  }
+}
+
+.modelSummary small {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+/* ---------- 编辑器与分组设置 ---------- */
+.modelModal {
+  width: min(680px, calc(100vw - 48px));
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-4);
+}
+
+.editorSection {
+  display: grid;
+  gap: var(--oa-space-3);
+}
+
+.editorSectionDivider {
+  padding-top: var(--oa-space-4);
+  border-top: 1px solid var(--oa-border-subtle);
+}
+
+.selectTrigger {
+  height: 36px;
+  padding: 0 12px;
+  border-color: var(--vscode-input-border, var(--oa-border));
+}
+
+.command {
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  color: var(--vscode-textLink-foreground);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: var(--oa-radius-xs);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.grid,
+.endpointRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--oa-space-3);
+  align-items: start;
+}
+
+.identityRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--oa-space-3);
+  align-items: start;
+}
+
+.fullWidth {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+/* 高级分组：以轻量手风琴容器收敛，避免展开前后界面节奏失衡。 */
+.advancedPanel {
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-md);
+  background: var(--oa-surface-well);
+  overflow: hidden;
+}
+
+.advancedCount {
+  padding: 2px var(--oa-space-2);
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-medium;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.advancedToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-2);
+  padding: 10px 14px;
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  cursor: pointer;
+  transition: background-color var(--oa-transition-fast);
+
+  &:hover {
+    background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset var(--oa-focus-ring);
+  }
+}
+
+.advancedTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.advancedChevron {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--vscode-descriptionForeground);
+  transition: transform var(--oa-transition-base);
+
+  &[data-open="true"] {
+    transform: rotate(90deg);
+  }
+}
+
+.advancedBody {
+  display: grid;
+  gap: var(--oa-space-3);
+  padding: 14px;
+  border-top: 1px solid var(--oa-border-subtle);
+}
+
+.advancedMetricsThree {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--oa-space-3);
+  align-items: start;
+}
+
+.advancedMetricsTwo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--oa-space-3);
+  align-items: start;
+}
+
+.advancedSwitches {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-md);
+}
+
+.discoverButton {
+  min-height: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+}
+
+.discoveryPicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-3);
+  padding: var(--oa-space-3);
+  background: color-mix(in srgb, var(--vscode-foreground) 3%, transparent);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-md);
+}
+
+.discoveryHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+
+  strong {
+    display: block;
+    font-weight: type.$font-weight-semibold;
+  }
+
+  p {
+    margin: 3px 0 0;
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+  }
+}
+
+.discoveryClose {
+  flex: 0 0 auto;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: type.$font-size-xs;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-foreground);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.discoverySearch {
+  width: 100%;
+}
+
+.discoveryList {
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 2px;
+  padding: var(--oa-space-1);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-sm);
+}
+
+.discoveryRow {
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-2);
+  padding: 0 var(--oa-space-2);
+  border-radius: var(--oa-radius-xs);
+
+  &:hover {
+    background: var(--vscode-list-hoverBackground);
+  }
+}
+
+.discoveryExisting {
+  flex: 0 0 auto;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+}
+
+.discoveryEmpty {
+  margin: 0;
+  padding: var(--oa-space-4);
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  text-align: center;
+}
+
+.discoveryActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.urlField,
+.keyField {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.urlOption,
+.keyOption {
+  display: flex;
+  align-items: center;
+}
+
+.keyPlatformLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  color: var(--vscode-textLink-foreground, var(--oa-accent));
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color var(--oa-transition-fast), opacity var(--oa-transition-fast);
+
+  >span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    color: var(--vscode-textLink-activeForeground, var(--oa-accent));
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-radius: var(--oa-radius-xs);
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.switches {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+
+  label {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--oa-space-2);
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+  }
+}
+
+.switchOption,
+.jsonOption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-2);
+  padding: 10px 0;
+
+  &+& {
+    border-top: 1px solid var(--oa-border-subtle);
+  }
+
+  >label {
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--oa-space-3);
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-medium;
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 900px) {
+  .modelRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .modelRowChips {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+
+  .grid,
+  .endpointRow,
+  .identityRow,
+  .advancedMetricsThree,
+  .advancedMetricsTwo {
+    grid-template-columns: 1fr;
+  }
+
+  .fullWidth {
+    grid-column: auto;
+  }
+}

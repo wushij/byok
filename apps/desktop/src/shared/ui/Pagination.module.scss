@@ -1,0 +1,39 @@
+@use "../../styles/typography" as type;
+
+/* The table's footer. It carries the same hairline and horizontal padding as the
+   header row so the two read as the top and bottom of one surface. */
+.root {
+  flex: 0 0 auto;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--oa-space-3);
+  padding: 0 var(--oa-card-padding);
+  color: var(--vscode-descriptionForeground);
+  border-top: 1px solid var(--oa-border);
+  font-size: type.$font-size-2xs;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+
+  > button {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+.pageSize {
+  width: 92px;
+  margin-right: var(--oa-space-1);
+
+  > button {
+    height: 26px;
+    padding: 0 7px;
+  }
+}

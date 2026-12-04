@@ -1,0 +1,92 @@
+@use "../../../styles/typography" as type;
+
+/* Four tiles rather than one joined strip. The strip read well as a row of numbers
+   and gave the sparkline and the ring nowhere to live, so the page's headline area
+   was also its least informative. */
+.root {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--oa-space-3);
+
+  > * {
+    animation: tile-in 260ms var(--oa-ease-out) both;
+  }
+
+  > *:nth-child(2) { animation-delay: 40ms; }
+  > *:nth-child(3) { animation-delay: 80ms; }
+  > *:nth-child(4) { animation-delay: 120ms; }
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root > * {
+    animation: none;
+  }
+}
+
+.info {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-xs);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: color var(--oa-transition-fast), opacity var(--oa-transition-fast);
+
+  &:hover,
+  &:focus-visible {
+    color: var(--vscode-foreground);
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+/* The ring's own number repeats the tile's figure, so it carries the percentage in
+   a size that fits inside the stroke instead of duplicating the headline. */
+.ringValue {
+  color: var(--vscode-foreground);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-2xs;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ringEmpty {
+  color: var(--oa-text-muted);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-xs;
+  line-height: 1;
+}
+
+.tooltipText {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1100px) {
+  .root {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

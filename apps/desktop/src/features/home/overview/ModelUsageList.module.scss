@@ -1,0 +1,171 @@
+@use "../../../styles/typography" as type;
+
+.root {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--oa-space-2) 0 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: 7px;
+  padding: 9px var(--oa-card-padding);
+  transition: background-color var(--oa-transition-fast);
+
+  &:hover {
+    background: color-mix(in srgb, var(--vscode-list-hoverBackground) 55%, transparent);
+  }
+}
+
+.restItem {
+  opacity: 0.85;
+}
+
+.topRow {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+}
+
+.identity {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sharePill {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-pill);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-3xs;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.stats {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  strong {
+    color: var(--vscode-foreground);
+    font-family: var(--oa-number-font);
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-semibold;
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+  }
+}
+
+.barRow {
+  min-width: 0;
+  padding-left: 16px;
+}
+
+.note {
+  margin-top: auto;
+  padding: 10px var(--oa-card-padding) 12px;
+  border-top: 1px solid var(--oa-border-subtle);
+  color: var(--oa-text-muted);
+  font-size: type.$font-size-2xs;
+}
+
+.emptyState {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--oa-space-2);
+}
+
+.emptyCopy {
+  display: grid;
+  gap: 5px;
+  padding: var(--oa-space-3) var(--oa-card-padding);
+}
+
+.emptyHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.emptyDot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--oa-text-muted);
+  opacity: 0.45;
+}
+
+.emptyTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+}
+
+.emptyDesc {
+  margin: 0;
+  padding-left: 15px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: type.$line-height-snug;
+}
+
+.emptyTracks {
+  display: grid;
+  gap: 12px;
+  padding: 6px var(--oa-card-padding) var(--oa-space-4);
+  opacity: 0.55;
+}
+
+.emptyTrackItem {
+  display: grid;
+  gap: 7px;
+}
+
+.emptyLabelGhost {
+  height: 10px;
+  border-radius: var(--oa-radius-pill);
+  background: var(--oa-surface-well);
+}
+
+.emptyBarGhost {
+  height: 6px;
+  width: 100%;
+  border-radius: var(--oa-radius-pill);
+  background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
+}

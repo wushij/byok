@@ -1,0 +1,142 @@
+@use "../../styles/typography" as type;
+
+/* 统一交互控件几何：按钮采用长圆胶囊边框（--oa-radius-pill），克制按压反馈与柔和焦点环。 */
+%control-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 15px;
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: var(--oa-radius-pill);
+  transition:
+    background-color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast),
+    color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.primary {
+  @extend %control-base;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+  font-weight: type.$font-weight-semibold;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--vscode-button-background) 28%, transparent);
+
+  &:hover:not(:disabled) {
+    background: var(--oa-button-hover);
+    border-color: var(--oa-button-hover);
+  }
+
+  &:active:not(:disabled) {
+    background: color-mix(in srgb, var(--vscode-button-background) 88%, black);
+  }
+}
+
+.dangerPrimary {
+  @extend %control-base;
+  color: #ffffff;
+  background: var(--oa-bad-solid, var(--oa-bad));
+  border-color: var(--oa-bad-solid, var(--oa-bad));
+  font-weight: type.$font-weight-semibold;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--oa-bad-solid, var(--oa-bad)) 28%, transparent);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--oa-bad-solid, var(--oa-bad)) 86%, black);
+    border-color: color-mix(in srgb, var(--oa-bad-solid, var(--oa-bad)) 86%, black);
+  }
+}
+
+.secondary {
+  @extend %control-base;
+  color: var(--vscode-foreground);
+  background: var(--oa-surface-raised);
+  border-color: var(--oa-border);
+  box-shadow: var(--oa-shadow-card);
+
+  &:hover:not(:disabled) {
+    background: var(--oa-surface-well);
+    border-color: var(--oa-border-strong);
+  }
+}
+
+.small {
+  height: 28px;
+  min-height: 28px;
+  padding-inline: 12px;
+  gap: 5px;
+  font-size: type.$font-size-2xs;
+  border-radius: var(--oa-radius-pill);
+}
+
+.iconButton {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--oa-radius-pill);
+  transition:
+    background-color var(--oa-transition-fast),
+    color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.danger:hover {
+  color: var(--oa-bad);
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

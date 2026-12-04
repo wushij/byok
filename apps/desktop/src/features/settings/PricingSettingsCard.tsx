@@ -1,0 +1,1125 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  type CurrencyPricing,
+  type ModelTokenPricing,
+  type PeakSchedule,
+  type PeakTimeWindow,
+  type PricingMode,
+  type TokenPrice,
+} from "../../shared/api";
+import { appStore, useAppStoreSelector } from "../../shared/store/appStore";
+import { useI18n } from "../../i18n/store";
+import { Button } from "../../shared/ui/Button";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import { FormField, TextInput } from "../../shared/ui/FormControls";
+import { Icon } from "../../shared/ui/Icon";
+import { Modal } from "../../shared/ui/Modal";
+import { SearchInput } from "../../shared/ui/SearchInput";
+import { Select } from "../../shared/ui/Select";
+import { TitledCard } from "../../shared/ui/TitledCard";
+import {
+  addIcon,
+  checkIcon,
+  clockIcon,
+  editIcon,
+  refreshIcon,
+  trashIcon,
+} from "../../shared/ui/icons";
+import controls from "../../shared/ui/Controls.module.scss";
+import toolbar from "../../shared/ui/Toolbar.module.scss";
+import { runBatchedWrites } from "../../shared/utils/batchWrite";
+import { resolveModelVendorIcon } from "../../shared/utils/modelFamilyIcon";
+import {
+  clonePeakSchedule,
+  DEFAULT_PEAK_SCHEDULE,
+  formatPeakScheduleSummary,
+  formatPeakWindowLabel,
+  formatScheduleMinutes,
+  formatWeekdaysSummary,
+  isCrossMidnightWindow,
+  MAX_PEAK_WINDOWS,
+  parseScheduleMinutes,
+  pricingPeriodAt,
+  validateAndNormalizePeakSchedule,
+  weekdayShortLabels,
+} from "../home/metrics/peakOffPeakPricing";
+import {
+  currencyOf,
+  currencySymbol,
+  formatPrice,
+  pricingFor,
+  type Currency,
+} from "../home/metrics/tokenCost";
+import { useMessage } from "../../shared/ui/message";
+import {
+  buildPricingCatalog,
+  resolvePricingRule,
+  type PricingListItem,
+} from "./pricingModels";
+import {
+  clonePricingRule,
+  isCurrencyRuleSynced,
+  PRESET_MODEL_PRICING,
+  PRESET_PRICING_MAP,
+} from "./presetPricing";
+import styles from "./PricingSettingsCard.module.scss";
+
+type PriceDraft = {
+  input_per_million: string;
+  output_per_million: string;
+  cache_read_per_million: string;
+};
+
+type PricingDraft = {
+  mode: PricingMode;
+  fixed: PriceDraft;
+  peak: PriceDraft;
+  offPeak: PriceDraft;
+  schedule: PeakSchedule;
+};
+
+type StatusFilter = "all" | "active" | "unconfigured";
+
+type EditorState = {
+  mode: "create" | "edit";
+  modelName: string;
+  draft: PricingDraft;
+};
+
+const WEEKDAY_NUMBERS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+const emptyRule = (): ModelTokenPricing => ({
+  mode: "fixed",
+  cny: null,
+  usd: null,
+  schedule: clonePeakSchedule(DEFAULT_PEAK_SCHEDULE),
+});
+
+function toPriceDraft(price?: TokenPrice): PriceDraft {
+  return {
+    input_per_million: price ? String(price.input_per_million) : "",
+    output_per_million: price ? String(price.output_per_million) : "",
+    cache_read_per_million: price ? String(price.cache_read_per_million) : "",
+  };
+}
+
+function toDraft(rule: ModelTokenPricing, currency: Currency): PricingDraft {
+  const book = pricingFor(rule, currency);
+  return {
+    mode: rule.mode,
+    fixed: toPriceDraft(book?.fixed),
+    peak: toPriceDraft(book?.peak),
+    offPeak: toPriceDraft(book?.off_peak),
+    schedule: clonePeakSchedule(rule.schedule),
+  };
+}
+
+function toPrice(draft: PriceDraft, group: string): TokenPrice {
+  const parse = (key: keyof PriceDraft, label: string) => {
+    const value = draft[key];
+    const price = Number(value);
+    if (!value.trim() || !Number.isFinite(price) || price < 0) {
+      throw new Error(t("{label}必须是非负数", { label: `${group} · ${label}` }));
+    }
+    return price;
+  };
+  return {
+    input_per_million: parse("input_per_million", t("输入价格（缓存未命中）")),
+    output_per_million: parse("output_per_million", t("输出价格")),
+    cache_read_per_million: parse("cache_read_per_million", t("缓存读取价格（缓存命中）")),
+  };
+}
+
+function toSettings(
+  draft: PricingDraft,
+  base: ModelTokenPricing,
+  currency: Currency,
+): ModelTokenPricing {
+  // 未使用时段字段复用显式填写的固定单价；另一币种保持原状（未配置时为 null）。
+  const fixed = draft.mode === "fixed"
+    ? toPrice(draft.fixed, t("全时段"))
+    : toPrice(draft.offPeak, t("低谷时段"));
+  const peak = draft.mode === "fixed" ? fixed : toPrice(draft.peak, t("高峰时段"));
+  const offPeak = draft.mode === "fixed" ? fixed : toPrice(draft.offPeak, t("低谷时段"));
+  const schedule = draft.mode === "peak_off_peak"
+    ? validateAndNormalizePeakSchedule(draft.schedule, true)
+    : validateAndNormalizePeakSchedule(clonePeakSchedule(base.schedule), false);
+  const book: CurrencyPricing = { fixed, peak, off_peak: offPeak };
+  return {
+    ...base,
+    mode: draft.mode,
+    [currency === "CNY" ? "cny" : "usd"]: book,
+    schedule,
+  };
+}
+
+function schedulesEqual(left: PeakSchedule, right: PeakSchedule): boolean {
+  if (
+    left.weekdays.length !== right.weekdays.length
+    || left.peak_windows.length !== right.peak_windows.length
+  ) {
+    return false;
+  }
+  return left.weekdays.every((day, index) => day === right.weekdays[index])
+    && left.peak_windows.every(
+      (window, index) =>
+        window.start.trim() === right.peak_windows[index].start.trim()
+        && window.end.trim() === right.peak_windows[index].end.trim(),
+    );
+}
+
+function nextWindowSuggestion(existing: PeakTimeWindow[]): PeakTimeWindow {
+  if (existing.length === 0) return { start: "09:00", end: "18:00" };
+  const lastEnd = parseScheduleMinutes(existing[existing.length - 1].end, true);
+  if (lastEnd !== null && lastEnd < 23 * 60) {
+    const startMin = Math.min(23 * 60, lastEnd + 60);
+    const endMin = Math.min(24 * 60, startMin + 120);
+    if (startMin < endMin) {
+      return {
+        start: formatScheduleMinutes(startMin),
+        end: formatScheduleMinutes(endMin),
+      };
+    }
+  }
+  return { start: "19:00", end: "22:00" };
+}
+
+function PriceFields({
+  draft,
+  unit,
+  onChange,
+}: {
+  draft: PriceDraft;
+  unit: string;
+  onChange: (next: PriceDraft) => void;
+}) {
+  const field = (key: keyof PriceDraft, label: string) => (
+    <FormField label={label}>
+      <TextInput
+        type="number"
+        min={0}
+        step="any"
+        value={draft[key]}
+        onChange={event => onChange({ ...draft, [key]: event.target.value })}
+      />
+    </FormField>
+  );
+  return (
+    <div className={styles.priceGrid}>
+      {field("input_per_million", t("输入价格（缓存未命中，{unit}/1M）", { unit }))}
+      {field("output_per_million", t("输出价格（{unit}/1M）", { unit }))}
+      {field("cache_read_per_million", t("缓存读取价格（缓存命中，{unit}/1M）", { unit }))}
+    </div>
+  );
+}
+
+function PeakScheduleEditor({
+  schedule,
+  onChange,
+}: {
+  schedule: PeakSchedule;
+  onChange: (next: PeakSchedule) => void;
+}) {
+  const dayLabels = weekdayShortLabels();
+  const isWorkdayPreset = schedulesEqual(schedule, DEFAULT_PEAK_SCHEDULE);
+  const offPeakNightPreset: PeakSchedule = {
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    peak_windows: [{ start: "08:30", end: "00:30" }],
+  };
+  const isNightOffPeakPreset = schedulesEqual(schedule, offPeakNightPreset);
+  const isWorkdays = schedule.weekdays.length === 5
+    && schedule.weekdays.every((day, idx) => day === idx + 1);
+  const isEveryDay = schedule.weekdays.length === 7;
+
+  const scheduleProblem = useMemo(() => {
+    try {
+      validateAndNormalizePeakSchedule(schedule, true);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }, [schedule]);
+
+  const toggleWeekday = (day: number) => {
+    const exists = schedule.weekdays.includes(day);
+    const weekdays = exists
+      ? schedule.weekdays.filter(item => item !== day)
+      : [...schedule.weekdays, day].sort((left, right) => left - right);
+    onChange({ ...schedule, weekdays });
+  };
+
+  const updateWindow = (index: number, patch: Partial<PeakTimeWindow>) => {
+    const peak_windows = schedule.peak_windows.map((item, idx) =>
+      idx === index ? { ...item, ...patch } : item,
+    );
+    onChange({ ...schedule, peak_windows });
+  };
+
+  const normalizeWindowField = (index: number, field: "start" | "end") => {
+    const current = schedule.peak_windows[index];
+    if (!current) return;
+    const parsed = parseScheduleMinutes(current[field], field === "end");
+    if (parsed === null) return;
+    updateWindow(index, { [field]: formatScheduleMinutes(parsed) });
+  };
+
+  const removeWindow = (index: number) => {
+    onChange({
+      ...schedule,
+      peak_windows: schedule.peak_windows.filter((_, idx) => idx !== index),
+    });
+  };
+
+  const addWindow = () => {
+    if (schedule.peak_windows.length >= MAX_PEAK_WINDOWS) return;
+    onChange({
+      ...schedule,
+      peak_windows: [...schedule.peak_windows, nextWindowSuggestion(schedule.peak_windows)],
+    });
+  };
+
+  return (
+    <div className={styles.schedulePanel}>
+      <div className={styles.scheduleHeader}>
+        <div className={styles.scheduleHeading}>
+          <Icon icon={clockIcon} size="1.05em" />
+          <span className={styles.sectionTitle}>{t("高峰生效时间")}</span>
+          <span className={styles.tzBadge}>{t("中国标准时间 · 东八区 (UTC+8)")}</span>
+        </div>
+        <div className={styles.quickLinks}>
+          <button
+            type="button"
+            className={styles.quickChip}
+            data-active={isWorkdayPreset || undefined}
+            onClick={() => onChange(clonePeakSchedule(DEFAULT_PEAK_SCHEDULE))}
+          >
+            {t("工作日默认")}
+          </button>
+          <button
+            type="button"
+            className={styles.quickChip}
+            data-active={isNightOffPeakPreset || undefined}
+            onClick={() => onChange(clonePeakSchedule(offPeakNightPreset))}
+          >
+            {t("每天错峰 08:30–次日 00:30")}
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.subSection}>
+        <div className={styles.subHeader}>
+          <span className={styles.subLabel}>{t("适用星期")}</span>
+          <div className={styles.quickLinks}>
+            <button
+              type="button"
+              className={styles.quickChip}
+              data-active={isWorkdays || undefined}
+              onClick={() => onChange({ ...schedule, weekdays: [1, 2, 3, 4, 5] })}
+            >
+              {t("仅工作日")}
+            </button>
+            <button
+              type="button"
+              className={styles.quickChip}
+              data-active={isEveryDay || undefined}
+              onClick={() => onChange({ ...schedule, weekdays: [...WEEKDAY_NUMBERS] })}
+            >
+              {t("每天")}
+            </button>
+          </div>
+        </div>
+        <div className={styles.weekdayGrid} role="group" aria-label={t("高峰适用星期")}>
+          {WEEKDAY_NUMBERS.map(day => {
+            const active = schedule.weekdays.includes(day);
+            return (
+              <button
+                key={day}
+                type="button"
+                className={styles.weekdayPill}
+                aria-pressed={active}
+                onClick={() => toggleWeekday(day)}
+              >
+                {dayLabels[day]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={styles.subSection}>
+        <div className={styles.subHeader}>
+          <span className={styles.subLabel}>{t("高峰时间段（24 小时制 HH:MM）")}</span>
+          <span className={styles.subHint}>{t("结束早于开始即跨至次日；其余时间按低谷计价")}</span>
+        </div>
+
+        {schedule.peak_windows.length === 0 ? (
+          <div className={styles.emptyWindows}>{t("当前未配置高峰时段，将全天按低谷单价计价。")}</div>
+        ) : (
+          <div className={styles.windowList}>
+            {schedule.peak_windows.map((window, index) => {
+              const startMin = parseScheduleMinutes(window.start, false);
+              const endMin = parseScheduleMinutes(window.end, true);
+              const sameBounds = startMin !== null && endMin !== null && startMin === endMin;
+              const startInvalid = startMin === null || sameBounds;
+              const endInvalid = endMin === null || sameBounds;
+              const crossMidnight = !sameBounds && isCrossMidnightWindow(window);
+
+              return (
+                <div key={index} className={styles.windowRow}>
+                  <span className={styles.windowIndex}>{index + 1}</span>
+                  <div className={styles.timeRange}>
+                    <TextInput
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={5}
+                      placeholder="09:00"
+                      value={window.start}
+                      aria-label={t("第 {index} 组高峰开始时间", { index: index + 1 })}
+                      className={styles.timeInput}
+                      data-invalid={startInvalid || undefined}
+                      onChange={event => updateWindow(index, { start: event.target.value })}
+                      onBlur={() => normalizeWindowField(index, "start")}
+                    />
+                    <span className={styles.timeSeparator} aria-hidden="true">—</span>
+                    <TextInput
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={5}
+                      placeholder="18:00"
+                      value={window.end}
+                      aria-label={t("第 {index} 组高峰结束时间", { index: index + 1 })}
+                      className={styles.timeInput}
+                      data-invalid={endInvalid || undefined}
+                      onChange={event => updateWindow(index, { end: event.target.value })}
+                      onBlur={() => normalizeWindowField(index, "end")}
+                    />
+                  </div>
+                  {crossMidnight && <span className={styles.crossDayTag}>{t("跨至次日")}</span>}
+                  <button
+                    type="button"
+                    className={[controls.iconButton, controls.danger, styles.removeWindow].join(" ")}
+                    aria-label={t("删除第 {index} 组高峰时段", { index: index + 1 })}
+                    onClick={() => removeWindow(index)}
+                  >
+                    <Icon icon={trashIcon} size="1.05em" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className={styles.windowActions}>
+          <Button
+            size="small"
+            disabled={schedule.peak_windows.length >= MAX_PEAK_WINDOWS}
+            onClick={addWindow}
+          >
+            <Icon icon={addIcon} size="1em" />
+            <span>{t("添加高峰时段")}</span>
+          </Button>
+          <span className={styles.subHint}>{t("结束时间支持写至 24:00")}</span>
+        </div>
+      </div>
+
+      {scheduleProblem && (
+        <div className={styles.scheduleError} role="alert">
+          {scheduleProblem}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatUnitRate(price: number | undefined, unit: string): string {
+  if (price === undefined || !Number.isFinite(price)) return "—";
+  return `${unit}${formatPrice(price)} / M`;
+}
+
+function formatPriceBrief(price: TokenPrice, unit: string): string {
+  return t("入 {input} 出 {output} 命中 {cache}", {
+    input: `${unit}${formatPrice(price.input_per_million)}`,
+    output: `${unit}${formatPrice(price.output_per_million)}`,
+    cache: `${unit}${formatPrice(price.cache_read_per_million)}`,
+  });
+}
+
+function PricingTableRow({
+  item,
+  currency,
+  unit,
+  nowMs,
+  busy,
+  onApplyPreset,
+  onEdit,
+  onRemove,
+}: {
+  item: PricingListItem;
+  currency: Currency;
+  unit: string;
+  nowMs: number;
+  busy: boolean;
+  onApplyPreset: (item: PricingListItem) => void;
+  onEdit: (item: PricingListItem) => void;
+  onRemove: (item: PricingListItem) => void;
+}) {
+  const savedBook = item.rule ? pricingFor(item.rule, currency) : null;
+  const presetBook = item.presetRule ? pricingFor(item.presetRule, currency) : null;
+  const displayRule = savedBook ? item.rule : presetBook ? item.presetRule : item.rule;
+  const displayBook = savedBook ?? presetBook ?? null;
+  const isSavedInCurrency = Boolean(savedBook);
+  const isStoredAtAll = Boolean(item.rule);
+  const presetOutdated = Boolean(
+    isSavedInCurrency && item.rule && item.presetRule && !isCurrencyRuleSynced(item.rule, item.presetRule, currency),
+  );
+  const basePrice = displayBook
+    ? displayRule?.mode === "peak_off_peak"
+      ? displayBook.off_peak
+      : displayBook.fixed
+    : undefined;
+  const isMutedPreview = !isSavedInCurrency && Boolean(presetBook);
+
+  const livePeriod = displayRule?.mode === "peak_off_peak"
+    ? pricingPeriodAt(nowMs, displayRule.schedule)
+    : "fixed";
+  const activeSlotPrice = displayBook
+    ? livePeriod === "peak"
+      ? displayBook.peak
+      : livePeriod === "off_peak"
+        ? displayBook.off_peak
+        : displayBook.fixed
+    : null;
+
+  const schedule = displayRule?.mode === "peak_off_peak"
+    ? clonePeakSchedule(displayRule.schedule)
+    : null;
+  const hasPeakWindows = Boolean(
+    schedule && schedule.weekdays.length > 0 && schedule.peak_windows.length > 0,
+  );
+  const daySummary = schedule ? formatWeekdaysSummary(schedule.weekdays) : "";
+
+  return (
+    <div className={styles.row} data-unconfigured={!isSavedInCurrency || undefined}>
+      <div className={styles.modelCell}>
+        <span className={styles.vendorBadge} aria-hidden="true">
+          <Icon icon={item.icon} src={item.iconSrc} size="1.15em" />
+        </span>
+        <span className={styles.modelName} title={item.name}>{item.name}</span>
+      </div>
+
+      <div className={[styles.priceCell, isMutedPreview && styles.previewPrice].filter(Boolean).join(" ")}>
+        {formatUnitRate(basePrice?.input_per_million, unit)}
+      </div>
+
+      <div className={[styles.priceCell, isMutedPreview && styles.previewPrice].filter(Boolean).join(" ")}>
+        {formatUnitRate(basePrice?.output_per_million, unit)}
+      </div>
+
+      <div className={[styles.priceCell, isMutedPreview && styles.previewPrice].filter(Boolean).join(" ")}>
+        {formatUnitRate(basePrice?.cache_read_per_million, unit)}
+      </div>
+
+      <div className={styles.scheduleCell}>
+        {!displayRule || !displayBook ? (
+          <span className={styles.dimText}>—</span>
+        ) : displayRule.mode === "fixed" ? (
+          <span className={styles.fixedTag}>{t("全天同价")}</span>
+        ) : hasPeakWindows && schedule ? (
+          <div className={styles.scheduleDetail}>
+            {schedule.peak_windows.map((window, idx) => (
+              <span key={`${window.start}-${window.end}-${idx}`} className={styles.scheduleLine}>
+                {formatPeakWindowLabel(window)} · {daySummary}
+              </span>
+            ))}
+            <span className={styles.schedulePeakBrief}>
+              {t("峰")} {formatPriceBrief(displayBook.peak, unit)}
+            </span>
+          </div>
+        ) : (
+          <span className={styles.fixedTag}>{t("全天按低谷计价")}</span>
+        )}
+      </div>
+
+      <div className={styles.statusCell}>
+        {isSavedInCurrency && activeSlotPrice ? (
+          <>
+            <span className={styles.statusBadge} data-tone="ok">{t("独立定价生效中")}</span>
+            <span className={styles.statusDetail}>
+              {livePeriod === "peak"
+                ? t("此刻（峰时高价）")
+                : livePeriod === "off_peak"
+                  ? t("此刻（闲时低谷价）")
+                  : t("此刻（基础价）")}
+            </span>
+            <span className={styles.statusRates}>{formatPriceBrief(activeSlotPrice, unit)}</span>
+          </>
+        ) : presetBook && activeSlotPrice ? (
+          <>
+            <span className={styles.statusBadge} data-tone="preset">{t("可应用参考价")}</span>
+            <span className={styles.statusRates}>{formatPriceBrief(activeSlotPrice, unit)}</span>
+          </>
+        ) : (
+          <>
+            <span className={styles.statusBadge} data-tone="idle">
+              {isStoredAtAll ? t("当前币种未定价") : t("未定价")}
+            </span>
+            <span className={styles.statusDetail}>{t("点击编辑填写单价")}</span>
+          </>
+        )}
+      </div>
+
+      <div className={styles.actionsCell}>
+        {!isSavedInCurrency && presetBook && (
+          <Button
+            size="small"
+            disabled={busy}
+            title={t("一键应用此参考定价")}
+            onClick={() => onApplyPreset(item)}
+          >
+            <Icon icon={checkIcon} size="0.95em" />
+            <span>{t("应用")}</span>
+          </Button>
+        )}
+        {presetOutdated && (
+          <button
+            type="button"
+            className={controls.iconButton}
+            disabled={busy}
+            aria-label={t("同步 {name} 为最新参考价", { name: item.name })}
+            title={t("更新为内置参考定价")}
+            onClick={() => onApplyPreset(item)}
+          >
+            <Icon icon={refreshIcon} size="1.05em" />
+          </button>
+        )}
+        <button
+          type="button"
+          className={controls.iconButton}
+          disabled={busy}
+          aria-label={t("编辑 {name} 定价", { name: item.name })}
+          title={t("编辑定价")}
+          onClick={() => onEdit(item)}
+        >
+          <Icon icon={editIcon} size="1.05em" />
+        </button>
+        {isStoredAtAll && (
+          <button
+            type="button"
+            className={[controls.iconButton, controls.danger].join(" ")}
+            disabled={busy}
+            aria-label={t("移除 {name} 定价", { name: item.name })}
+            title={t("移除定价")}
+            onClick={() => onRemove(item)}
+          >
+            <Icon icon={trashIcon} size="1.05em" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function PricingSettingsCard() {
+  const pricing = useAppStoreSelector(state => state.pricing);
+  const models = useAppStoreSelector(state => state.models);
+  const plugins = useAppStoreSelector(state => state.plugins);
+  const { locale } = useI18n();
+  const currency = currencyOf(locale);
+  const unit = currencySymbol(currency);
+  const message = useMessage();
+
+  const catalog = useMemo(
+    () => buildPricingCatalog(models, plugins, pricing.models, locale),
+    [models, plugins, pricing.models, locale],
+  );
+
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<PricingListItem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    // 切换语言会切换维护币种，取消未提交的旧币种编辑草稿避免数值串台
+    setEditor(null);
+  }, [currency]);
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let unconfigured = 0;
+    for (const item of catalog.items) {
+      if (item.rule && pricingFor(item.rule, currency)) active += 1;
+      else unconfigured += 1;
+    }
+    return { all: catalog.items.length, active, unconfigured };
+  }, [catalog.items, currency]);
+
+  const filteredItems = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    return catalog.items.filter(item => {
+      const hasActiveRule = Boolean(item.rule && pricingFor(item.rule, currency));
+      if (statusFilter === "active" && !hasActiveRule) return false;
+      if (statusFilter === "unconfigured" && hasActiveRule) return false;
+      if (!trimmed) return true;
+      const providersText = item.providers.join(" ").toLowerCase();
+      const vendorText = (item.vendorLabel ?? "").toLowerCase();
+      return (
+        item.name.toLowerCase().includes(trimmed)
+        || providersText.includes(trimmed)
+        || vendorText.includes(trimmed)
+      );
+    });
+  }, [catalog.items, currency, query, statusFilter]);
+
+  const missingPresetsInCurrency = useMemo(
+    () => catalog.items.filter(item => {
+      if (!item.presetRule || !pricingFor(item.presetRule, currency)) return false;
+      const existing = item.rule ? pricingFor(item.rule, currency) : null;
+      return !existing;
+    }),
+    [catalog.items, currency],
+  );
+
+  const cleanupLegacyKeys = async (keys: string[]) => {
+    for (const legacyKey of keys) {
+      if (Object.hasOwn(appStore.getSnapshot().pricing.models, legacyKey)) {
+        await appStore.removePricingSettings(legacyKey);
+      }
+    }
+  };
+
+  const openCreateModal = () => {
+    setEditor({
+      mode: "create",
+      modelName: "",
+      draft: toDraft(emptyRule(), currency),
+    });
+  };
+
+  const openEditModal = (item: PricingListItem) => {
+    const existingBook = item.rule ? pricingFor(item.rule, currency) : null;
+    const seedRule = existingBook
+      ? item.rule!
+      : item.presetRule && pricingFor(item.presetRule, currency)
+        ? clonePricingRule(item.presetRule)
+        : item.rule ?? emptyRule();
+    setEditor({
+      mode: "edit",
+      modelName: item.name,
+      draft: toDraft(seedRule, currency),
+    });
+  };
+
+  const fillPresetIntoCreate = (modelId: string) => {
+    const preset = PRESET_PRICING_MAP.get(modelId);
+    if (!preset) return;
+    const resolved = resolvePricingRule(modelId, catalog, pricing.models);
+    const seedRule = resolved.rule && pricingFor(resolved.rule, currency)
+      ? resolved.rule
+      : clonePricingRule(preset.rule);
+    setEditor({
+      mode: "create",
+      modelName: modelId,
+      draft: toDraft(seedRule, currency),
+    });
+  };
+
+  const buildMergedRule = (targetName: string, presetRule: ModelTokenPricing): ModelTokenPricing => {
+    const resolved = resolvePricingRule(targetName, catalog, pricing.models);
+    const existing = resolved.rule;
+    if (!existing) return clonePricingRule(presetRule);
+    const nextCurrencyBook = pricingFor(presetRule, currency);
+    if (!nextCurrencyBook) return clonePricingRule(existing);
+    return {
+      ...clonePricingRule(existing),
+      mode: presetRule.mode,
+      schedule: clonePeakSchedule(presetRule.schedule),
+      [currency === "CNY" ? "cny" : "usd"]: {
+        fixed: { ...nextCurrencyBook.fixed },
+        peak: { ...nextCurrencyBook.peak },
+        off_peak: { ...nextCurrencyBook.off_peak },
+      },
+    };
+  };
+
+  const applySinglePreset = async (item: PricingListItem) => {
+    if (!item.presetRule) return;
+    try {
+      setSaving(true);
+      const next = buildMergedRule(item.name, item.presetRule);
+      if (await appStore.updatePricingSettings(item.name, next)) {
+        await cleanupLegacyKeys(item.legacyKeys);
+        message(t("已应用 {name} 参考定价", { name: item.name }));
+      } else {
+        message.error(appStore.getSnapshot().error ?? t("保存失败"));
+      }
+    } catch (cause) {
+      message.error(cause);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const applyAllPresets = async () => {
+    if (missingPresetsInCurrency.length === 0) return;
+    try {
+      setSaving(true);
+      const failures = await runBatchedWrites(missingPresetsInCurrency, async item => {
+        const next = buildMergedRule(item.name, item.presetRule!);
+        const ok = await appStore.updatePricingSettings(item.name, next);
+        if (!ok) {
+          throw new Error(appStore.getSnapshot().error ?? t("保存失败"));
+        }
+        await cleanupLegacyKeys(item.legacyKeys);
+      });
+      if (failures.length === 0) {
+        message(
+          t("已为 {count} 个模型导入参考定价", { count: missingPresetsInCurrency.length }),
+        );
+      } else {
+        const failedNames = failures.map(f => f.item.name).join("、");
+        message.error(
+          t("部分预设应用失败：{names}", { names: failedNames }),
+        );
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveEditor = async () => {
+    if (!editor) return;
+    const targetName = editor.modelName.trim();
+    if (!targetName) {
+      message.error(t("请填写模型名称"));
+      return;
+    }
+    try {
+      setSaving(true);
+      const resolved = resolvePricingRule(targetName, catalog, pricing.models);
+      const next = toSettings(editor.draft, resolved.rule ?? emptyRule(), currency);
+      if (await appStore.updatePricingSettings(targetName, next)) {
+        await cleanupLegacyKeys(resolved.legacyKeys);
+        setEditor(null);
+        message(t("定价设置已保存"));
+      } else {
+        message.error(appStore.getSnapshot().error ?? t("保存失败"));
+      }
+    } catch (cause) {
+      message.error(cause);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmRemoveRule = async () => {
+    if (!removeTarget) return;
+    const target = removeTarget;
+    setRemoveTarget(null);
+    try {
+      setSaving(true);
+      const keysToRemove = [
+        ...(Object.hasOwn(pricing.models, target.name) ? [target.name] : []),
+        ...target.legacyKeys.filter(key => Object.hasOwn(pricing.models, key)),
+      ];
+      let ok = true;
+      for (const key of keysToRemove) {
+        if (!(await appStore.removePricingSettings(key))) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        message(t("已移除此模型定价，相关用量将显示为未定价"));
+      } else {
+        message.error(appStore.getSnapshot().error ?? t("保存失败"));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editorResolved = editor
+    ? resolvePricingRule(editor.modelName.trim(), catalog, pricing.models)
+    : null;
+  const editorVendor = editor
+    ? resolveModelVendorIcon({ model_id: editor.modelName.trim() })
+    : null;
+  const editorPreset = editor
+    ? PRESET_PRICING_MAP.get(editor.modelName.trim())
+    : undefined;
+  const editorPresetBook = editorPreset ? pricingFor(editorPreset.rule, currency) : null;
+  const editorHasPeakPeriod = editor
+    ? editor.draft.schedule.weekdays.length > 0 && editor.draft.schedule.peak_windows.length > 0
+    : false;
+  const editorScheduleSummary = editor
+    ? formatPeakScheduleSummary(editor.draft.schedule)
+    : "";
+
+  const headerActions = (
+    <div className={styles.actionGroup}>
+      {missingPresetsInCurrency.length > 0 && (
+        <Button size="small" disabled={saving} onClick={() => void applyAllPresets()}>
+          {t("一键导入参考定价 ({count})", { count: missingPresetsInCurrency.length })}
+        </Button>
+      )}
+      <Button variant="primary" size="small" disabled={saving} onClick={openCreateModal}>
+        <Icon icon={addIcon} size="1em" />
+        <span>{t("添加模型定价")}</span>
+      </Button>
+    </div>
+  );
+
+  return (
+    <>
+      <ConfirmDialog
+        open={removeTarget !== null}
+        destructive
+        title={t("移除模型定价？")}
+        cancelLabel={t("取消")}
+        confirmLabel={t("移除")}
+        busy={saving}
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={() => void confirmRemoveRule()}
+      >
+        <p>
+          {t("确定移除 {name} 在所有币种下的单价配置吗？移除后相关用量将显示为未定价。", {
+            name: removeTarget?.name ?? "",
+          })}
+        </p>
+      </ConfirmDialog>
+
+      <Modal
+        open={editor !== null}
+        wide
+        busy={saving}
+        title={editor?.mode === "create" ? t("添加模型定价") : t("编辑模型定价")}
+        submitLabel={saving ? t("保存中…") : t("保存定价")}
+        submitDisabled={saving || !editor?.modelName.trim()}
+        onClose={() => !saving && setEditor(null)}
+        onSubmit={() => void saveEditor()}
+      >
+        {editor && (
+          <div className={styles.modalBody}>
+            {editor.mode === "create" ? (
+              <>
+                <FormField label={t("模型名称（Model ID）")}>
+                  <TextInput
+                    placeholder={t("例如 deepseek-v4-pro、glm-5.4、kimi-k3")}
+                    value={editor.modelName}
+                    onChange={event => setEditor({ ...editor, modelName: event.target.value })}
+                  />
+                </FormField>
+                <div className={styles.presetSuggestions}>
+                  <span className={styles.subLabel}>{t("常用参考模型（点击填入名称与参考价）：")}</span>
+                  <div className={styles.suggestionChips}>
+                    {PRESET_MODEL_PRICING.filter(p => pricingFor(p.rule, currency)).map(preset => (
+                      <button
+                        key={preset.modelId}
+                        type="button"
+                        className={styles.quickChip}
+                        data-active={editor.modelName.trim() === preset.modelId || undefined}
+                        onClick={() => fillPresetIntoCreate(preset.modelId)}
+                      >
+                        {preset.modelId}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className={styles.editingTarget}>
+                <span className={styles.vendorBadge} aria-hidden="true">
+                  <Icon icon={editorVendor?.icon} src={editorVendor?.src} size="1.2em" />
+                </span>
+                <div className={styles.modelInfo}>
+                  <strong className={styles.modelName}>{editor.modelName}</strong>
+                  {editorResolved?.inheritedLegacyKey && (
+                    <span className={styles.modelSub}>
+                      {t("当前沿用旧版按渠道保存的单价；保存后将统一转为按模型名称生效。")}
+                    </span>
+                  )}
+                </div>
+                {editorPreset && editorPresetBook && (
+                  <Button
+                    size="small"
+                    className={styles.fillPresetBtn}
+                    onClick={() =>
+                      setEditor({
+                        ...editor,
+                        draft: toDraft(clonePricingRule(editorPreset.rule), currency),
+                      })
+                    }
+                  >
+                    {t("填入参考价")}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <FormField label={t("计价方式")}>
+              <Select
+                value={editor.draft.mode}
+                options={[
+                  { value: "fixed", label: t("全时段固定单价") },
+                  { value: "peak_off_peak", label: t("高峰 / 低谷分别计价") },
+                ]}
+                ariaLabel={t("计价方式")}
+                onChange={value =>
+                  setEditor({
+                    ...editor,
+                    draft: { ...editor.draft, mode: value as PricingMode },
+                  })
+                }
+              />
+            </FormField>
+
+            {editor.draft.mode === "fixed" ? (
+              <PriceFields
+                draft={editor.draft.fixed}
+                unit={unit}
+                onChange={fixed => setEditor({ ...editor, draft: { ...editor.draft, fixed } })}
+              />
+            ) : (
+              <>
+                <PeakScheduleEditor
+                  schedule={editor.draft.schedule}
+                  onChange={schedule => setEditor({ ...editor, draft: { ...editor.draft, schedule } })}
+                />
+                <div className={styles.periodGroup}>
+                  <span className={styles.sectionTitle}>{t("高峰时段单价")}</span>
+                  <PriceFields
+                    draft={editor.draft.peak}
+                    unit={unit}
+                    onChange={peak => setEditor({ ...editor, draft: { ...editor.draft, peak } })}
+                  />
+                </div>
+                <div className={styles.periodGroup}>
+                  <span className={styles.sectionTitle}>{t("低谷时段单价")}</span>
+                  <PriceFields
+                    draft={editor.draft.offPeak}
+                    unit={unit}
+                    onChange={offPeak => setEditor({ ...editor, draft: { ...editor.draft, offPeak } })}
+                  />
+                </div>
+                <span className={styles.rule}>
+                  {editorHasPeakPeriod
+                    ? t("规则：按中国东八区（UTC+8）计算，{summary} 为高峰期，其余时段为低谷期；两段单价分别填写。", { summary: editorScheduleSummary })
+                    : t("规则：当前未配置高峰时段（按中国东八区 UTC+8 计算），全天均按低谷单价计价。")}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <TitledCard
+        title={t("模型定价")}
+        description={t("按模型名称统一定价估算费用")}
+        action={headerActions}
+        actionWhenCollapsed={false}
+        collapsible
+        storageKey="settings-pricing"
+      >
+        <div className={styles.content}>
+          <div className={styles.introBar}>
+            <span className={styles.rule}>
+              {t("同名模型在不同渠道共用同一套单价；价格币种随界面语言切换（中文人民币 / 其它美元），修改单价会重新估算历史用量。")}
+            </span>
+            <span className={styles.currencyTag}>
+              {t("计价单位：{unit} / 百万 Tokens", { unit })}
+            </span>
+          </div>
+
+          <div className={[toolbar.bar, styles.filterBar].join(" ")}>
+            <SearchInput
+              className={styles.searchInput}
+              value={query}
+              ariaLabel={t("筛选模型定价")}
+              placeholder={t("搜模型名称或厂商…")}
+              onValueChange={setQuery}
+            />
+            <div className={styles.filterGroup} role="group" aria-label={t("按定价状态筛选")}>
+              <button
+                type="button"
+                className={styles.filterPill}
+                aria-pressed={statusFilter === "all"}
+                onClick={() => setStatusFilter("all")}
+              >
+                {t("全部 ({count})", { count: counts.all })}
+              </button>
+              <button
+                type="button"
+                className={styles.filterPill}
+                aria-pressed={statusFilter === "active"}
+                onClick={() => setStatusFilter("active")}
+              >
+                {t("生效中 ({count})", { count: counts.active })}
+              </button>
+              <button
+                type="button"
+                className={styles.filterPill}
+                aria-pressed={statusFilter === "unconfigured"}
+                onClick={() => setStatusFilter("unconfigured")}
+              >
+                {t("待配置 ({count})", { count: counts.unconfigured })}
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.tableWrap}>
+            <div className={styles.table} role="table" aria-label={t("模型定价列表")}>
+              <div className={styles.tableHead} role="row">
+                <span role="columnheader">{t("模型")}</span>
+                <span role="columnheader">{t("输入")}</span>
+                <span role="columnheader">{t("输出")}</span>
+                <span role="columnheader">{t("缓存命中")}</span>
+                <span role="columnheader">{t("分时定价（UTC+8）")}</span>
+                <span role="columnheader">{t("当前状态")}</span>
+                <span role="columnheader" className={styles.headRight}>{t("操作")}</span>
+              </div>
+              <div className={styles.tableBody}>
+                {filteredItems.length === 0 ? (
+                  <div className={styles.emptyState}>
+                    <span>{t("没有符合条件的模型")}</span>
+                    {(query || statusFilter !== "all") && (
+                      <Button
+                        size="small"
+                        onClick={() => {
+                          setQuery("");
+                          setStatusFilter("all");
+                        }}
+                      >
+                        {t("重置筛选")}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  filteredItems.map(item => (
+                    <PricingTableRow
+                      key={item.name}
+                      item={item}
+                      currency={currency}
+                      unit={unit}
+                      nowMs={nowMs}
+                      busy={saving}
+                      onApplyPreset={target => void applySinglePreset(target)}
+                      onEdit={openEditModal}
+                      onRemove={setRemoveTarget}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </TitledCard>
+    </>
+  );
+}

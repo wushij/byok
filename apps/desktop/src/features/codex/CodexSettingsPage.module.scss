@@ -1,0 +1,175 @@
+@use "../../styles/typography" as type;
+
+/* 与其它接入页同一套排版：卡片之间用全局节奏，卡片内部按内容分组。 */
+.page { display: grid; gap: var(--oa-section-gap); }
+
+.form { display: grid; }
+
+.lockNote {
+  margin: 0;
+  padding: 14px 16px 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+.note { color: var(--vscode-descriptionForeground); font-size: type.$font-size-xs; }
+
+/* The four settings are one group of fields, so they read as labels with controls
+   rather than as four stacked section headings. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.note { display: block; margin: 0; padding: 16px; }
+
+/* 字段内的说明：跟着它解释的那个控件走，不改字段原有的间距。 */
+.fieldNote {
+  display: block;
+  margin-top: 6px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+.fieldError {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--vscode-errorForeground);
+  font-size: type.$font-size-xs;
+  line-height: 1.45;
+}
+
+/* 图标与首行文字的视觉中心对齐：flex-start 会让图标顶在行顶，看起来偏高。 */
+.fieldErrorIcon {
+  flex: 0 0 auto;
+  margin-top: 0.18em;
+}
+
+/* 带操作按钮的错误行：文案占满剩余宽度，按钮固定在右侧，不跟文字黏在一起。 */
+.fieldErrorRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--vscode-errorForeground);
+  font-size: type.$font-size-xs;
+  line-height: 1.45;
+}
+
+.fieldErrorText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fieldErrorAction {
+  flex: 0 0 auto;
+  margin-top: -2px;
+}
+
+.notes {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.notes p {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+/* Codex 界面缓存说明：解释官方 Statsig 行为，并与“接管冲突”明确分开。 */
+.cacheNote {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.cacheNote p {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+.cacheState {
+  color: var(--vscode-foreground) !important;
+}
+
+.cacheAction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cacheHint {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+/* 冲突条目是「字段：接管时 X → 现在 Y」的清单：用列表缩进，别和上下说明混成一段。 */
+.conflictList {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 0;
+  padding: 0 16px 16px;
+  color: var(--vscode-errorForeground);
+  overflow-wrap: anywhere;
+}
+
+/* 状态卡右侧的两个状态 pill：登录与客户端模式，不再各占一张说明卡。 */
+.aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* 配置目录只做背景信息：单行截断，完整路径放 title。 */
+.home {
+  max-width: 52ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 保存操作占「默认模型」右侧的空列，与左侧输入框底部对齐。 */
+.saveSlot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-self: end;
+  min-height: 36px;
+}
+
+.saveHint {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+/* 使用边界默认折叠，三条各一行。 */
+@media (max-width: 700px) {
+  .fields { grid-template-columns: 1fr; }
+  .aside { align-items: flex-start; }
+  .saveSlot { justify-content: flex-start; }
+}

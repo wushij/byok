@@ -1,0 +1,226 @@
+@use "../../styles/typography" as type;
+
+.twoColumn {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--oa-section-gap);
+  align-items: stretch;
+
+  > * {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.chartBlock {
+  padding: var(--oa-card-padding);
+  padding-top: var(--oa-space-4);
+}
+
+.calendarBlock {
+  padding: var(--oa-card-padding);
+}
+
+.emptyBlock {
+  padding: var(--oa-space-2) var(--oa-card-padding);
+}
+
+.errorBlock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-5);
+  padding: var(--oa-card-padding);
+
+  > div {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  strong {
+    color: var(--oa-bad);
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+    overflow-wrap: anywhere;
+  }
+}
+
+.filterBadgeGroup {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rangeBadge,
+.filterBadge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--oa-radius-pill);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rangeBadge {
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+}
+
+.filterBadge {
+  max-width: 190px;
+  overflow: hidden;
+  color: var(--oa-accent-text, var(--oa-accent));
+  background: var(--oa-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--oa-accent) 26%, transparent);
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.onboardingBanner {
+  display: grid;
+  gap: var(--oa-space-4);
+  padding: var(--oa-card-padding);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-card-radius);
+  background: var(--oa-hero-wash), var(--oa-surface-raised);
+  box-shadow: var(--oa-shadow-card);
+}
+
+.onboardingHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--oa-space-4);
+
+  > div {
+    display: grid;
+    gap: 4px;
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+  }
+}
+
+.onboardingSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--oa-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    background: var(--oa-surface-well);
+    border-radius: var(--oa-radius-md);
+    border: 1px solid var(--oa-border-subtle);
+  }
+
+  span {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+  }
+}
+
+.onboardingActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--oa-space-3);
+}
+
+@media (max-width: 780px) {
+  .onboardingSteps {
+    grid-template-columns: 1fr;
+  }
+}
+
+.linkButton {
+  padding: 4px 10px;
+  color: var(--vscode-textLink-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  transition: background-color var(--oa-transition-fast), color var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+    background: var(--oa-accent-soft);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+@media (max-width: 1120px) {
+  .twoColumn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.calendarSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+}
+
+.calendarSwitchItem {
+  height: 24px;
+  padding: 0 10px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-foreground);
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-raised);
+    font-weight: type.$font-weight-semibold;
+    box-shadow: var(--oa-shadow-card);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}

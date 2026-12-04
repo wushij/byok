@@ -1,0 +1,85 @@
+.pageContent {
+  height: 100%;
+}
+
+/* The page is a fixed-height workspace: a summary strip, a filter bar, and a table
+   that scrolls inside whatever is left. The old page put a 4180px table in a fixed
+   viewport and left the bottom third of the window empty. */
+.page {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-3);
+  padding-bottom: calc(var(--app-dock-clearance, 100px) - 8px);
+}
+
+.summary {
+  flex: 0 0 auto;
+  padding: var(--oa-space-3) var(--oa-card-padding);
+}
+
+/* 统计条只覆盖已加载的那一批记录时，说明写在数字下面，而不是让读者自己推断。 */
+.summaryNote {
+  display: block;
+  margin-top: var(--oa-space-2);
+  color: var(--vscode-descriptionForeground);
+}
+
+.toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oa-space-2);
+  min-width: 0;
+}
+
+.search {
+  width: 240px;
+  flex: 0 1 240px;
+}
+
+.clientFilter {
+  width: 170px;
+  flex: 0 0 170px;
+}
+
+/* The model filter is a dropdown rather than a fourth segmented control: the list is
+   unbounded, and a status-style strip of every model would not fit a toolbar. */
+.modelFilter {
+  width: 170px;
+  flex: 0 0 170px;
+}
+
+.tableRegion {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-card-radius);
+  box-shadow: var(--oa-shadow-card);
+  overflow: hidden;
+
+  > * {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+/* 服务不可达时表格区域是空的，所以这段说明自己占满这块空间。 */
+.offline {
+  display: grid;
+  align-content: start;
+  padding: var(--oa-space-4);
+}
+
+@media (max-width: 900px) {
+  .search {
+    flex: 1 1 160px;
+  }
+}

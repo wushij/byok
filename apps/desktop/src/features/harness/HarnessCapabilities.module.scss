@@ -1,0 +1,36 @@
+@use "../../styles/typography" as type;
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 4px var(--oa-card-padding) var(--oa-card-padding);
+}
+
+.group {
+  min-width: 0;
+}
+
+.groupTitle {
+  display: block;
+  margin-bottom: 6px;
+  font-size: type.$font-size-base;
+  font-weight: type.$font-weight-semibold;
+  line-height: type.$line-height-snug;
+}
+
+.items {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  line-height: type.$line-height-normal;
+}
+
+@media (max-width: 700px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

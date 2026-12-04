@@ -1,0 +1,107 @@
+@use "../../styles/typography" as type;
+
+.root {
+  min-width: 0;
+  overflow: hidden;
+
+  .header {
+    position: relative;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--oa-space-3);
+    padding: 8px var(--oa-card-padding);
+    border-bottom: 1px solid var(--oa-border-subtle);
+
+    &[data-collapsed="true"] {
+      border-bottom: 0;
+    }
+  }
+
+  .headingRow {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--oa-space-2);
+  }
+
+  .heading {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  .icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    color: var(--vscode-descriptionForeground);
+  }
+
+  .title {
+    margin: 0;
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-base;
+    font-weight: type.$font-weight-semibold;
+    letter-spacing: type.$letter-spacing-tight;
+    line-height: type.$line-height-snug;
+  }
+
+  .description {
+    overflow: hidden;
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+    line-height: type.$line-height-snug;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .disclosure {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--oa-space-2);
+    padding: var(--oa-space-1) var(--oa-space-2) var(--oa-space-1) 0;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--oa-radius-sm);
+    cursor: pointer;
+    transition: color var(--oa-transition-fast);
+
+    &:hover { color: var(--vscode-foreground); }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--oa-focus-ring);
+    }
+  }
+
+  .chevron {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    color: var(--vscode-descriptionForeground);
+    transition: transform var(--oa-transition-base);
+
+    &[data-open="true"] {
+      transform: rotate(90deg);
+    }
+  }
+
+  pre {
+    margin: 14px;
+    padding: 12px;
+    overflow-x: auto;
+    color: var(--vscode-foreground);
+    background: var(--vscode-textCodeBlock-background);
+    border: 1px solid var(--oa-border);
+    border-radius: var(--oa-radius-sm);
+    font-family: var(--oa-code-font);
+    font-size: type.$font-size-xs;
+    line-height: 1.5;
+  }
+}

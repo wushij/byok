@@ -1,0 +1,486 @@
+@mixin vscode-theme($tokens) {
+  @each $name, $value in $tokens {
+    --vscode-#{$name}: #{$value};
+  }
+}
+
+/* 图表调色板按主题声明一次，供画布图表运行时通过 getComputedStyle 读取。 */
+@mixin chart-palette($palette) {
+  @each $name, $value in $palette {
+    --oa-#{$name}: #{$value};
+  }
+}
+
+:root {
+  --app-page-max-width: 1280px;
+  --oa-card-radius: 18px;
+  --oa-overlay-radius: 22px;
+  --oa-section-gap: 18px;
+  --oa-card-padding: 18px;
+
+  /* 统一间距刻度 */
+  --oa-space-1: 4px;
+  --oa-space-2: 8px;
+  --oa-space-3: 12px;
+  --oa-space-4: 16px;
+  --oa-space-5: 24px;
+  --oa-space-6: 32px;
+  --oa-row-height: 40px;
+
+  /* 统一形状圆角体系：交互件用 pill（9999px），容器用 lg/card（18px），内嵌块用 md/sm */
+  --oa-radius-xs: 6px;
+  --oa-radius-sm: 8px;
+  --oa-radius-md: 12px;
+  --oa-radius-lg: 18px;
+  --oa-radius-xl: 24px;
+  --oa-radius-pill: 9999px;
+
+  /* 动效曲线与时长 */
+  --oa-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --oa-transition-fast: 150ms var(--oa-ease-out);
+  --oa-transition-base: 220ms var(--oa-ease-out);
+
+  --oa-focus-ring: 0 0 0 3px color-mix(in srgb, var(--vscode-focusBorder) 20%, transparent);
+
+  --oa-chart-axis: var(--vscode-descriptionForeground);
+  --oa-chart-grid: rgba(15, 23, 42, 0.06);
+  --oa-heat-0: #eef2f6;
+  --oa-button-hover: #27272a;
+  --oa-modal-mask: rgba(15, 23, 42, 0.16);
+
+  /* 语义表面与状态令牌 */
+  --oa-accent: var(--vscode-focusBorder);
+  --oa-accent-text: var(--vscode-focusBorder);
+  --oa-accent-soft: color-mix(in srgb, var(--vscode-focusBorder) 9%, transparent);
+  --oa-border: #e5e7eb;
+  --oa-border-subtle: #f1f5f9;
+  --oa-border-strong: #d1d5db;
+  --oa-text-muted: #6b7280;
+  --oa-surface-raised: var(--vscode-editorWidget-background);
+  --oa-surface-sunken: var(--vscode-editor-background);
+  --oa-surface-well: #f4f4f5;
+  --oa-brand-badge-bg: var(--oa-surface-well);
+  --oa-brand-badge-border: var(--oa-border);
+  --oa-header-backdrop: rgba(255, 255, 255, 0.82);
+
+  /* 主题切换 ViewTransition 扩散圆心与半径 */
+  --oa-vt-x: 50%;
+  --oa-vt-y: calc(100% - 44px);
+  --oa-vt-r: 150vmax;
+  --oa-ambient-glow: none;
+
+  /* 悬浮 Dock 专用令牌 */
+  --oa-dock-bg: rgba(249, 250, 251, 0.85);
+  --oa-dock-border: rgba(226, 232, 240, 0.8);
+  --oa-dock-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+  --oa-dock-item-bg: #e5e7eb;
+  --oa-dock-item-hover: #dce0e6;
+  --oa-dock-item-fg: #27272a;
+  --oa-dock-active-bg: #d4d7de;
+  --oa-dock-active-fg: #18181b;
+  --oa-dock-active-dot: #18181b;
+  --oa-dock-tooltip-bg: #f4f4f5;
+  --oa-dock-tooltip-border: #e4e4e7;
+  --oa-dock-tooltip-fg: #3f3f46;
+
+  --oa-ok: #059669;
+  --oa-ok-soft: rgba(5, 150, 105, 0.10);
+  --oa-warn: #d97706;
+  --oa-warn-soft: rgba(217, 119, 6, 0.10);
+  --oa-bad: #dc2626;
+  --oa-bad-solid: #dc2626;
+  --oa-bad-soft: rgba(220, 38, 38, 0.09);
+  --oa-info: var(--oa-accent);
+  --oa-info-soft: var(--oa-accent-soft);
+  --oa-hero-wash: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--oa-accent) 4%, transparent) 0%,
+    transparent 100%
+  );
+  --oa-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+  --oa-shadow-raised: 0 4px 16px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --oa-tooltip-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.12);
+  --oa-dropdown-shadow: 0 24px 60px rgba(15, 23, 42, 0.10), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+
+  @include chart-palette((
+    chart-input: #2563eb,
+    chart-cache-read: #059669,
+    chart-cache-write: #6366f1,
+    chart-output: #d97706,
+    chart-line: #2563eb,
+    chart-1: #2563eb,
+    chart-2: #059669,
+    chart-3: #d97706,
+    chart-4: #dc2626,
+    chart-5: #7c3aed,
+    heat-1: #dbeafe,
+    heat-2: #93c5fd,
+    heat-3: #3b82f6,
+    heat-4: #1d4ed8,
+  ));
+}
+
+/* 默认纯净白色主题（default-light，参考现代黑白灰极简美学） */
+:root,
+:root[data-theme="default-light"] {
+  --oa-tooltip-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.12);
+  --oa-dropdown-shadow: 0 24px 60px rgba(15, 23, 42, 0.10), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  --oa-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+  --oa-shadow-raised: 0 4px 16px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --oa-modal-mask: rgba(15, 23, 42, 0.16);
+
+  @include vscode-theme((
+    foreground: #18181b,
+    errorForeground: #dc2626,
+    descriptionForeground: #52525b,
+    focusBorder: #2563eb,
+    textLink-foreground: #2563eb,
+    textLink-activeForeground: #1d4ed8,
+    textCodeBlock-background: #f4f4f5,
+    editor-background: #f9fafb,
+    editor-selectionBackground: #2563eb24,
+    editor-selectionForeground: #18181b,
+    editorCursor-foreground: #18181b,
+    editorLineNumber-foreground: #9ca3af,
+    editorLineNumber-activeForeground: #18181b,
+    editorWidget-background: #ffffff,
+    editorWidget-border: #e4e4e7,
+    editorHoverWidget-background: #ffffff,
+    editorHoverWidget-border: #e4e4e7,
+    editorHoverWidget-foreground: #18181b,
+    sideBar-border: #e4e4e7,
+    list-activeSelectionBackground: #f4f4f5,
+    list-activeSelectionForeground: #18181b,
+    list-hoverBackground: #f4f4f5,
+    input-background: #ffffff,
+    input-foreground: #18181b,
+    input-border: #d4d4d8,
+    button-background: #18181b,
+    button-foreground: #ffffff,
+    dropdown-background: #ffffff,
+    dropdown-foreground: #18181b,
+    dropdown-border: #e4e4e7,
+    badge-background: #18181b,
+    badge-foreground: #ffffff,
+    scrollbarSlider-background: rgba(113, 113, 122, 0.28),
+    scrollbarSlider-hoverBackground: rgba(113, 113, 122, 0.50),
+    scrollbarSlider-activeBackground: rgba(113, 113, 122, 0.65),
+    gitDecoration-addedResourceForeground: #059669,
+    notifications-background: #ffffff,
+    notifications-foreground: #18181b,
+    notifications-border: #e4e4e7,
+    checkbox-background: #ffffff,
+    checkbox-foreground: #ffffff,
+    checkbox-border: #d4d4d8,
+  ));
+
+  @include chart-palette((
+    chart-input: #2563eb,
+    chart-cache-read: #059669,
+    chart-cache-write: #6366f1,
+    chart-output: #d97706,
+    chart-line: #2563eb,
+    chart-1: #2563eb,
+    chart-2: #059669,
+    chart-3: #d97706,
+    chart-4: #dc2626,
+    chart-5: #7c3aed,
+    heat-1: #dbeafe,
+    heat-2: #93c5fd,
+    heat-3: #3b82f6,
+    heat-4: #1d4ed8,
+  ));
+
+  --oa-accent: #2563eb;
+  --oa-accent-text: #2563eb;
+  --oa-accent-soft: rgba(37, 99, 235, 0.08);
+  --oa-border: #e4e4e7;
+  --oa-border-subtle: #f4f4f5;
+  --oa-border-strong: #d4d4d8;
+  --oa-text-muted: #71717a;
+  --oa-surface-well: #f4f4f5;
+  --oa-brand-badge-bg: var(--oa-surface-well);
+  --oa-brand-badge-border: var(--oa-border);
+  --oa-ambient-glow: none;
+  --oa-header-backdrop: rgba(255, 255, 255, 0.84);
+  --oa-dock-bg: rgba(255, 255, 255, 0.86);
+  --oa-dock-border: rgba(228, 228, 231, 0.86);
+  --oa-dock-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+  --oa-dock-item-bg: #e5e7eb;
+  --oa-dock-item-hover: #dce0e6;
+  --oa-dock-item-fg: #27272a;
+  --oa-dock-active-bg: #d4d7de;
+  --oa-dock-active-fg: #18181b;
+  --oa-dock-active-dot: #18181b;
+  --oa-dock-tooltip-bg: #f4f4f5;
+  --oa-dock-tooltip-border: #e4e4e7;
+  --oa-dock-tooltip-fg: #3f3f46;
+  --oa-ok: #059669;
+  --oa-ok-soft: rgba(5, 150, 105, 0.10);
+  --oa-warn: #d97706;
+  --oa-warn-soft: rgba(217, 119, 6, 0.10);
+  --oa-bad: #dc2626;
+  --oa-bad-solid: #dc2626;
+  --oa-bad-soft: rgba(220, 38, 38, 0.09);
+  --oa-button-hover: #27272a;
+  --oa-chart-grid: rgba(15, 23, 42, 0.06);
+  --oa-heat-0: #eef2f6;
+  color-scheme: light;
+}
+
+/* 深空石墨暗色（default-dark，深邃炭黑阶梯 + 天青蓝强调） */
+:root[data-theme="default-dark"] {
+  --oa-tooltip-shadow: 0 14px 34px rgba(0, 0, 0, 0.60);
+  --oa-dropdown-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --oa-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 4px 16px rgba(0, 0, 0, 0.44);
+  --oa-shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(56, 189, 248, 0.16);
+  --oa-modal-mask: rgba(4, 6, 10, 0.66);
+
+  @include vscode-theme((
+    foreground: #f1f5f9,
+    errorForeground: #f87171,
+    descriptionForeground: #aeb8c9,
+    focusBorder: #0ea5e9,
+    textLink-foreground: #38bdf8,
+    textLink-activeForeground: #7dd3fc,
+    textCodeBlock-background: #0f1117,
+    editor-background: #09090d,
+    editor-selectionBackground: #38bdf833,
+    editor-selectionForeground: #ffffff,
+    editorCursor-foreground: #ffffff,
+    editorLineNumber-foreground: #64748b,
+    editorLineNumber-activeForeground: #f1f5f9,
+    editorWidget-background: #13141a,
+    editorWidget-border: rgba(255, 255, 255, 0.09),
+    editorHoverWidget-background: #1a1c24,
+    editorHoverWidget-border: rgba(255, 255, 255, 0.14),
+    editorHoverWidget-foreground: #f1f5f9,
+    sideBar-border: rgba(255, 255, 255, 0.08),
+    list-activeSelectionBackground: rgba(56, 189, 248, 0.16),
+    list-activeSelectionForeground: #f1f5f9,
+    list-hoverBackground: rgba(255, 255, 255, 0.06),
+    input-background: #0e0f14,
+    input-foreground: #f1f5f9,
+    input-border: rgba(255, 255, 255, 0.12),
+    button-background: #0284c7,
+    button-foreground: #ffffff,
+    dropdown-background: #171820,
+    dropdown-foreground: #f1f5f9,
+    dropdown-border: rgba(255, 255, 255, 0.14),
+    badge-background: #0284c7,
+    badge-foreground: #ffffff,
+    scrollbarSlider-background: rgba(241, 245, 249, 0.16),
+    scrollbarSlider-hoverBackground: rgba(241, 245, 249, 0.28),
+    scrollbarSlider-activeBackground: rgba(241, 245, 249, 0.38),
+    gitDecoration-addedResourceForeground: #4ade80,
+    notifications-background: #181a22,
+    notifications-foreground: #f1f5f9,
+    notifications-border: rgba(255, 255, 255, 0.14),
+    checkbox-background: rgba(255, 255, 255, 0.07),
+    checkbox-foreground: #ffffff,
+    checkbox-border: rgba(255, 255, 255, 0.18),
+  ));
+
+  @include chart-palette((
+    chart-input: #38bdf8,
+    chart-cache-read: #34d399,
+    chart-cache-write: #818cf8,
+    chart-output: #fbbf24,
+    chart-line: #38bdf8,
+    chart-1: #38bdf8,
+    chart-2: #34d399,
+    chart-3: #fbbf24,
+    chart-4: #f87171,
+    chart-5: #c084fc,
+    heat-1: #0c4a6e,
+    heat-2: #0369a1,
+    heat-3: #0ea5e9,
+    heat-4: #7dd3fc,
+  ));
+
+  --oa-accent: #38bdf8;
+  --oa-accent-text: #7dd3fc;
+  --oa-accent-soft: rgba(56, 189, 248, 0.15);
+  --oa-border: rgba(255, 255, 255, 0.09);
+  --oa-border-subtle: rgba(255, 255, 255, 0.055);
+  --oa-border-strong: rgba(255, 255, 255, 0.18);
+  --oa-text-muted: #828ea3;
+  --oa-surface-well: #1a1b23;
+  --oa-brand-badge-bg: rgba(255, 255, 255, 0.055);
+  --oa-brand-badge-border: rgba(255, 255, 255, 0.12);
+  --oa-ambient-glow: radial-gradient(ellipse 80% 44% at 50% -10%, rgba(56, 189, 248, 0.09) 0%, rgba(59, 130, 246, 0.03) 45%, transparent 72%);
+  --oa-hero-wash: linear-gradient(180deg, rgba(56, 189, 248, 0.10) 0%, transparent 100%);
+  --oa-header-backdrop: rgba(9, 9, 13, 0.84);
+  --oa-dock-bg: rgba(19, 20, 26, 0.84);
+  --oa-dock-border: rgba(255, 255, 255, 0.13);
+  --oa-dock-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --oa-dock-item-bg: rgba(255, 255, 255, 0.07);
+  --oa-dock-item-hover: rgba(56, 189, 248, 0.20);
+  --oa-dock-item-fg: #cbd5e1;
+  --oa-dock-active-bg: rgba(56, 189, 248, 0.24);
+  --oa-dock-active-fg: #ffffff;
+  --oa-dock-active-dot: #38bdf8;
+  --oa-dock-tooltip-bg: #1a1c24;
+  --oa-dock-tooltip-border: rgba(255, 255, 255, 0.16);
+  --oa-dock-tooltip-fg: #f1f5f9;
+  --oa-ok: #4ade80;
+  --oa-ok-soft: rgba(74, 222, 128, 0.14);
+  --oa-warn: #fbbf24;
+  --oa-warn-soft: rgba(251, 191, 36, 0.14);
+  --oa-bad: #f87171;
+  --oa-bad-solid: #dc2626;
+  --oa-bad-soft: rgba(248, 113, 113, 0.15);
+  --oa-button-hover: #0ea5e9;
+  --oa-chart-axis: #94a3b8;
+  --oa-chart-grid: rgba(241, 245, 249, 0.08);
+  --oa-heat-0: rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+/* Midnight Dark 深夜极夜（参考 E:\uu 极简高阶暗夜美学：墨黑蓝阶梯 + 清澈钴蓝 + 顶部微光） */
+:root[data-theme="midnight"] {
+  --oa-tooltip-shadow: 0 14px 36px rgba(0, 0, 0, 0.64);
+  --oa-dropdown-shadow: 0 24px 60px rgba(0, 0, 0, 0.74), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --oa-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 18px rgba(0, 0, 0, 0.45);
+  --oa-shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 28px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(59, 130, 246, 0.16);
+  --oa-modal-mask: rgba(4, 6, 12, 0.68);
+
+  @include vscode-theme((
+    foreground: #f1f5f9,
+    errorForeground: #f87171,
+    descriptionForeground: #b4bfd1,
+    focusBorder: #3b82f6,
+    textLink-foreground: #60a5fa,
+    textLink-activeForeground: #93c5fd,
+    textCodeBlock-background: #0e1017,
+    editor-background: #060608,
+    editor-selectionBackground: #3b82f638,
+    editor-selectionForeground: #ffffff,
+    editorCursor-foreground: #ffffff,
+    editorLineNumber-foreground: #64748b,
+    editorLineNumber-activeForeground: #f1f5f9,
+    editorWidget-background: #121218,
+    editorWidget-border: rgba(255, 255, 255, 0.09),
+    editorHoverWidget-background: #18181f,
+    editorHoverWidget-border: rgba(255, 255, 255, 0.14),
+    editorHoverWidget-foreground: #f1f5f9,
+    sideBar-border: rgba(255, 255, 255, 0.08),
+    list-activeSelectionBackground: rgba(59, 130, 246, 0.16),
+    list-activeSelectionForeground: #f1f5f9,
+    list-hoverBackground: rgba(255, 255, 255, 0.06),
+    input-background: #0c0c10,
+    input-foreground: #f1f5f9,
+    input-border: rgba(255, 255, 255, 0.12),
+    button-background: #3b82f6,
+    button-foreground: #ffffff,
+    dropdown-background: #16171f,
+    dropdown-foreground: #f1f5f9,
+    dropdown-border: rgba(255, 255, 255, 0.14),
+    badge-background: #3b82f6,
+    badge-foreground: #ffffff,
+    scrollbarSlider-background: rgba(241, 245, 249, 0.16),
+    scrollbarSlider-hoverBackground: rgba(241, 245, 249, 0.28),
+    scrollbarSlider-activeBackground: rgba(241, 245, 249, 0.38),
+    gitDecoration-addedResourceForeground: #4ade80,
+    notifications-background: #18181f,
+    notifications-foreground: #f1f5f9,
+    notifications-border: rgba(255, 255, 255, 0.14),
+    checkbox-background: rgba(255, 255, 255, 0.07),
+    checkbox-foreground: #ffffff,
+    checkbox-border: rgba(255, 255, 255, 0.18),
+  ));
+
+  @include chart-palette((
+    chart-input: #3b82f6,
+    chart-cache-read: #34d399,
+    chart-cache-write: #818cf8,
+    chart-output: #fbbf24,
+    chart-line: #60a5fa,
+    chart-1: #60a5fa,
+    chart-2: #34d399,
+    chart-3: #fbbf24,
+    chart-4: #f87171,
+    chart-5: #c084fc,
+    heat-1: #172554,
+    heat-2: #1d4ed8,
+    heat-3: #3b82f6,
+    heat-4: #93c5fd,
+  ));
+
+  --oa-accent: #60a5fa;
+  --oa-accent-text: #93c5fd;
+  --oa-accent-soft: rgba(59, 130, 246, 0.16);
+  --oa-border: rgba(255, 255, 255, 0.09);
+  --oa-border-subtle: rgba(255, 255, 255, 0.055);
+  --oa-border-strong: rgba(255, 255, 255, 0.18);
+  --oa-text-muted: #8290a6;
+  --oa-surface-well: #18181f;
+  --oa-brand-badge-bg: rgba(255, 255, 255, 0.055);
+  --oa-brand-badge-border: rgba(255, 255, 255, 0.12);
+  --oa-ambient-glow: radial-gradient(ellipse 82% 46% at 50% -10%, rgba(59, 130, 246, 0.12) 0%, rgba(99, 102, 241, 0.04) 45%, transparent 72%);
+  --oa-hero-wash: linear-gradient(180deg, rgba(59, 130, 246, 0.11) 0%, transparent 100%);
+  --oa-header-backdrop: rgba(6, 6, 8, 0.84);
+  --oa-dock-bg: rgba(18, 18, 24, 0.82);
+  --oa-dock-border: rgba(255, 255, 255, 0.13);
+  --oa-dock-shadow: 0 18px 42px rgba(0, 0, 0, 0.64), 0 0 0 1px rgba(59, 130, 246, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --oa-dock-item-bg: rgba(255, 255, 255, 0.07);
+  --oa-dock-item-hover: rgba(59, 130, 246, 0.22);
+  --oa-dock-item-fg: #cbd5e1;
+  --oa-dock-active-bg: rgba(59, 130, 246, 0.26);
+  --oa-dock-active-fg: #ffffff;
+  --oa-dock-active-dot: #60a5fa;
+  --oa-dock-tooltip-bg: #18181f;
+  --oa-dock-tooltip-border: rgba(255, 255, 255, 0.16);
+  --oa-dock-tooltip-fg: #f1f5f9;
+  --oa-ok: #4ade80;
+  --oa-ok-soft: rgba(74, 222, 128, 0.14);
+  --oa-warn: #fbbf24;
+  --oa-warn-soft: rgba(251, 191, 36, 0.14);
+  --oa-bad: #f87171;
+  --oa-bad-solid: #dc2626;
+  --oa-bad-soft: rgba(248, 113, 113, 0.15);
+  --oa-button-hover: #60a5fa;
+  --oa-chart-axis: #94a3b8;
+  --oa-chart-grid: rgba(241, 245, 249, 0.08);
+  --oa-heat-0: rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+/* 主题切换 View Transitions 圆形扩散切色动效 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 2147483647;
+  animation: oa-theme-reveal 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: clip-path;
+}
+
+@keyframes oa-theme-reveal {
+  from {
+    clip-path: circle(0 at var(--oa-vt-x) var(--oa-vt-y));
+  }
+  to {
+    clip-path: circle(var(--oa-vt-r) at var(--oa-vt-x) var(--oa-vt-y));
+  }
+}
+
+/* 不支持 ViewTransition 时的平滑色值过渡降级 */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition:
+    background-color 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 260ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

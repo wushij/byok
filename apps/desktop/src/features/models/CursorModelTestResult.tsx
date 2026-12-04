@@ -1,0 +1,83 @@
+import type { ModelConnectivityResult } from "../../shared/api";
+import { Icon } from "../../shared/ui/Icon";
+import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
+import type { IconifyIcon } from "@iconify/react/offline";
+import { alertCircleIcon, boltIcon, checkCircleIcon, clockIcon, informationOutlineIcon, refreshIcon } from "../../shared/ui/icons";
+import styles from "./CursorModelTestResult.module.scss";
+
+export type CursorModelTestState =
+  | { status: "success"; result: ModelConnectivityResult }
+  | { status: "error"; error: string }
+  /** `reason` 是取消的原因（服务端超时上限等）：摘要仍是"已取消"，原因进详情/提示。 */
+  | { status: "cancelled"; reason?: string | null };
+
+export function CursorModelTestResult({ state, testing = false, compact = false }: {
+  state?: CursorModelTestState;
+  testing?: boolean;
+  /** 列表行内的紧凑徽标形态:未测试时不渲染,详情放入悬浮提示。 */
+  compact?: boolean;
+}) {
+  if (testing) {
+    return compact
+      ? <span className={`${styles.compact} ${styles.testing}`}>{t("测试中…")}</span>
+      : <div className={`${styles.root} ${styles.testing}`}><Lead icon={refreshIcon} spin>{t("测试中…")}</Lead></div>;
+  }
+  if (!state) {
+    return compact ? null : <div className={`${styles.root} ${styles.idle}`}><Lead icon={boltIcon}>{t("就绪 · 可一键连通性探测")}</Lead></div>;
+  }
+  if (state.status === "cancelled") {
+    // 结论是"已取消"（超时也在这里收尾，见 modelTestOutcome.ts）：原因放在详情/提示里，
+    // 摘要不写"超时"——那听起来像还在跑。
+    const detail = state.reason ? t("已取消：{reason}", { reason: state.reason }) : t("测试已取消");
+    if (compact) {
+      return <TooltipTrigger label={detail}>
+        <span className={`${styles.compact} ${styles.cancelled}`}>{t("测试已取消")}{state.reason && <Icon icon={informationOutlineIcon} size="1em" />}</span>
+      </TooltipTrigger>;
+    }
+    return <div className={`${styles.root} ${styles.cancelled}`}>
+      <Lead icon={clockIcon}>{t("测试已取消")}</Lead>
+      {state.reason && <TooltipTrigger label={detail}><button type="button" className={styles.details}>{t("查看详情")}<Icon icon={informationOutlineIcon} size="1.05em" /></button></TooltipTrigger>}
+    </div>;
+  }
+
+  const success = state.status === "success";
+  const summary = success
+    ? t("速度：{speed} tokens/s", { speed: formatSpeed(state.result.tokens_per_second) })
+    : t("错误：{error}", { error: state.error });
+  const detail = success
+    ? t("速度 {speed} tokens/s · 首字延迟 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}", {
+      speed: formatSpeed(state.result.tokens_per_second),
+      firstText: state.result.first_valid_response_ms ?? "--",
+      duration: state.result.duration_ms,
+      tokens: state.result.output_tokens,
+      estimated: state.result.tokens_estimated ? t("（估算）") : "",
+      output: state.result.output || "--",
+    })
+    : t("测试失败：{error}", { error: state.error });
+
+  if (compact) {
+    return <TooltipTrigger label={detail}>
+      <span className={`${styles.compact} ${success ? styles.success : styles.error}`}>
+        {success ? `${formatSpeed(state.result.tokens_per_second)} tokens/s` : t("测试失败")}
+        <Icon icon={informationOutlineIcon} size="1em" />
+      </span>
+    </TooltipTrigger>;
+  }
+
+  return <div className={`${styles.root} ${success ? styles.success : styles.error}`}>
+    <Lead icon={success ? checkCircleIcon : alertCircleIcon}>{summary}</Lead>
+    <TooltipTrigger label={detail}><button type="button" className={styles.details}>{t("查看详情")}<Icon icon={informationOutlineIcon} size="1.05em" /></button></TooltipTrigger>
+  </div>;
+}
+
+/** 状态条左侧的小图标 + 单行文字：图标固定宽度，文字过长时只截断文字。 */
+function Lead({ icon, spin = false, children }: { icon: IconifyIcon; spin?: boolean; children: string }) {
+  return <span className={styles.lead}>
+    <span className={spin ? `${styles.leadIcon} ${styles.spin}` : styles.leadIcon}><Icon icon={icon} size="1.15em" /></span>
+    <span className={styles.summary}>{children}</span>
+  </span>;
+}
+
+function formatSpeed(value: number) {
+  return Number.isFinite(value) ? value.toFixed(1) : "0.0";
+}

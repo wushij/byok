@@ -1,0 +1,374 @@
+@use "../../styles/typography" as type;
+
+.root {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-2);
+
+  /* Pagination is a sibling of the viewport in this layout. */
+  > :last-child {
+    flex: 0 0 auto;
+  }
+}
+
+.viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tableContent {
+  min-width: 0;
+}
+
+/* 与表头和每一行共用的列模板（12 列：展开、状态、模型、思考强度、时间、路由、首字、总耗时、速度、Token、费用、操作）。
+   在 1280px 常规窗口下无需横向滚动；更窄窗口下通过 ScrollableContent horizontal 横向滚动，
+   避免压扁数字或把右侧操作列挤出视野。 */
+$columns: 24px 78px minmax(148px, 1.35fr) 76px 78px 86px 64px 68px 82px minmax(160px, 1.15fr) 78px 32px;
+
+.table {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: $columns;
+  align-items: center;
+  gap: var(--oa-space-3);
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 36px;
+  padding: 0 var(--oa-space-4);
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-well);
+  border-bottom: 1px solid var(--oa-border);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-semibold;
+  letter-spacing: type.$letter-spacing-normal;
+}
+
+.sortable {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+
+  &:hover { color: var(--vscode-foreground); }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.sortMark {
+  color: var(--oa-accent);
+  opacity: 0;
+
+  &[data-active] { opacity: 1; }
+}
+
+.rowGroup + .rowGroup {
+  border-top: 1px solid var(--oa-border);
+}
+
+.row {
+  min-height: 44px;
+  padding: var(--oa-space-1) var(--oa-space-4);
+  transition: background var(--oa-transition-fast);
+
+  &:hover {
+    background: var(--vscode-list-hoverBackground);
+  }
+
+  &[data-open] {
+    background: color-mix(in srgb, var(--oa-accent) 7%, transparent);
+  }
+}
+
+.expanderCell {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-xs);
+
+  &:hover { color: var(--vscode-foreground); }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.chevron {
+  transition: transform var(--oa-transition-fast);
+
+  &[data-open] { transform: rotate(90deg); }
+}
+
+.model {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modelName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+}
+
+.effortCell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.purposeBadge,
+.effortBadge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--oa-radius-pill);
+  border: 1px solid var(--oa-border);
+  background: var(--oa-surface-well);
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+}
+
+.effortBadge {
+  font-family: var(--oa-number-font);
+
+  /* none 表示未开启思考强度，弱化但仍完整可读。 */
+  &[data-muted] {
+    opacity: 0.78;
+  }
+}
+
+.time,
+.number {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.slowNumber {
+  color: var(--oa-warn);
+  font-weight: type.$font-weight-medium;
+}
+
+.emptyValue {
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.62;
+  font-size: type.$font-size-2xs;
+  font-variant-numeric: tabular-nums;
+}
+
+.speedCell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.speedBadge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--oa-radius-pill);
+  color: var(--oa-ok);
+  background: var(--oa-ok-soft);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.speedUnit {
+  font-size: type.$font-size-3xs;
+  opacity: 0.78;
+}
+
+.time { color: var(--vscode-foreground); }
+
+.route {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  white-space: nowrap;
+  color: var(--oa-accent);
+  background: var(--oa-accent-soft);
+  border-radius: var(--oa-radius-pill);
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-medium;
+
+  &[data-route="cursor_official"] {
+    color: var(--vscode-descriptionForeground);
+    background: var(--oa-surface-well);
+  }
+}
+
+/* Token 数值、流式/缓存命中率与四段构成条组合展示。 */
+.tokens {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.tokenHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tokenValue {
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-xs;
+  font-variant-numeric: tabular-nums;
+  color: var(--vscode-foreground);
+  white-space: nowrap;
+}
+
+.streamBadge {
+  font-size: type.$font-size-3xs;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.cacheHit {
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-medium;
+  color: var(--oa-ok);
+  white-space: nowrap;
+}
+
+.cacheMiss {
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-medium;
+  color: var(--oa-warn);
+  white-space: nowrap;
+}
+
+.tokenMeter {
+  display: block;
+  max-width: 148px;
+}
+
+.costValue {
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  font-variant-numeric: tabular-nums;
+  color: var(--oa-ok);
+  white-space: nowrap;
+}
+
+.actionsCell {
+  display: grid;
+  place-items: center;
+}
+
+.rowAction {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-sm);
+  opacity: 0;
+  transition: opacity var(--oa-transition-fast), background var(--oa-transition-fast), color var(--oa-transition-fast);
+
+  .row:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &:hover {
+    color: var(--vscode-foreground);
+    background: var(--vscode-list-hoverBackground);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+/* The expanded panel: the same facts the details page shows, in place. */
+.expansion {
+  padding: var(--oa-space-3) var(--oa-space-4) var(--oa-space-4) 52px;
+  background: color-mix(in srgb, var(--oa-accent) 5%, transparent);
+  border-top: 1px solid var(--oa-border);
+}
+
+/*
+ * 窄窗口（应用最小窗口 880×600）下的列宽。
+ *
+ * 上面那套轨道按 1280px 的页面取值：固定轨道合计 528px，两个弹性列各有 150px 下限，
+ * 八条 12px 间距再加每行 32px 内边距，整表最少要 958px。窗口收到 880px 时表格区域
+ * 只有 842px，于是 Token 数值、表头「操作」和每行的详情按钮被裁在视口外（实测超出
+ * 98px，详情按钮右侧被切掉 91px），而表格没有横向滚动条，用户够不到它们。
+ *
+ * 这里只收窄轨道与间距：固定列按内容的实际需要取值（状态徽标、客户端徽标、
+ * 耗时、TTFB 都是短数字），弹性列的下限降到 110/100px，模型名照旧省略。
+ * 收窄后整表 768px，最小窗口下完整可见；更窄的窗口（低于最小窗口尺寸）由视口的
+ * 横向滚动接管，不再把内容裁掉。
+ */
+@media (max-width: 1120px) {
+  .head,
+  .row {
+    grid-template-columns: 22px 72px minmax(124px, 1.25fr) 68px 70px 80px 58px 62px 76px minmax(144px, 1.1fr) 70px 30px;
+    gap: var(--oa-space-2);
+  }
+
+  .head {
+    padding: 0 var(--oa-space-3);
+  }
+
+  .row {
+    padding: var(--oa-space-1) var(--oa-space-3);
+  }
+
+  /* 展开面板的缩进跟着展开按钮走：12px 内边距 + 22px 按钮 + 8px 间距。 */
+  .expansion {
+    padding-left: calc(var(--oa-space-3) + 22px + var(--oa-space-2));
+  }
+}

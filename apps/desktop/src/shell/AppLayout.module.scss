@@ -1,0 +1,107 @@
+@use "../styles/typography" as type;
+
+.root {
+  --app-toolbar-height: 36px;
+  --app-top-gap: 12px;
+  --app-harness-band: 0px;
+  --app-content-top: calc(var(--window-safe-top) + var(--app-top-gap) + var(--app-harness-band) + var(--app-title-band) + 2px);
+  background: var(--oa-ambient-glow), var(--vscode-editor-background);
+}
+
+.root.harnessModule {
+  --app-harness-band: 44px;
+}
+
+/* 接入页客户端切换胶囊带：严格左对齐 --app-shell-inset */
+.harnessBar {
+  position: absolute;
+  z-index: 12450;
+  top: calc(var(--window-safe-top) + var(--app-top-gap));
+  left: var(--app-shell-inset);
+  right: var(--app-shell-inset);
+  height: var(--app-harness-band);
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.actionRegion {
+  position: absolute;
+  z-index: 12500;
+  top: calc(var(--window-safe-top) + var(--app-top-gap) + var(--app-harness-band) + 2px);
+  right: var(--app-shell-inset);
+  height: var(--app-title-band);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pageActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.content {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin-left: var(--app-content-left);
+  overflow: hidden;
+}
+
+.keepAliveContainer,
+.keepAlivePage {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.keepAlivePage:global(.active) {
+  animation: page-enter 220ms var(--oa-ease-out);
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.themeMoonIcon,
+.themeSunIcon {
+  transition: transform 280ms var(--oa-ease-out), color 220ms ease;
+}
+
+.themeSunIcon {
+  color: var(--oa-accent-text);
+}
+
+button:hover .themeMoonIcon {
+  transform: rotate(12deg) scale(1.1);
+}
+
+button:hover .themeSunIcon {
+  transform: rotate(45deg) scale(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keepAlivePage:global(.active) {
+    animation: none;
+  }
+
+  .themeMoonIcon,
+  .themeSunIcon {
+    transition: none;
+  }
+}

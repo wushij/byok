@@ -1,0 +1,56 @@
+@use "../../styles/typography" as type;
+
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-well);
+  border: 1px solid transparent;
+  border-radius: var(--oa-radius-pill);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  letter-spacing: type.$letter-spacing-tight;
+  line-height: 1;
+  white-space: nowrap;
+
+  &[data-tone="ok"] {
+    color: var(--oa-ok);
+    background: var(--oa-ok-soft);
+    border-color: color-mix(in srgb, var(--oa-ok) 22%, transparent);
+  }
+
+  &[data-tone="warn"] {
+    color: var(--oa-warn);
+    background: var(--oa-warn-soft);
+    border-color: color-mix(in srgb, var(--oa-warn) 22%, transparent);
+  }
+
+  &[data-tone="bad"] {
+    color: var(--oa-bad);
+    background: var(--oa-bad-soft);
+    border-color: color-mix(in srgb, var(--oa-bad) 24%, transparent);
+  }
+
+  &[data-tone="info"] {
+    color: var(--oa-accent-text, var(--oa-accent));
+    background: var(--oa-accent-soft);
+    border-color: color-mix(in srgb, var(--oa-accent) 24%, transparent);
+  }
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

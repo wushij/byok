@@ -1,0 +1,223 @@
+import type { ClaudeDesktopTakeover, ClaudeSettings, ClaudeStatus, Model, ClaudeTakeoverConflict } from "../../shared/api";
+import { Icon } from "../../shared/ui/Icon";
+import { ModelSelect } from "../../shared/ui/ModelSelect";
+import { StatusPill } from "../../shared/ui/StatusPill";
+import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
+import { copyIcon } from "../../shared/ui/icons";
+import { writeFailureText } from "../harness/harnessErrorText";
+import { DeveloperSettings } from "../harness/SettingsLayers";
+import { ClaudeConflictList } from "./ClaudeConflictList";
+import {
+  claudeConfigSourceLabel,
+  claudeDesktopGuided,
+  type ClaudeActionGate,
+} from "./claudeConnectionView";
+import {
+  claudeDesktopGuideItems,
+  claudeModelLabel,
+  claudeModelOptions,
+  moveClaudeModel,
+} from "./claudeTakeoverPlan";
+import styles from "./ClaudeSettingsPage.module.scss";
+
+/**
+ * Claude Desktop 的接管 tab。
+ *
+ * 两条路径互斥：能写配置时给模型排序并接管；受管或只能手工配置时改走引导视图，
+ * 只展示要填的值和复制按钮，不摆一个实际不写文件的"应用"按钮。
+ */
+export function ClaudeDesktopTab({
+  draft,
+  status,
+  takeover,
+  models,
+  desktopModels,
+  desktopModelsDirty = false,
+  gate,
+  busy,
+  error,
+  keptAfterUndo,
+  onDesktopModelsChange,
+  onCopy,
+  developerMode = false,
+}: {
+  draft: ClaudeSettings | null;
+  status: ClaudeStatus | null;
+  takeover: ClaudeDesktopTakeover | null;
+  models: Model[];
+  desktopModels: string[];
+  /** 模型草稿与最近一次应用不一致：此时必须完全退出 Claude 才能重新应用。 */
+  desktopModelsDirty?: boolean;
+  gate: ClaudeActionGate;
+  busy: boolean;
+  error: unknown;
+  /** 最近一次撤销里服务端保留的条目；没有撤销过或没有保留时为空。 */
+  keptAfterUndo: ClaudeTakeoverConflict[];
+  onDesktopModelsChange: (hashes: string[]) => void;
+  onCopy: (text: string, done: string) => void;
+  /** 原始 profile 路径和模型哈希只在开发者模式显示。 */
+  developerMode?: boolean;
+}) {
+  const guided = claudeDesktopGuided(takeover);
+  const running = takeover?.running === true;
+  // 已经 applied 且模型草稿没有变化时，刷新页面只是在读取状态；Claude 正在运行
+  // 是正常使用状态，不应弹“先完全退出”的阻断提示。只有确实需要重新写入 profile
+  // 或接管尚未完成时，运行中的客户端才会阻止操作。
+  const needsExit = running && (desktopModelsDirty || takeover?.state !== "applied");
+  const options = claudeModelOptions(models, desktopModels);
+  const guideItems = claudeDesktopGuideItems({
+    baseUrl: status?.base_url ?? "",
+    token: status?.token ?? "",
+    models: desktopModels,
+    modelNames: (hash) => claudeModelLabel(models, hash),
+  });
+
+  return <div className={styles.tab}>
+    <div className={styles.desktopLabel}>Claude Desktop</div>
+    <dl className={styles.summaryFacts}>
+      <div>
+        <dt>{t("安装状态")}</dt>
+        <dd>{takeover
+          ? takeover.state === "missing" ? t("没有检测到 Claude Desktop") : t("已安装")
+          : t("读取中…")}</dd>
+      </div>
+      <div>
+        <dt>{t("运行状态")}</dt>
+        <dd>{takeover
+          ? running ? t("正在运行") : t("未运行")
+          : t("读取中…")}</dd>
+      </div>
+      <div>
+        <dt>{t("配置来源")}</dt>
+        <dd>{takeover ? claudeConfigSourceLabel(takeover.config_source) : t("读取中…")}</dd>
+      </div>
+    </dl>
+
+    <DeveloperSettings title={t("技术详情")} forceVisible={developerMode} className={styles.settingsAdvanced}>
+      <dl className={styles.factList}>
+        <div>
+          <dt>{t("profile 路径")}</dt>
+          <dd>{takeover?.profile_path ? <code>{takeover.profile_path}</code> : t("未检测到")}</dd>
+        </div>
+        <div>
+          <dt>{t("备份")}</dt>
+          <dd>{takeover?.backup_path ? <code>{takeover.backup_path}</code> : t("还没有接管备份")}</dd>
+        </div>
+      </dl>
+    </DeveloperSettings>
+
+    <ClaudeConflictList conflicts={takeover?.conflicts ?? []} stale={takeover?.state === "stale"} />
+
+    {keptAfterUndo.length > 0 && <section className={styles.kept} aria-label={t("撤销时保留的改动")}>
+      <strong>{t("撤销保留了这些改动")}</strong>
+      <ul>
+        {keptAfterUndo.map((conflict, index) => <li key={`${conflict.code}-${conflict.key ?? index}`}>
+          {conflict.message}
+        </li>)}
+      </ul>
+      <small>{t("这些内容在接管之后被改过，撤销没有覆盖它们。")}</small>
+    </section>}
+
+    {needsExit && <section className={styles.blocker} role="alert">
+      <strong>{t("先完全退出 Claude Desktop")}</strong>
+      <small>{t("Claude Desktop 正在运行，请先完全退出。")} {t("它正在运行，配置文件可能被占用。请从托盘或任务管理器完全退出（不是只关窗口），再回到这里应用。")}</small>
+    </section>}
+
+    {!running && !gate.apply && gate.applyBlockedReason && <p className={styles.note}>{gate.applyBlockedReason}</p>}
+
+    {guided
+      ? <section className={styles.section} aria-label={t("手工配置引导")}>
+        <div className={styles.sectionHeading}>
+          <strong>{t("在 Claude Desktop 里手工配置")}</strong>
+          <small>{t("打开 Developer → Configure Third-Party Inference，按下面的值逐项填写。这条路径由客户端自己管理，本应用不写 profile。")}</small>
+        </div>
+        <ol className={styles.guideList}>
+          {guideItems.map((item, index) => <li key={item.key} className={styles.guideItem}>
+            <span className={styles.guideIndex}>{index + 1}</span>
+            <div className={styles.guideBody}>
+              <strong>{item.label}</strong>
+              <span className={styles.guideValue}><code>{item.value || t("读取中…")}</code>
+                <TooltipTrigger label={t("复制{label}", { label: item.label })}>
+                  <button
+                    type="button"
+                    aria-label={t("复制{label}", { label: item.label })}
+                    disabled={!item.value}
+                    onClick={() => onCopy(item.value, t("{label} 已复制", { label: item.label }))}
+                  ><Icon icon={copyIcon} size="1em" /></button>
+                </TooltipTrigger>
+              </span>
+              <small>{item.hint}</small>
+            </div>
+          </li>)}
+        </ol>
+        {gate.undo && <>
+          <div className={styles.sectionHeading}>
+            <strong>{t("撤销会移除本应用写入的内容")}</strong>
+            <small>{t("撤销移除本应用写入的 profile 与 configLibrary 条目，并还原原来的 appliedId；你之后改过 profile 时会保留并报告，不会静默删除。")}</small>
+          </div>
+        </>}
+      </section>
+      : <section className={styles.section} aria-label={t("Desktop 模型列表")}>
+        <div className={styles.modelHead}>
+          <div className={styles.sectionHeading}>
+            <strong>{t("模型列表")}</strong>
+          </div>
+          <div className={styles.modelAdd}>
+            <ModelSelect
+              mode="multiple"
+              label={t("选择模型")}
+              emptySummary={t("添加模型")}
+              options={options}
+              value={desktopModels}
+              disabled={busy}
+              onChange={(hashes) => onDesktopModelsChange(hashes)}
+            />
+          </div>
+        </div>
+        {desktopModels.length === 0
+          ? <p className={styles.note}>{t("还没有选择模型。至少选一个，第一项会作为默认模型。")}</p>
+          : <ol className={styles.modelList}>
+            {desktopModels.map((hash, index) => <li key={hash} className={styles.modelRow}>
+              <span className={styles.modelIndex}>{index + 1}</span>
+              <div className={styles.modelName}>
+                <strong>{claudeModelLabel(models, hash)}</strong>
+                {developerMode && <code>{hash}</code>}
+              </div>
+              {index === 0 && <StatusPill tone="ok">{t("默认")}</StatusPill>}
+              <div className={styles.modelActions}>
+                {index > 0 && <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onDesktopModelsChange([
+                    hash,
+                    ...desktopModels.filter((candidate) => candidate !== hash),
+                  ])}
+                >{t("设为默认")}</button>}
+                <button
+                  type="button"
+                  aria-label={t("上移 {model}", { model: claudeModelLabel(models, hash) })}
+                  disabled={busy || index === 0}
+                  onClick={() => onDesktopModelsChange(moveClaudeModel(desktopModels, index, -1))}
+                >↑</button>
+                <button
+                  type="button"
+                  aria-label={t("下移 {model}", { model: claudeModelLabel(models, hash) })}
+                  disabled={busy || index === desktopModels.length - 1}
+                  onClick={() => onDesktopModelsChange(moveClaudeModel(desktopModels, index, 1))}
+                >↓</button>
+                <button
+                  type="button"
+                  aria-label={t("移除 {model}", { model: claudeModelLabel(models, hash) })}
+                  disabled={busy}
+                  onClick={() => onDesktopModelsChange(desktopModels.filter((candidate) => candidate !== hash))}
+                >{t("移除")}</button>
+              </div>
+            </li>)}
+          </ol>}
+      </section>}
+
+    {error != null && <p className={styles.error} role="alert">{writeFailureText(error)}</p>}
+
+    {!guided && !draft && <p className={styles.note}>{t("读取中…")}</p>}
+  </div>;
+}
