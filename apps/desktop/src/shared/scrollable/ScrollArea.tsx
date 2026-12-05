@@ -5,7 +5,6 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -33,9 +32,7 @@ export interface ScrollAreaProps {
   onScroll?: (state: ScrollAreaState) => void
   onViewportResize?: (size: { width: number; height: number }) => void
 
-  scrollbarSize?: number
   minThumbSize?: number
-  scrollbarVisibility?: "auto" | "always" | "hidden"
   scrollbarInsetTop?: CSSProperties["top"]
 
   viewportRef?: Ref<HTMLDivElement>
@@ -86,9 +83,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       scrollTop,
       onScroll,
       onViewportResize,
-      scrollbarSize = 8,
       minThumbSize = 20,
-      scrollbarVisibility = "auto",
       scrollbarInsetTop = 0,
       viewportRef,
       contentRef,
@@ -104,7 +99,6 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       pointerId: number
       pointerOffsetY: number
     } | null>(null)
-    const [dragging, setDragging] = useState(false)
 
     const { state, api, metricsRef, scrollToNow } = useScrollableModel({
       viewportRef: localViewportRef,
@@ -141,28 +135,20 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
       [contentRef]
     )
 
-    const scrollbarHidden =
-      scrollbarVisibility === "hidden" ||
-      !state.isScrollable ||
-      state.viewportHeight <= 0
-
     const hostClassNames = [styles.root]
-    if (scrollbarVisibility === "always") hostClassNames.push(styles.always)
-    if (dragging || state.isScrolling) hostClassNames.push(styles.active)
     if (className) hostClassNames.push(className)
     const hostClassName = hostClassNames.join(" ")
 
     const hostStyle = useMemo<CSSProperties>(
       () => ({
         ...style,
-        "--oa-scrollbar-size": `${scrollbarSize}px`,
         "--oa-scrollbar-min-thumb-size": `${minThumbSize}px`,
         "--oa-scrollbar-inset-top":
           typeof scrollbarInsetTop === "number"
             ? `${scrollbarInsetTop}px`
             : scrollbarInsetTop,
       } as CSSProperties),
-      [minThumbSize, scrollbarInsetTop, scrollbarSize, style]
+      [minThumbSize, scrollbarInsetTop, style]
     )
 
     useEffect(() => {
@@ -195,7 +181,6 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           thumb.releasePointerCapture(event.pointerId)
         }
         dragRef.current = null
-        setDragging(false)
       }
 
       const handleThumbPointerDown = (event: PointerEvent) => {
@@ -214,7 +199,6 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
             metrics.thumbHeight
           ),
         }
-        setDragging(true)
       }
 
       const handleThumbPointerMove = (event: PointerEvent) => {
@@ -292,8 +276,6 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
 
     let renderedChildren: ReactNode = children as ReactNode
     if (typeof children === "function") renderedChildren = children(state)
-    let scrollbarClassName = styles.scrollbar
-    if (scrollbarHidden) scrollbarClassName = `${styles.scrollbar} ${styles.hidden}`
 
     return (
       <div
@@ -316,7 +298,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           </div>
         </div>
         <div
-          className={scrollbarClassName}
+          className={styles.scrollbar}
           aria-hidden="true"
         >
           <div ref={trackRef} className={styles.track} />

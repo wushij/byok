@@ -15,6 +15,8 @@ type ModalProps = {
   wide?: boolean;
   compact?: boolean;
   fullHeight?: boolean;
+  /** 内容区撑满弹窗可视高度，供需要自适应高度的单个控件使用。 */
+  fillBody?: boolean;
   dialogClassName?: string;
   role?: "dialog" | "alertdialog";
   destructive?: boolean;
@@ -42,7 +44,7 @@ function focusableElements(root: HTMLElement) {
     .filter((element) => element.getClientRects().length > 0);
 }
 
-export function Modal({ id, open, title, children, banner, busy, wide, compact, fullHeight, dialogClassName, role = "dialog", destructive = false, ariaDescribedBy, initialFocus = "first", onClose, onSubmit, secondaryAction, closeLabel = t("取消"), submitLabel = t("保存"), submitDisabled = false }: ModalProps) {
+export function Modal({ id, open, title, children, banner, busy, wide, compact, fullHeight, fillBody, dialogClassName, role = "dialog", destructive = false, ariaDescribedBy, initialFocus = "first", onClose, onSubmit, secondaryAction, closeLabel = t("取消"), submitLabel = t("保存"), submitDisabled = false }: ModalProps) {
   const dialog = useRef<HTMLDivElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const layer = useRef(Symbol("modal-layer"));
@@ -100,7 +102,7 @@ export function Modal({ id, open, title, children, banner, busy, wide, compact, 
     <div id={id} ref={dialog} className={[styles.dialog, wide && styles.wide, compact && styles.compact, fullHeight && styles.fullHeight, dialogClassName].filter(Boolean).join(" ")} role={role} aria-modal="true" aria-labelledby={titleId} aria-describedby={ariaDescribedBy} tabIndex={-1}>
       <header id={titleId}>{title}</header>
       {banner && <div className={styles.banner}>{banner}</div>}
-      <ScrollableContent alwaysShowVertical className={styles.body} contentClassName={styles.bodyContent}>{children}</ScrollableContent>
+      <ScrollableContent className={styles.body} contentClassName={[styles.bodyContent, fillBody && styles.bodyFill].filter(Boolean).join(" ")}>{children}</ScrollableContent>
       <footer>
         {/* 「取消」是放弃当前编辑的动作，不能和「保存」长得一样：以前两个都套了
             primary，footer 里最显眼的按钮反而是丢弃改动的那一个。 */}

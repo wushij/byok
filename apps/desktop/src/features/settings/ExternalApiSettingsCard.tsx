@@ -1,29 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, configuredPluginModels, type ExternalApiSettings } from "../../shared/api";
-import { useAppStoreSelector } from "../../shared/store/appStore";
-import { selectModels, selectPlugins } from "../../shared/store/selectors";
+import { useEffect, useRef, useState } from "react";
+import { api, type ExternalApiSettings } from "../../shared/api";
 import { Button } from "../../shared/ui/Button";
 import { FormField, SecretTextInput } from "../../shared/ui/FormControls";
 import { Switch } from "../../shared/ui/Switch";
+import { StatusPill } from "../../shared/ui/StatusPill";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import { useMessage } from "../../shared/ui/message";
-import { modelProviderName } from "../../shared/utils/modelProvider";
 import styles from "./ExternalApiSettingsCard.module.scss";
 
+/** 和常见厂商的密钥一样带 `sk-` 前缀，脚本里一眼能认出这是 API Key。 */
 function newKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return `sk-byok-${[...bytes].map(value => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function maskKey(key: string): string {
   if (!key) return "-";
-  if (key.length <= 12) return "••••••••";
-  return `${key.slice(0, 6)}••••${key.slice(-4)}`;
+  const prefix = /^(sk-[a-z0-9]+-)/i.exec(key)?.[1] ?? key.slice(0, 6);
+  if (key.length <= prefix.length + 8) return "••••••••";
+  return `${prefix}••••${key.slice(-4)}`;
 }
 
 export function ExternalApiSettingsCard({ visible }: { visible: boolean }) {
-  const models = useAppStoreSelector(selectModels);
-  const plugins = useAppStoreSelector(selectPlugins);
   const message = useMessage();
   const [saved, setSaved] = useState<ExternalApiSettings | null>(null);
   const [draft, setDraft] = useState<ExternalApiSettings>({ enabled: false, api_key: "" });
@@ -36,14 +34,6 @@ export function ExternalApiSettingsCard({ visible }: { visible: boolean }) {
   editingRef.current = editing;
   const openaiBaseUrl = `${window.location.origin}/byok/v1`;
   const anthropicBaseUrl = `${window.location.origin}/byok`;
-
-  const availableModelIds = useMemo(() => {
-    const builtIn = models.map(model => `${modelProviderName(model)}/${model.model_id}`);
-    const plugin = configuredPluginModels(plugins).map(
-      model => `plugin:${model.pluginId}:${model.providerId}/${model.modelId}`,
-    );
-    return [...new Set([...builtIn, ...plugin])].slice(0, 8);
-  }, [models, plugins]);
 
   useEffect(() => {
     if (!visible) return;
@@ -100,9 +90,6 @@ export function ExternalApiSettingsCard({ visible }: { visible: boolean }) {
     <Button size="small" variant="primary" disabled={saving} onClick={() => void save()}>{saving ? t("保存中…") : t("保存")}</Button>
   </div> : <Button size="small" disabled={!saved} onClick={edit}>{t("编辑")}</Button>;
 
-  const sampleModel = availableModelIds[0] ?? "<group>/<model_id>";
-  const sampleCurl = `curl ${openaiBaseUrl}/chat/completions -H "Authorization: Bearer ${saved?.api_key || "<YOUR_KEY>"}" -H "Content-Type: application/json" -d '{"model":"${sampleModel}","messages":[{"role":"user","content":"Hi"}]}'`;
-
   return <TitledCard
     title={t("外部 API")}
     description={t("让脚本或其他客户端通过 OpenAI / Anthropic 兼容接口使用同一套模型库。只监听本机，默认关闭。")}
@@ -127,42 +114,35 @@ export function ExternalApiSettingsCard({ visible }: { visible: boolean }) {
         <small>{t("读取外部 API 设置失败")}</small>
         <Button size="small" onClick={() => setReloadKey(key => key + 1)}>{t("重试")}</Button>
       </div> : saved ? <>
-        <div className={styles.row}><strong>{t("状态")}</strong><span>{saved.enabled ? t("已开启") : t("已关闭")}</span></div>
-        <div className={styles.row}>
-          <strong>{t("OpenAI 接口地址")}</strong>
-          <div className={styles.inlineValue}>
-            <code>{openaiBaseUrl}</code>
-            <Button size="small" onClick={() => copy(openaiBaseUrl, t("OpenAI 接口地址已复制"))}>{t("复制")}</Button>
+        <div className={styles.statusRow}>
+          <strong>{t("状态")}</strong>
+          <StatusPill tone={saved.enabled ? "ok" : "idle"}>{saved.enabled ? t("已开启") : t("已关闭")}</StatusPill>
+        </div>
+        <div className={styles.group}>
+          <span className={styles.groupLabel}>{t("接口地址")}</span>
+          <div className={styles.groupBody}>
+            <div className={styles.groupRow}>
+              <span className={styles.groupName}>OpenAI</span>
+              <code>{openaiBaseUrl}</code>
+              <Button size="small" onClick={() => copy(openaiBaseUrl, t("OpenAI 接口地址已复制"))}>{t("复制")}</Button>
+            </div>
+            <div className={styles.groupRow}>
+              <span className={styles.groupName}>Anthropic</span>
+              <code>{anthropicBaseUrl}</code>
+              <Button size="small" onClick={() => copy(anthropicBaseUrl, t("Anthropic 接口地址已复制"))}>{t("复制")}</Button>
+            </div>
           </div>
         </div>
-        <div className={styles.row}>
-          <strong>{t("Anthropic 接口地址")}</strong>
-          <div className={styles.inlineValue}>
-            <code>{anthropicBaseUrl}</code>
-            <Button size="small" onClick={() => copy(anthropicBaseUrl, t("Anthropic 接口地址已复制"))}>{t("复制")}</Button>
-          </div>
-        </div>
-        {saved.api_key && <div className={styles.row}>
-          <strong>{t("API 密钥")}</strong>
-          <div className={styles.inlineValue}>
-            <code>{showKey ? saved.api_key : maskKey(saved.api_key)}</code>
-            <Button size="small" onClick={() => setShowKey(current => !current)}>{showKey ? t("隐藏") : t("显示")}</Button>
-            <Button size="small" onClick={() => copy(saved.api_key, t("API 密钥已复制"))}>{t("复制")}</Button>
+        {saved.api_key && <div className={styles.group}>
+          <span className={styles.groupLabel}>{t("API 密钥")}</span>
+          <div className={styles.groupBody}>
+            <div className={styles.groupRow}>
+              <code>{showKey ? saved.api_key : maskKey(saved.api_key)}</code>
+              <Button size="small" onClick={() => setShowKey(current => !current)}>{showKey ? t("隐藏") : t("显示")}</Button>
+              <Button size="small" onClick={() => copy(saved.api_key, t("API 密钥已复制"))}>{t("复制")}</Button>
+            </div>
           </div>
         </div>}
-        {saved.enabled && <details className={styles.examples}>
-          <summary>{t("可用模型 ID 与测试示例")}</summary>
-          <div className={styles.exampleBody}>
-            {availableModelIds.length > 0 && <div className={styles.modelChips}>
-              {availableModelIds.map(id => (
-                <button key={id} type="button" className={styles.modelChip} onClick={() => copy(id, t("模型 ID 已复制"))}>
-                  <code>{id}</code>
-                </button>
-              ))}
-            </div>}
-            <Button size="small" onClick={() => copy(sampleCurl, t("curl 测试命令已复制"))}>{t("复制 curl 示例")}</Button>
-          </div>
-        </details>}
       </> : <small>{t("正在读取外部 API 设置…")}</small>}
     </div>
   </TitledCard>;

@@ -23,7 +23,6 @@ export interface VirtualListProps<TItem> {
 
   overscan?: number
   itemGap?: number
-  scrollbarSize?: number
   scrollbarInsetTop?: CSSProperties["top"]
   className?: string
   contentClassName?: string

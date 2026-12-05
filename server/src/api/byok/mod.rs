@@ -127,6 +127,16 @@ async fn messages(
     generate(state, headers, body, Protocol::Messages).await
 }
 
+/// 只按对外 ID 精确匹配。调用方必须使用 `/byok/v1/models` 返回的 `id` 原值：
+/// 带供应商前缀或裸模型名的写法一律不认，避免同一个模型挂多条配置时把请求
+/// 打到不是调用方指定的那条上去。
+fn matching_model<'a>(
+    models: &'a [models::ListedModel],
+    wanted: &str,
+) -> Option<&'a models::ListedModel> {
+    models.iter().find(|model| model.public_id == wanted)
+}
+
 async fn generate(
     state: ApiState,
     headers: HeaderMap,
@@ -147,10 +157,7 @@ async fn generate(
         Ok(models) => models,
         Err(error) => return api_error(StatusCode::CONFLICT, error),
     };
-    let Some(model) = models
-        .iter()
-        .find(|model| model.public_id == public_model_id)
-    else {
+    let Some(model) = matching_model(&models, public_model_id) else {
         return api_error(StatusCode::NOT_FOUND, "model not found");
     };
     let parsed = match protocol::parse(protocol, &body) {

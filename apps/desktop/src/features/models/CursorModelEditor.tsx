@@ -3,6 +3,7 @@ import { api, type ModelInput, type ModelType } from "../../shared/api";
 import { defaultCustomHeadersText } from "../../shared/utils/modelDefaults";
 import { inferModelFamily } from "../../shared/utils/modelFamily";
 import { modelPresets, presetEndpoint, resolveProviderKeyPlatform, trimTrailingSlash, type ModelPreset } from "../../shared/utils/modelPresets";
+import { modelDisplayName } from "./modelBulkAdd";
 import { Button } from "../../shared/ui/Button";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { FormField, SecretTextInput, TextInput } from "../../shared/ui/FormControls";
@@ -62,9 +63,11 @@ export function CursorModelEditor({ draft, modelOptions, discovering, hasStoredK
   /** 编辑已有模型：key 栏留空表示不修改，服务端沿用已保存的凭据。 */
   hasStoredKey: boolean;
   onChange: (draft: CursorModelDraft) => void;
-  onDiscover: () => Promise<"single" | "multiple" | false>;
+  /** 发现多个候选时，把锚点交给调用方，让选择浮层贴着模型名称字段展开。 */
+  onDiscover: (anchor: HTMLElement | null) => Promise<"single" | "multiple" | false>;
 }) {
   const modelCombobox = useRef<ComboboxHandle>(null);
+  const modelNameAnchor = useRef<HTMLDivElement>(null);
   // 高级分组默认折叠，只有一件事能改变初始状态：草稿里已经有非默认的高级值
   // （编辑已有模型）→ 直接展开，否则用户会以为上下文窗口这些配置丢了。
   const advancedCount = advancedValueCount(draft);
@@ -104,8 +107,21 @@ export function CursorModelEditor({ draft, modelOptions, discovering, hasStoredK
     .filter((preset) => trimTrailingSlash(presetEndpoint(preset, draft.model.type).baseUrl) === trimTrailingSlash(draft.model.base_url.trim()))
     .flatMap((preset) => preset.models.map((item) => item.model_id));
   const combinedOptions = [...new Set([...modelOptions, ...presetModelOptions])].map((value) => ({ value }));
+  /* 模型名称只显示后缀：供应商域名是当前接口的固定前缀，逐行重复没有信息量。
+     下拉选中后缀时映射回完整 ID，实际请求仍用完整标识。 */
+  const modelNameOptions = combinedOptions.map((option) => ({ value: modelDisplayName(option.value) }));
+  const resolveModelId = (label: string) =>
+    combinedOptions.find((option) => modelDisplayName(option.value) === label)?.value ?? label;
+  const changeModelName = (label: string) => {
+    const model_id = resolveModelId(label);
+    const previousAuto = modelDisplayName(draft.model.model_id);
+    const display_name = !draft.model.display_name.trim() || draft.model.display_name === previousAuto
+      ? modelDisplayName(model_id)
+      : draft.model.display_name;
+    setModel({ model_id, display_name, model_family: inferModelFamily(model_id, draft.model.base_url) });
+  };
   const discoverModels = async () => {
-    if (await onDiscover() === "single") modelCombobox.current?.openAll();
+    if (await onDiscover(modelNameAnchor.current) === "single") modelCombobox.current?.openAll();
   };
   const applyPreset = (preset: ModelPreset) => {
     const endpoint = presetEndpoint(preset, draft.model.type);
@@ -229,9 +245,11 @@ export function CursorModelEditor({ draft, modelOptions, discovering, hasStoredK
 
     <div className={`${styles.editorSection} ${styles.editorSectionDivider}`}>
       <div className={styles.identityRow}>
-        <FormField label={t("模型名称 *")} hint={t("可以直接输入模型标识，也可以读取接口返回的模型列表。")}>
-          <Combobox ref={modelCombobox} value={draft.model.model_id} options={combinedOptions} placeholder="gpt-5" append={<Button className={styles.discoverButton} disabled={discovering || !canDiscover} onClick={() => void discoverModels()}>{discovering ? t("获取中…") : t("获取模型")}</Button>} onChange={(model_id) => setModel({ model_id, display_name: draft.model.display_name || model_id, model_family: inferModelFamily(model_id, draft.model.base_url) })} />
-        </FormField>
+        <div ref={modelNameAnchor} className={styles.identityAnchor}>
+          <FormField label={t("模型名称 *")} hint={t("可以直接输入模型标识，也可以读取接口返回的模型列表。")}>
+            <Combobox ref={modelCombobox} value={modelDisplayName(draft.model.model_id)} options={modelNameOptions} placeholder="gpt-5" append={<Button className={styles.discoverButton} disabled={discovering || !canDiscover} onClick={() => void discoverModels()}>{discovering ? t("获取中…") : t("获取模型")}</Button>} onChange={changeModelName} />
+          </FormField>
+        </div>
         <FormField label={t("显示名称 *")} hint={t("仅用于界面展示，不会改变发送给模型服务的模型名称。")}>
           <TextInput placeholder={t("例如：主力模型")} value={draft.model.display_name} onChange={(event) => setModel({ display_name: event.target.value })} />
         </FormField>

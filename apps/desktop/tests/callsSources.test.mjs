@@ -23,11 +23,11 @@ test("the calls page source filter lists Claude exactly once", async () => {
   assert.equal(callClientLabel("claude"), "Claude", "the filter and the detail panel share one name");
 });
 
-test("a Claude call keeps its own route label instead of the generic BYOK", async () => {
+test("每一路接入都有自己的路由标签，没有谁落进通用 BYOK", async () => {
   const { callRouteLabel } = await loader.load("/src/shared/utils/callStatus.ts");
 
   assert.equal(callRouteLabel({ client_source: "claude", route: "local_byok" }), "Claude · BYOK");
   assert.equal(callRouteLabel({ client_source: "codex", route: "local_byok" }), "Codex · BYOK");
-  assert.equal(callRouteLabel({ client_source: "cursor", route: "local_byok" }), "BYOK");
-  assert.equal(callRouteLabel({ client_source: "cursor", route: "cursor_official" }), "官方");
+  assert.equal(callRouteLabel({ client_source: "cursor", route: "local_byok" }), "Grok · BYOK");
+  assert.equal(callRouteLabel({ client_source: "cursor", route: "cursor_official" }), "Grok · 官方");
 });

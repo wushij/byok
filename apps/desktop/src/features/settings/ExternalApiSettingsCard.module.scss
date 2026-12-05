@@ -50,42 +50,57 @@
   gap: 6px;
 }
 
-.inlineValue {
+/* 状态用统一的状态药丸，和调用记录、存储管理保持同一套状态语言。 */
+.statusRow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 20px;
 }
 
-.examples {
-  font-size: type.$font-size-xs;
-  color: var(--vscode-descriptionForeground);
+.group {
+  display: grid;
+  gap: 8px;
+}
 
-  summary {
-    cursor: pointer;
-    user-select: none;
+.groupLabel {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+}
+
+/* 地址与密钥放在一个内嵌面板里，按行分隔，复制按钮贴右。 */
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-md);
+}
+
+.groupRow {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+
+  & + & {
+    border-top: 1px solid var(--oa-border-subtle);
+  }
+
+  code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--oa-code-font);
+    font-size: type.$font-size-xs;
   }
 }
 
-.exampleBody {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.modelChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.modelChip {
-  padding: 3px 8px;
-  border: 1px solid var(--oa-border);
-  border-radius: var(--oa-radius-xs);
-  background: var(--oa-surface-well);
-  color: var(--vscode-foreground);
-  font-size: type.$font-size-2xs;
+.groupName {
+  flex: 0 0 76px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
 }

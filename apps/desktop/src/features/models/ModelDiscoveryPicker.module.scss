@@ -1,0 +1,74 @@
+@use "../../styles/typography" as type;
+
+/* 下拉浮层的视觉与 ModelSelect 的菜单保持一致：同一套背景、边框、圆角和阴影。 */
+.popover {
+  position: fixed;
+  z-index: 14200;
+  width: 420px;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border);
+  border-radius: var(--oa-radius-md);
+  box-shadow: var(--oa-dropdown-shadow);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  strong {
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-semibold;
+  }
+}
+
+.search {
+  width: 100%;
+}
+
+.list {
+  max-height: 240px;
+}
+
+.listContent {
+  display: grid;
+  gap: 2px;
+}
+
+.row {
+  min-width: 0;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--oa-radius-xs);
+
+  &:hover { background: var(--vscode-list-hoverBackground); }
+}
+
+.existing {
+  flex: 0 0 auto;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+}
+
+.empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  text-align: center;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}

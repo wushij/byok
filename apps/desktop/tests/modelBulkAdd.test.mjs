@@ -87,14 +87,25 @@ test("existing models are matched by protocol, normalized endpoint, and exact mo
 test("bulk inputs share provider settings and infer model_family per model", async () => {
   const { bulkModelInputs } = await bulk();
   const base = input({ model_family: "openai" });
-  const rows = bulkModelInputs(base, ["deepseek-chat", "gpt-5", "claude-sonnet-4-6"], 7, "Example");
+  const rows = bulkModelInputs(base, ["deepseek-chat", "gpt-5", "claude-sonnet-4-6"], 7);
   assert.deepEqual(rows.map((row) => row.model_id), ["deepseek-chat", "gpt-5", "claude-sonnet-4-6"]);
   assert.deepEqual(rows.map((row) => row.model_family), ["deepseek", "openai", "claude"]);
   assert.deepEqual(rows.map((row) => row.sort_order), [7, 8, 9]);
   assert.deepEqual(rows.map((row) => row.display_name), ["deepseek-chat", "gpt-5", "claude-sonnet-4-6"]);
-  assert.deepEqual(rows.map((row) => row.tooltip_data), ["Example · deepseek-chat", "Example · gpt-5", "Example · claude-sonnet-4-6"]);
+  assert.deepEqual(rows.map((row) => row.tooltip_data), ["deepseek-chat", "gpt-5", "claude-sonnet-4-6"]);
   assert.equal(rows[0].api_key, "sk-test");
   assert.equal(rows[0].base_url, base.base_url);
+});
+
+test("display names drop the provider prefix but the full id still goes to the request", async () => {
+  const { bulkModelInputs, modelDisplayName } = await bulk();
+  assert.equal(modelDisplayName("api.wushij.com/global:deepseek-v4.1-flash"), "global:deepseek-v4.1-flash");
+  assert.equal(modelDisplayName("gpt-5"), "gpt-5");
+
+  const rows = bulkModelInputs(input(), ["api.example.com/gpt-5"], 1);
+  assert.equal(rows[0].display_name, "gpt-5");
+  assert.equal(rows[0].tooltip_data, "gpt-5");
+  assert.equal(rows[0].model_id, "api.example.com/gpt-5", "请求仍然用完整标识");
 });
 
 test("the discovery picker never offers a select-all shortcut", () => {

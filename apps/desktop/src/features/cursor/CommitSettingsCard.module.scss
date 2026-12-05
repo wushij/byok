@@ -93,6 +93,12 @@
   font-size: type.$font-size-xs;
   line-height: 1.6;
   resize: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
 
   &:focus {
     outline: 1px solid var(--vscode-focusBorder);

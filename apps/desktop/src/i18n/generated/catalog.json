@@ -64,8 +64,8 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 232,
-          "column": 27
+          "line": 249,
+          "column": 29
         }
       ]
     },
@@ -88,7 +88,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 160,
+          "line": 165,
           "column": 42
         }
       ]
@@ -124,7 +124,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 212,
+          "line": 228,
           "column": 81
         }
       ]
@@ -305,6 +305,18 @@
         }
       ]
     },
+    "03b11112dc970014": {
+      "source": "接口地址",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/ExternalApiSettingsCard.tsx",
+          "line": 122,
+          "column": 48
+        }
+      ]
+    },
     "0468ee76ee3da30e": {
       "source": "刷新数据",
       "kind": "text",
@@ -358,12 +370,12 @@
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 244,
+          "line": 245,
           "column": 26
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 360,
+          "line": 365,
           "column": 123
         },
         {
@@ -373,7 +385,7 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 101,
+          "line": 91,
           "column": 67
         },
         {
@@ -400,7 +412,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 275,
+          "line": 276,
           "column": 23
         }
       ]
@@ -412,7 +424,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 141,
+          "line": 146,
           "column": 40
         },
         {
@@ -456,7 +468,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 284,
+          "line": 288,
           "column": 27
         }
       ]
@@ -609,7 +621,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 148,
+          "line": 153,
           "column": 20
         }
       ]
@@ -678,12 +690,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 295,
+          "line": 313,
           "column": 20
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 600,
+          "line": 605,
           "column": 73
         }
       ]
@@ -748,7 +760,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 151,
+          "line": 156,
           "column": 34
         }
       ]
@@ -760,7 +772,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 628,
+          "line": 626,
           "column": 89
         }
       ]
@@ -803,7 +815,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 140,
+          "line": 145,
           "column": 34
         }
       ]
@@ -884,7 +896,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 85,
+          "line": 90,
           "column": 12
         }
       ]
@@ -1029,7 +1041,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 69,
+          "line": 74,
           "column": 21
         }
       ]
@@ -1258,6 +1270,18 @@
         }
       ]
     },
+    "0f3727e344874406": {
+      "source": "模型 API Key 不能为空。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 22,
+          "column": 57
+        }
+      ]
+    },
     "0f6a899ffacc1792": {
       "source": "第 {index} 组高峰的开始时间与结束时间不能相同",
       "kind": "template",
@@ -1291,7 +1315,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 225,
+          "line": 226,
           "column": 38
         }
       ]
@@ -1303,7 +1327,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 128,
+          "line": 133,
           "column": 22
         }
       ]
@@ -1423,17 +1447,17 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 20,
+          "line": 25,
           "column": 49
         },
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 44,
+          "line": 49,
           "column": 55
         },
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 47,
+          "line": 52,
           "column": 56
         }
       ]
@@ -1505,17 +1529,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 382,
+          "line": 387,
           "column": 48
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 282,
+          "line": 300,
           "column": 20
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 627,
+          "line": 625,
           "column": 36
         }
       ]
@@ -1551,7 +1575,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 513,
+          "line": 517,
           "column": 15
         }
       ]
@@ -1601,12 +1625,12 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 117,
+          "line": 104,
           "column": 25
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 118,
+          "line": 105,
           "column": 68
         }
       ]
@@ -1628,7 +1652,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 103,
+          "line": 108,
           "column": 18
         },
         {
@@ -1686,8 +1710,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 149,
-          "column": 93
+          "line": 141,
+          "column": 95
         }
       ]
     },
@@ -1698,8 +1722,8 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 233,
-          "column": 258
+          "line": 250,
+          "column": 279
         }
       ]
     },
@@ -1773,12 +1797,12 @@
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 194,
+          "line": 210,
           "column": 61
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 195,
+          "line": 211,
           "column": 63
         }
       ]
@@ -1869,17 +1893,17 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 459,
+          "line": 463,
           "column": 107
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 522,
+          "line": 526,
           "column": 49
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
+          "line": 536,
           "column": 101
         }
       ]
@@ -1982,7 +2006,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 100,
+          "line": 105,
           "column": 22
         }
       ]
@@ -1996,7 +2020,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 250,
+          "line": 268,
           "column": 88
         }
       ]
@@ -2165,13 +2189,13 @@
         },
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 31,
-          "column": 66
+          "line": 75,
+          "column": 95
         },
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 34,
-          "column": 18
+          "line": 77,
+          "column": 16
         }
       ]
     },
@@ -2182,7 +2206,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 555,
+          "line": 560,
           "column": 66
         }
       ]
@@ -2252,7 +2276,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 25,
+          "line": 30,
           "column": 61
         }
       ]
@@ -2304,7 +2328,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 49,
+          "line": 54,
           "column": 54
         }
       ]
@@ -2630,7 +2654,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 108,
+          "line": 95,
           "column": 18
         }
       ]
@@ -2642,12 +2666,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 258,
+          "line": 276,
           "column": 54
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 265,
+          "line": 283,
           "column": 54
         }
       ]
@@ -2697,7 +2721,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 604,
+          "line": 609,
           "column": 89
         }
       ]
@@ -2733,7 +2757,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 439,
+          "line": 443,
           "column": 16
         },
         {
@@ -2822,7 +2846,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 496,
+          "line": 500,
           "column": 90
         }
       ]
@@ -2846,7 +2870,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 32,
+          "line": 37,
           "column": 94
         }
       ]
@@ -2951,7 +2975,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 30,
+          "line": 35,
           "column": 86
         }
       ]
@@ -3073,8 +3097,8 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 232,
-          "column": 46
+          "line": 249,
+          "column": 48
         }
       ]
     },
@@ -3310,7 +3334,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 454,
+          "line": 458,
           "column": 24
         }
       ]
@@ -3322,7 +3346,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 36,
+          "line": 41,
           "column": 63
         }
       ]
@@ -3334,7 +3358,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 142,
+          "line": 147,
           "column": 37
         },
         {
@@ -3401,7 +3425,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 19,
+          "line": 24,
           "column": 37
         }
       ]
@@ -3580,12 +3604,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 271,
+          "line": 289,
           "column": 31
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 603,
+          "line": 608,
           "column": 186
         }
       ]
@@ -3624,7 +3648,7 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 264,
+          "line": 265,
           "column": 21
         },
         {
@@ -3644,7 +3668,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 555,
+          "line": 560,
           "column": 90
         },
         {
@@ -3664,7 +3688,7 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 99,
+          "line": 89,
           "column": 79
         },
         {
@@ -3704,8 +3728,8 @@
         },
         {
           "file": "shared/ui/Modal.tsx",
-          "line": 45,
-          "column": 238
+          "line": 47,
+          "column": 248
         }
       ]
     },
@@ -3817,7 +3841,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 235,
+          "line": 253,
           "column": 46
         }
       ]
@@ -3859,7 +3883,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 634,
+          "line": 632,
           "column": 70
         }
       ]
@@ -3912,17 +3936,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 246,
+          "line": 247,
           "column": 28
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 356,
+          "line": 361,
           "column": 57
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 555,
+          "line": 560,
           "column": 113
         },
         {
@@ -4060,7 +4084,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 23,
+          "line": 28,
           "column": 77
         }
       ]
@@ -4147,7 +4171,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 119,
+          "line": 124,
           "column": 10
         }
       ]
@@ -4217,17 +4241,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 213,
+          "line": 229,
           "column": 58
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 548,
+          "line": 553,
           "column": 37
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 551,
+          "line": 556,
           "column": 43
         }
       ]
@@ -4383,7 +4407,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 492,
+          "line": 496,
           "column": 22
         }
       ]
@@ -4957,7 +4981,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 206,
+          "line": 207,
           "column": 26
         },
         {
@@ -5072,7 +5096,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 99,
+          "line": 104,
           "column": 22
         }
       ]
@@ -5299,7 +5323,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 511,
+          "line": 515,
           "column": 17
         }
       ]
@@ -5510,7 +5534,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 489,
+          "line": 493,
           "column": 24
         }
       ]
@@ -5560,7 +5584,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 512,
+          "line": 516,
           "column": 17
         }
       ]
@@ -5861,18 +5885,6 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 127,
-          "column": 20
-        }
-      ]
-    },
-    "428dd8ede48f43cb": {
-      "source": "OpenAI 接口地址",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
           "line": 132,
           "column": 20
         }
@@ -6008,7 +6020,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 239,
+          "line": 257,
           "column": 44
         }
       ]
@@ -6286,7 +6298,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 303,
+          "line": 307,
           "column": 27
         }
       ]
@@ -6418,7 +6430,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 97,
+          "line": 102,
           "column": 22
         }
       ]
@@ -6504,7 +6516,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 169,
+          "line": 174,
           "column": 15
         },
         {
@@ -6548,7 +6560,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 79,
+          "line": 69,
           "column": 21
         }
       ]
@@ -6589,12 +6601,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 254,
+          "line": 272,
           "column": 29
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 603,
+          "line": 608,
           "column": 34
         }
       ]
@@ -6606,23 +6618,23 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 204,
+          "line": 205,
           "column": 55
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 231,
+          "line": 232,
           "column": 55
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 362,
+          "line": 367,
           "column": 63
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
-          "column": 1097
+          "line": 536,
+          "column": 1123
         }
       ]
     },
@@ -6738,7 +6750,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 204,
+          "line": 220,
           "column": 147
         }
       ]
@@ -6762,12 +6774,12 @@
       "refs": [
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 64,
-          "column": 70
+          "line": 104,
+          "column": 61
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 444,
+          "line": 448,
           "column": 16
         }
       ]
@@ -6850,18 +6862,6 @@
         }
       ]
     },
-    "4c81cacdfb6e28c8": {
-      "source": "Anthropic 接口地址",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 139,
-          "column": 20
-        }
-      ]
-    },
     "4cdbe3ae22336c67": {
       "source": "没有发现可添加的模型",
       "kind": "text",
@@ -6869,7 +6869,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 184,
+          "line": 187,
           "column": 15
         }
       ]
@@ -6978,8 +6978,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 149,
-          "column": 103
+          "line": 141,
+          "column": 105
         }
       ]
     },
@@ -6990,7 +6990,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 351,
+          "line": 369,
           "column": 41
         }
       ]
@@ -7291,7 +7291,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 356,
+          "line": 360,
           "column": 13
         }
       ]
@@ -7498,7 +7498,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 544,
+          "line": 549,
           "column": 46
         }
       ]
@@ -7592,7 +7592,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 428,
+          "line": 432,
           "column": 47
         }
       ]
@@ -7690,17 +7690,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 258,
+          "line": 276,
           "column": 31
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 265,
+          "line": 283,
           "column": 31
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 603,
+          "line": 608,
           "column": 83
         }
       ]
@@ -7766,7 +7766,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 105,
+          "line": 110,
           "column": 59
         },
         {
@@ -7881,7 +7881,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 31,
+          "line": 36,
           "column": 83
         }
       ]
@@ -7907,7 +7907,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 612,
+          "line": 617,
           "column": 63
         }
       ]
@@ -7931,7 +7931,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 497,
+          "line": 501,
           "column": 82
         }
       ]
@@ -8100,7 +8100,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 168,
+          "line": 173,
           "column": 15
         }
       ]
@@ -8212,13 +8212,13 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 120,
+          "line": 107,
           "column": 27
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 146,
-          "column": 20
+          "line": 137,
+          "column": 48
         }
       ]
     },
@@ -8357,8 +8357,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 150,
-          "column": 69
+          "line": 142,
+          "column": 71
         }
       ]
     },
@@ -8707,8 +8707,8 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 130,
-          "column": 46
+          "line": 118,
+          "column": 20
         }
       ]
     },
@@ -8719,7 +8719,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 51,
+          "line": 56,
           "column": 51
         }
       ]
@@ -8805,12 +8805,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 245,
+          "line": 246,
           "column": 31
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 353,
+          "line": 358,
           "column": 56
         },
         {
@@ -8820,18 +8820,18 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 135,
-          "column": 92
+          "line": 127,
+          "column": 94
+        },
+        {
+          "file": "features/settings/ExternalApiSettingsCard.tsx",
+          "line": 132,
+          "column": 100
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
           "line": 142,
-          "column": 98
-        },
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 150,
-          "column": 87
+          "column": 89
         }
       ]
     },
@@ -8880,7 +8880,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 240,
+          "line": 258,
           "column": 33
         }
       ]
@@ -8945,12 +8945,12 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 96,
+          "line": 101,
           "column": 22
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 181,
+          "line": 186,
           "column": 30
         },
         {
@@ -8994,7 +8994,7 @@
       "refs": [
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 28,
+          "line": 70,
           "column": 7
         }
       ]
@@ -9006,7 +9006,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 446,
+          "line": 450,
           "column": 102
         },
         {
@@ -9078,7 +9078,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 38,
+          "line": 43,
           "column": 62
         }
       ]
@@ -9131,18 +9131,6 @@
         }
       ]
     },
-    "66bccfa61158bb83": {
-      "source": "可添加的模型",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 46,
-          "column": 68
-        }
-      ]
-    },
     "670ec25af8419f48": {
       "source": "保留",
       "kind": "text",
@@ -9179,8 +9167,8 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 130,
-          "column": 97
+          "line": 119,
+          "column": 88
         }
       ]
     },
@@ -9225,18 +9213,6 @@
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
           "line": 140,
           "column": 16
-        }
-      ]
-    },
-    "681fadfa3d5d8229": {
-      "source": "复制 curl 示例",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 163,
-          "column": 87
         }
       ]
     },
@@ -9486,17 +9462,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 204,
+          "line": 205,
           "column": 67
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 231,
+          "line": 232,
           "column": 67
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 362,
+          "line": 367,
           "column": 75
         }
       ]
@@ -9510,7 +9486,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 380,
+          "line": 385,
           "column": 42
         }
       ]
@@ -9566,7 +9542,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 166,
+          "line": 171,
           "column": 13
         }
       ]
@@ -9594,7 +9570,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 412,
+          "line": 416,
           "column": 23
         },
         {
@@ -9686,8 +9662,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 135,
-          "column": 69
+          "line": 127,
+          "column": 71
         }
       ]
     },
@@ -9710,7 +9686,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 226,
+          "line": 227,
           "column": 55
         }
       ]
@@ -9902,7 +9878,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 235,
+          "line": 253,
           "column": 27
         }
       ]
@@ -9955,18 +9931,6 @@
         }
       ]
     },
-    "712bca201a979278": {
-      "source": "curl 测试命令已复制",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 163,
-          "column": 66
-        }
-      ]
-    },
     "722ed4780851b278": {
       "source": "接入模块",
       "kind": "text",
@@ -9991,7 +9955,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 495,
+          "line": 499,
           "column": 37
         }
       ]
@@ -10086,7 +10050,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 24,
+          "line": 29,
           "column": 80
         }
       ]
@@ -10285,7 +10249,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 52,
+          "line": 57,
           "column": 78
         }
       ]
@@ -10374,6 +10338,18 @@
         }
       ]
     },
+    "7af708b8655548d3": {
+      "source": "模型名称不能为空。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 23,
+          "column": 52
+        }
+      ]
+    },
     "7b00c3d69a0c48a5": {
       "source": "个模型",
       "kind": "text",
@@ -10405,7 +10381,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 239,
+          "line": 257,
           "column": 25
         }
       ]
@@ -10479,12 +10455,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 289,
+          "line": 307,
           "column": 20
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 598,
+          "line": 603,
           "column": 67
         }
       ]
@@ -10602,7 +10578,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 91,
+          "line": 81,
           "column": 15
         }
       ]
@@ -10667,7 +10643,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 456,
+          "line": 460,
           "column": 24
         }
       ]
@@ -10768,7 +10744,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 48,
+          "line": 53,
           "column": 85
         }
       ]
@@ -11048,8 +11024,8 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 233,
-          "column": 270
+          "line": 250,
+          "column": 291
         }
       ]
     },
@@ -11264,7 +11240,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 107,
+          "line": 94,
           "column": 12
         },
         {
@@ -11279,7 +11255,7 @@
         },
         {
           "file": "shared/utils/callStatus.ts",
-          "line": 71,
+          "line": 72,
           "column": 36
         }
       ]
@@ -11317,18 +11293,6 @@
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
           "line": 86,
           "column": 25
-        }
-      ]
-    },
-    "864df7ad5f17c44a": {
-      "source": "可用模型 ID 与测试示例",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 154,
-          "column": 21
         }
       ]
     },
@@ -11571,7 +11535,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 452,
+          "line": 456,
           "column": 24
         }
       ]
@@ -11643,7 +11607,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 204,
+          "line": 220,
           "column": 117
         }
       ]
@@ -11700,8 +11664,8 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 130,
-          "column": 86
+          "line": 119,
+          "column": 77
         }
       ]
     },
@@ -11890,7 +11854,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 33,
+          "line": 38,
           "column": 109
         }
       ]
@@ -11972,7 +11936,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 194,
+          "line": 210,
           "column": 78
         }
       ]
@@ -11996,7 +11960,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 39,
+          "line": 44,
           "column": 56
         }
       ]
@@ -12077,7 +12041,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 635,
+          "line": 633,
           "column": 87
         }
       ]
@@ -12348,17 +12312,17 @@
       "refs": [
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 43,
+          "line": 83,
           "column": 18
         },
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 44,
+          "line": 84,
           "column": 20
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 488,
+          "line": 492,
           "column": 22
         }
       ]
@@ -12406,7 +12370,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 567,
+          "line": 572,
           "column": 14
         }
       ]
@@ -12569,7 +12533,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 117,
+          "line": 104,
           "column": 56
         }
       ]
@@ -12595,7 +12559,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 37,
+          "line": 42,
           "column": 62
         }
       ]
@@ -12701,7 +12665,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 42,
+          "line": 47,
           "column": 99
         }
       ]
@@ -12910,7 +12874,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 354,
+          "line": 358,
           "column": 11
         }
       ]
@@ -13049,7 +13013,7 @@
       "refs": [
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 29,
+          "line": 71,
           "column": 7
         }
       ]
@@ -13076,12 +13040,12 @@
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 268,
+          "line": 286,
           "column": 31
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 269,
+          "line": 287,
           "column": 67
         }
       ]
@@ -13117,7 +13081,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 29,
+          "line": 34,
           "column": 79
         }
       ]
@@ -13209,7 +13173,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 527,
+          "line": 531,
           "column": 18
         },
         {
@@ -13544,7 +13508,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 367,
+          "line": 371,
           "column": 22
         }
       ]
@@ -13723,7 +13687,7 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 263,
+          "line": 264,
           "column": 22
         },
         {
@@ -13733,12 +13697,12 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
-          "column": 669
+          "line": 536,
+          "column": 695
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 542,
+          "line": 547,
           "column": 195
         },
         {
@@ -13748,7 +13712,7 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 100,
+          "line": 90,
           "column": 112
         },
         {
@@ -13768,8 +13732,8 @@
         },
         {
           "file": "shared/ui/Modal.tsx",
-          "line": 45,
-          "column": 261
+          "line": 47,
+          "column": 271
         }
       ]
     },
@@ -13871,7 +13835,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 264,
+          "line": 268,
           "column": 15
         }
       ]
@@ -13980,7 +13944,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 182,
+          "line": 187,
           "column": 9
         }
       ]
@@ -14018,8 +13982,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
-          "column": 1109
+          "line": 536,
+          "column": 1135
         }
       ]
     },
@@ -14167,7 +14131,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 208,
+          "line": 224,
           "column": 65
         }
       ]
@@ -14191,12 +14155,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 337,
+          "line": 342,
           "column": 99
         },
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 337,
+          "line": 342,
           "column": 117
         }
       ]
@@ -14701,7 +14665,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 35,
+          "line": 40,
           "column": 102
         }
       ]
@@ -14713,7 +14677,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 28,
+          "line": 33,
           "column": 83
         }
       ]
@@ -14887,18 +14851,6 @@
         }
       ]
     },
-    "afd4b783536b8297": {
-      "source": "收起",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 37,
-          "column": 98
-        }
-      ]
-    },
     "affb73206cfa035d": {
       "source": "到期时间：{time}",
       "kind": "template",
@@ -14973,7 +14925,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 460,
+          "line": 464,
           "column": 112
         }
       ]
@@ -15021,7 +14973,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 43,
+          "line": 48,
           "column": 79
         }
       ]
@@ -15159,7 +15111,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 455,
+          "line": 459,
           "column": 53
         }
       ]
@@ -15217,12 +15169,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 168,
+          "line": 169,
           "column": 10
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 542,
+          "line": 547,
           "column": 51
         }
       ]
@@ -15414,7 +15366,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 445,
+          "line": 449,
           "column": 22
         }
       ]
@@ -15608,7 +15560,7 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 128,
+          "line": 115,
           "column": 76
         },
         {
@@ -15702,7 +15654,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 298,
+          "line": 302,
           "column": 29
         }
       ]
@@ -15784,7 +15736,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 267,
+          "line": 268,
           "column": 14
         }
       ]
@@ -15796,7 +15748,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 454,
+          "line": 458,
           "column": 54
         }
       ]
@@ -15808,7 +15760,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 236,
+          "line": 254,
           "column": 35
         }
       ]
@@ -15820,7 +15772,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 120,
+          "line": 107,
           "column": 46
         }
       ]
@@ -15871,7 +15823,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 357,
+          "line": 361,
           "column": 13
         }
       ]
@@ -15895,7 +15847,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 455,
+          "line": 459,
           "column": 24
         }
       ]
@@ -16213,12 +16165,12 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 547,
+          "line": 552,
           "column": 47
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 550,
+          "line": 555,
           "column": 44
         }
       ]
@@ -16331,7 +16283,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 456,
+          "line": 460,
           "column": 47
         }
       ]
@@ -16732,7 +16684,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 54,
+          "line": 59,
           "column": 64
         }
       ]
@@ -16828,7 +16780,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 127,
+          "line": 114,
           "column": 17
         }
       ]
@@ -16952,7 +16904,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
+          "line": 536,
           "column": 89
         }
       ]
@@ -17010,18 +16962,6 @@
         }
       ]
     },
-    "c8811440b7d3e674": {
-      "source": "只添加你勾选的模型。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 35,
-          "column": 13
-        }
-      ]
-    },
     "c8c14507b2d37395": {
       "source": "推理强度",
       "kind": "text",
@@ -17029,12 +16969,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 261,
+          "line": 279,
           "column": 31
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 262,
+          "line": 280,
           "column": 67
         }
       ]
@@ -17094,7 +17034,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 41,
+          "line": 46,
           "column": 53
         }
       ]
@@ -17164,6 +17104,18 @@
           "file": "features/home/metrics/HomeMetrics.tsx",
           "line": 115,
           "column": 13
+        }
+      ]
+    },
+    "ca3589ef87b7ae77": {
+      "source": "模型备注不能为空。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 20,
+          "column": 57
         }
       ]
     },
@@ -17369,8 +17321,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 142,
-          "column": 72
+          "line": 132,
+          "column": 74
         }
       ]
     },
@@ -17584,7 +17536,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 21,
+          "line": 26,
           "column": 82
         }
       ]
@@ -17608,7 +17560,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 22,
+          "line": 27,
           "column": 76
         }
       ]
@@ -17656,7 +17608,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 98,
+          "line": 103,
           "column": 22
         }
       ]
@@ -17738,7 +17690,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 271,
+          "line": 289,
           "column": 54
         }
       ]
@@ -17781,6 +17733,18 @@
         }
       ]
     },
+    "d1d185f9d73fed9d": {
+      "source": "模型显示名称不能为空。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 21,
+          "column": 62
+        }
+      ]
+    },
     "d2579d80f68dd3ec": {
       "source": "最近 {count} 条实时记录，每 2 秒刷新",
       "kind": "template",
@@ -17790,7 +17754,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 183,
+          "line": 188,
           "column": 9
         }
       ]
@@ -17819,7 +17783,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 143,
+          "line": 148,
           "column": 36
         }
       ]
@@ -17913,12 +17877,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 204,
+          "line": 220,
           "column": 72
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 547,
+          "line": 552,
           "column": 29
         }
       ]
@@ -17935,18 +17899,6 @@
         }
       ]
     },
-    "d3ba47a00482b157": {
-      "source": "模型 ID 已复制",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 158,
-          "column": 101
-        }
-      ]
-    },
     "d3d21191f32e79a5": {
       "source": "处理中…",
       "kind": "text",
@@ -17954,17 +17906,17 @@
       "refs": [
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 73,
+          "line": 108,
           "column": 17
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
-          "column": 1029
+          "line": 536,
+          "column": 1055
         },
         {
           "file": "shared/ui/Modal.tsx",
-          "line": 109,
+          "line": 111,
           "column": 192
         }
       ]
@@ -18075,12 +18027,12 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 40,
+          "line": 45,
           "column": 47
         },
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 50,
+          "line": 55,
           "column": 42
         }
       ]
@@ -18147,17 +18099,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 255,
+          "line": 273,
           "column": 68
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 259,
+          "line": 277,
           "column": 70
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 266,
+          "line": 284,
           "column": 70
         }
       ]
@@ -18186,7 +18138,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 272,
+          "line": 290,
           "column": 70
         }
       ]
@@ -18222,7 +18174,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 248,
+          "line": 266,
           "column": 12
         }
       ]
@@ -18301,7 +18253,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 544,
+          "line": 549,
           "column": 29
         }
       ]
@@ -18534,7 +18486,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 132,
+          "line": 148,
           "column": 88
         }
       ]
@@ -18564,7 +18516,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 381,
+          "line": 386,
           "column": 38
         }
       ]
@@ -18591,7 +18543,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 298,
+          "line": 302,
           "column": 76
         }
       ]
@@ -18730,7 +18682,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 166,
+          "line": 146,
           "column": 21
         }
       ]
@@ -18764,7 +18716,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 131,
+          "line": 136,
           "column": 28
         }
       ]
@@ -18807,7 +18759,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 112,
+          "line": 117,
           "column": 18
         }
       ]
@@ -19016,7 +18968,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelCards.tsx",
-          "line": 233,
+          "line": 234,
           "column": 106
         },
         {
@@ -19062,7 +19014,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 137,
+          "line": 142,
           "column": 20
         }
       ]
@@ -19191,7 +19143,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 132,
+          "line": 137,
           "column": 34
         }
       ]
@@ -19239,7 +19191,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 374,
+          "line": 378,
           "column": 79
         }
       ]
@@ -19337,7 +19289,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 45,
+          "line": 50,
           "column": 63
         }
       ]
@@ -19378,7 +19330,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 221,
+          "line": 225,
           "column": 23
         }
       ]
@@ -19486,7 +19438,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 204,
+          "line": 220,
           "column": 56
         }
       ]
@@ -19549,7 +19501,7 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 123,
+          "line": 110,
           "column": 111
         }
       ]
@@ -19731,7 +19683,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 153,
+          "line": 158,
           "column": 39
         },
         {
@@ -19761,7 +19713,12 @@
         },
         {
           "file": "shared/utils/callStatus.ts",
-          "line": 72,
+          "line": 69,
+          "column": 72
+        },
+        {
+          "file": "shared/utils/callStatus.ts",
+          "line": 73,
           "column": 56
         },
         {
@@ -19790,12 +19747,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 191,
+          "line": 207,
           "column": 103
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 192,
+          "line": 208,
           "column": 63
         }
       ]
@@ -19834,7 +19791,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 212,
+          "line": 228,
           "column": 59
         }
       ]
@@ -19846,8 +19803,8 @@
       "refs": [
         {
           "file": "features/models/ModelDiscoveryPicker.tsx",
-          "line": 61,
-          "column": 70
+          "line": 101,
+          "column": 61
         }
       ]
     },
@@ -19898,7 +19855,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 254,
+          "line": 272,
           "column": 53
         }
       ]
@@ -20346,7 +20303,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 602,
+          "line": 607,
           "column": 78
         }
       ]
@@ -20437,7 +20394,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 34,
+          "line": 39,
           "column": 102
         }
       ]
@@ -20475,12 +20432,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 279,
+          "line": 297,
           "column": 27
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 279,
+          "line": 297,
           "column": 61
         }
       ]
@@ -20574,7 +20531,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 235,
+          "line": 238,
           "column": 15
         }
       ]
@@ -20673,7 +20630,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 158,
+          "line": 163,
           "column": 20
         }
       ]
@@ -20791,7 +20748,7 @@
       "refs": [
         {
           "file": "shared/ui/JsonEditor.tsx",
-          "line": 234,
+          "line": 238,
           "column": 79
         }
       ]
@@ -20902,7 +20859,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 27,
+          "line": 32,
           "column": 82
         }
       ]
@@ -21162,7 +21119,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 451,
+          "line": 455,
           "column": 18
         }
       ]
@@ -21205,7 +21162,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 222,
+          "line": 238,
           "column": 22
         }
       ]
@@ -21417,7 +21374,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 528,
+          "line": 532,
           "column": 17
         }
       ]
@@ -21563,7 +21520,7 @@
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 100,
+          "line": 90,
           "column": 100
         },
         {

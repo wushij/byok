@@ -30,6 +30,9 @@
   position: relative;
   z-index: 1;
   width: min(620px, calc(100vw - 48px));
+  /* 高度贴合内容，上限是视口：没有确定高度时，内部 flex 滚动区会塌成 0 或按
+     内容撑出可视区，滚动条被裁掉。 */
+  height: fit-content;
   max-height: calc(100vh - var(--window-header-height) - 24px);
   display: flex;
   flex-direction: column;
@@ -108,4 +111,11 @@
 
 .bodyContent {
   padding: 18px 20px;
+}
+
+/* 内容区撑满视口：子元素写 flex: 1 才有可拉伸的高度参照。 */
+.bodyFill {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
 }

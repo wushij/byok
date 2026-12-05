@@ -22,27 +22,26 @@ pub(super) async fn list(store: &Store, plugins: &PluginRegistry) -> Result<Vec<
             .then_with(|| left.model_hash.cmp(&right.model_hash))
     });
     for model in configured {
-        let group = model
-            .group_name
-            .as_deref()
-            .filter(|value| !value.trim().is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| {
-                url::Url::parse(&model.base_url)
-                    .ok()
-                    .and_then(|url| url.host_str().map(str::to_owned))
-                    .unwrap_or_else(|| model.base_url.clone())
-            });
-        let base_id = format!("{group}/{}", model.model_id);
+        /* 对外只用模型真名：模型库里存的完整标识可能带供应商前缀，这里统一去掉。
+        项目模型库本身不改，只影响 /byok/v1 对外暴露的名字。 */
+        let base_id = model
+            .model_id
+            .rsplit('/')
+            .next()
+            .unwrap_or(&model.model_id)
+            .to_owned();
+        /* 同名模型依次编号 gpt-5、gpt-5-2、gpt-5-3：后缀只用来区分「第几条同配置的
+        模型」，不暴露内部哈希。循环兜住「按序号拼出来的名字已经被占用」的情况。 */
         let public_id = if ids.insert(base_id.clone()) {
             base_id
         } else {
-            let short: String = model.model_hash.chars().take(6).collect();
-            let disambiguated = format!("{base_id}#{short}");
-            if ids.insert(disambiguated.clone()) {
-                disambiguated
-            } else {
-                format!("{base_id}#{}", model.model_hash)
+            let mut suffix = 2;
+            loop {
+                let candidate = format!("{base_id}-{suffix}");
+                if ids.insert(candidate.clone()) {
+                    break candidate;
+                }
+                suffix += 1;
             }
         };
         models.push(ListedModel {

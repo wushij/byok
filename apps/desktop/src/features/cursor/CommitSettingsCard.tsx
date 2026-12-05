@@ -257,6 +257,7 @@ export function CommitSettingsCard() {
         title={t("提示词设置")}
         wide
         fullHeight
+        fillBody
         busy={savingPrompt}
         onClose={() => setPromptOpen(false)}
         onSubmit={() => void savePrompt()}

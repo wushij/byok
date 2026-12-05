@@ -24,7 +24,6 @@ export function VirtualPage({ sections, className, contentClassName }: { section
     /* The gap lives in the section's own padding so it comes from the theme's
        rhythm token, which the virtual list's pixel prop could not read. */
     itemGap={0}
-    scrollbarSize={7}
     scrollbarInsetTop="var(--app-content-top)"
     className={[styles.root, "scroll-shadow-top", className].filter(Boolean).join(" ")}
     contentClassName={[styles.content, contentClassName].filter(Boolean).join(" ")}

@@ -54,4 +54,9 @@
   width: 100%;
   height: 100%;
   min-height: 0;
+
+  /* Monaco 的滚动条滑块默认是直角，跟应用的圆角语言不一致。 */
+  :global(.monaco-scrollable-element > .scrollbar > .slider) {
+    border-radius: 999px;
+  }
 }

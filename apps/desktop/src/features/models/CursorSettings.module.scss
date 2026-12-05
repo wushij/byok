@@ -248,15 +248,21 @@
 .modelCard {
   position: relative;
   padding: 15px;
+  /* 不要给 transform 加过渡：拖拽克隆带着这个类，跟随鼠标的位移会被平滑成动画，
+     表现为拖不动、不跟手。 */
   transition:
     border-color var(--oa-transition-fast),
-    box-shadow var(--oa-transition-fast),
-    transform var(--oa-transition-fast);
+    box-shadow var(--oa-transition-fast);
 
   &:hover {
     border-color: var(--oa-border-strong);
     box-shadow: var(--oa-shadow-raised);
   }
+}
+
+/* SortableJS 的拖拽克隆挂在 body 下，原元素的任何过渡都会让它落后于指针。 */
+:global(.sortable-fallback) {
+  transition: none !important;
 }
 
 .modelCardContent {
@@ -823,6 +829,11 @@
   align-items: start;
 }
 
+/* 模型名称字段的定位锚点：发现候选的下拉浮层贴着它展开。 */
+.identityAnchor {
+  min-width: 0;
+}
+
 .fullWidth {
   width: 100%;
   grid-column: 1 / -1;
@@ -926,109 +937,6 @@
   min-height: 36px;
   height: 36px;
   flex: 0 0 auto;
-}
-
-.discoveryPicker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--oa-space-3);
-  padding: var(--oa-space-3);
-  background: color-mix(in srgb, var(--vscode-foreground) 3%, transparent);
-  border: 1px solid var(--oa-border);
-  border-radius: var(--oa-radius-md);
-}
-
-.discoveryHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--oa-space-3);
-
-  strong {
-    display: block;
-    font-weight: type.$font-weight-semibold;
-  }
-
-  p {
-    margin: 3px 0 0;
-    color: var(--vscode-descriptionForeground);
-    font-size: type.$font-size-xs;
-  }
-}
-
-.discoveryClose {
-  flex: 0 0 auto;
-  padding: 0;
-  color: var(--vscode-descriptionForeground);
-  background: transparent;
-  border: 0;
-  font: inherit;
-  font-size: type.$font-size-xs;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    color: var(--vscode-foreground);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--oa-focus-ring);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-}
-
-.discoverySearch {
-  width: 100%;
-}
-
-.discoveryList {
-  max-height: 260px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: grid;
-  gap: 2px;
-  padding: var(--oa-space-1);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--oa-border);
-  border-radius: var(--oa-radius-sm);
-}
-
-.discoveryRow {
-  min-width: 0;
-  min-height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--oa-space-2);
-  padding: 0 var(--oa-space-2);
-  border-radius: var(--oa-radius-xs);
-
-  &:hover {
-    background: var(--vscode-list-hoverBackground);
-  }
-}
-
-.discoveryExisting {
-  flex: 0 0 auto;
-  color: var(--vscode-descriptionForeground);
-  font-size: type.$font-size-2xs;
-}
-
-.discoveryEmpty {
-  margin: 0;
-  padding: var(--oa-space-4);
-  color: var(--vscode-descriptionForeground);
-  font-size: type.$font-size-xs;
-  text-align: center;
-}
-
-.discoveryActions {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .urlField,

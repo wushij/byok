@@ -16,6 +16,11 @@ interface KnownReason {
 }
 
 const knownReasons: KnownReason[] = [
+  // ---- 模型库 ----
+  { match: "model tooltip cannot be empty", text: () => t("模型备注不能为空。") },
+  { match: "model display name cannot be empty", text: () => t("模型显示名称不能为空。") },
+  { match: "model API key cannot be empty", text: () => t("模型 API Key 不能为空。") },
+  { match: "model id cannot be empty", text: () => t("模型名称不能为空。") },
   { match: "not UTF-8", text: () => t("文件不是 UTF-8 文本，无法安全改写。") },
   { match: "port must be non-zero", text: () => t("端口不能为 0。") },
   { match: "is already used by BYOK as the management service port", text: () => t("这个端口是本应用的管理服务端口。给网关换一个端口，或先改服务端口。") },

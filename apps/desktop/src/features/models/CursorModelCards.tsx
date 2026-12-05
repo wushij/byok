@@ -9,6 +9,7 @@ import { Icon } from "../../shared/ui/Icon";
 import { ActionMenu, type ActionMenuItem } from "../../shared/ui/ActionMenu";
 import { chevronRightIcon, claudeIcon, copyIcon, dragIcon, flatColorOrganizationIcon, openAiIcon, playIcon, trashIcon } from "../../shared/ui/icons";
 import { CursorModelTestResult, type CursorModelTestState } from "./CursorModelTestResult";
+import { modelDisplayName } from "./modelBulkAdd";
 import styles from "./CursorSettings.module.scss";
 
 export type CursorModelGrouping = "flat" | "provider" | "type";
@@ -318,8 +319,12 @@ function ModelGrid({
       const result = testResults.get(model.model_hash);
       const testing = testingModelHashes.has(model.model_hash);
       const vendor = resolveModelVendorIcon(model);
-      const title = model.display_name || model.model_id;
-      const distinctModelId = model.model_id && model.model_id !== title ? model.model_id : null;
+      const title = model.display_name || modelDisplayName(model.model_id);
+      /* 副标题只放「去掉供应商前缀后仍与标题不同」的模型名：完整 ID 里的域名前缀
+         对用户没有信息量，标题已经是它时也不必再重复一遍。 */
+      const distinctModelId = model.model_id && modelDisplayName(model.model_id) !== title
+        ? modelDisplayName(model.model_id)
+        : null;
       const sourceLabel = String(model.group_name ?? "").trim() || providerDomain(model.base_url);
       return <Card className={styles.modelCard} data-model-hash={model.model_hash} key={model.model_hash}>
         <div className={styles.modelCardContent}>

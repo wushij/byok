@@ -52,7 +52,6 @@ export function VirtualList<TItem>({
       renderItem={(item, context) => children(item, context.index)}
       overscan={overscan}
       itemGap={itemGap}
-      scrollbarSize={7}
       scrollbarInsetTop={scrollbarInsetTop}
       onReady={onReady}
       className={className}

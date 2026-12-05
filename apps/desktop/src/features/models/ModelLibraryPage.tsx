@@ -7,9 +7,8 @@ import { CursorModelEditor, emptyCursorModelDraft, type CursorModelDraft } from 
 import { CursorModelTestResult, type CursorModelTestState } from "./CursorModelTestResult";
 import { classifyModelTestFailure } from "./modelTestOutcome";
 import { ModelDiscoveryPicker } from "./ModelDiscoveryPicker";
-import { bulkModelInputs, discoveryCandidates, existingDiscoveryIds } from "./modelBulkAdd";
+import { bulkModelInputs, discoveryCandidates, existingDiscoveryIds, modelDisplayName } from "./modelBulkAdd";
 import { inferModelFamily, modelFamilyLabel } from "../../shared/utils/modelFamily";
-import { modelPresets, presetEndpoint, trimTrailingSlash } from "../../shared/utils/modelPresets";
 import styles from "./CursorSettings.module.scss";
 import { PageContent } from "../../shell/layout/PageContent";
 import { PageActions } from "../../shell/PageActions";
@@ -47,6 +46,7 @@ export function ModelLibraryPage() {
   const [editing, setEditing] = useState<Model | null>(null);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
   const [discoveryModels, setDiscoveryModels] = useState<string[]>([]);
+  const [discoveryAnchor, setDiscoveryAnchor] = useState<HTMLElement | null>(null);
   const [discovering, setDiscovering] = useState(false);
   const [bulkAdding, setBulkAdding] = useState(false);
   const [deleting, setDeleting] = useState<Model | null>(null);
@@ -142,7 +142,7 @@ export function ModelLibraryPage() {
       return next;
     }, { replace: true });
   }, [editTarget, modelsLoaded, models]);
-  const discover = async (): Promise<"single" | "multiple" | false> => {
+  const discover = async (anchor: HTMLElement | null): Promise<"single" | "multiple" | false> => {
     if (!draft) return false;
     setDiscovering(true);
     try {
@@ -161,6 +161,7 @@ export function ModelLibraryPage() {
       setModelOptions(candidates);
       if (editing) {
         setDiscoveryModels([]);
+        setDiscoveryAnchor(null);
         return "single";
       }
       if (candidates.length === 1) {
@@ -171,20 +172,22 @@ export function ModelLibraryPage() {
             ...current.model,
             model_id: onlyId,
             model_family: inferModelFamily(onlyId, current.model.base_url),
-            display_name: current.model.display_name.trim() || onlyId,
+            display_name: current.model.display_name.trim() || modelDisplayName(onlyId),
           },
         } : current);
         setDiscoveryModels([]);
+        setDiscoveryAnchor(null);
         return "single";
       }
       if (candidates.length > 1) {
         setDiscoveryModels(candidates);
+        setDiscoveryAnchor(anchor);
         return "multiple";
       }
       message(t("没有发现可添加的模型"));
       return false;
     } catch (cause) {
-      message.error(cause);
+      message.error(clientErrorText(cause));
       return false;
     } finally {
       setDiscovering(false);
@@ -206,10 +209,11 @@ export function ModelLibraryPage() {
           ...current.model,
           model_id: picked,
           model_family: inferModelFamily(picked, current.model.base_url),
-          display_name: current.model.display_name.trim() || picked,
+          display_name: current.model.display_name.trim() || modelDisplayName(picked),
         },
       } : current);
       setDiscoveryModels([]);
+      setDiscoveryAnchor(null);
       return;
     }
     setBulkAdding(true);
@@ -225,7 +229,6 @@ export function ModelLibraryPage() {
         base,
         selected,
         draft.model.sort_order || models.length + 1,
-        modelProviderLabel(draft),
       ));
       if (!created) {
         const error = appStore.getSnapshot().error;
@@ -236,8 +239,9 @@ export function ModelLibraryPage() {
       setDraft(null);
       setEditing(null);
       setDiscoveryModels([]);
+      setDiscoveryAnchor(null);
     } catch (cause) {
-      message.error(cause);
+      message.error(clientErrorText(cause));
     } finally {
       setBulkAdding(false);
     }
@@ -250,7 +254,7 @@ export function ModelLibraryPage() {
         setDiscoveryModels([]);
       }
     } catch (cause) {
-      message.error(cause);
+      message.error(clientErrorText(cause));
     }
   };
   const cancelModelTest = async (modelHash: string) => {
@@ -317,7 +321,7 @@ export function ModelLibraryPage() {
     try {
       saved = await persist();
     } catch (cause) {
-      message.error(cause);
+      message.error(clientErrorText(cause));
     } finally {
       setSavingAndTesting(false);
     }
@@ -418,7 +422,7 @@ export function ModelLibraryPage() {
       }
       setSettingsGroup(null);
     } catch (cause) {
-      message.error(cause);
+      message.error(clientErrorText(cause));
     } finally {
       setGroupSettingsBusy(false);
     }
@@ -529,13 +533,14 @@ export function ModelLibraryPage() {
         />}
         sections={[{ key: "model-library", estimatedHeight: Math.max(360, estimatedListViewport), content }]}
       />
-      <Modal dialogClassName={styles.modelModal} open={draft !== null} title={editing ? t("编辑模型") : t("添加模型")} banner={draft && (editorTesting(editing, testingModelHashes) || (editing && modelTestResults.get(editing.model_hash))) ? <CursorModelTestResult state={editing ? modelTestResults.get(editing.model_hash) : undefined} testing={editorTesting(editing, testingModelHashes)} /> : undefined} busy={cursorBusy || savingAndTesting || bulkAdding} onClose={() => { if (editing && editorTesting(editing, testingModelHashes)) void cancelModelTest(editing.model_hash); setDraft(null); setEditing(null); setDiscoveryModels([]); }} onSubmit={() => void save()} submitLabel={t("保存")} submitDisabled={discoveryModels.length > 1} secondaryAction={<button type="button" className={controls.secondary} disabled={cursorBusy || savingAndTesting || bulkAdding || discoveryModels.length > 1} onClick={() => void (editing && editorTesting(editing, testingModelHashes) ? cancelModelTest(editing.model_hash) : saveAndTest())}>{savingAndTesting ? t("处理中…") : editing && editorTesting(editing, testingModelHashes) ? t("取消测试") : t("保存并测试")}</button>}>
-        {draft && <CursorModelEditor key={editing?.model_hash ?? "new"} draft={draft} modelOptions={modelOptions} discovering={discovering} hasStoredKey={editing !== null} onChange={(next) => { setDraft(next); setDiscoveryModels([]); }} onDiscover={discover} />}
+      <Modal dialogClassName={styles.modelModal} open={draft !== null} title={editing ? t("编辑模型") : t("添加模型")} banner={draft && (editorTesting(editing, testingModelHashes) || (editing && modelTestResults.get(editing.model_hash))) ? <CursorModelTestResult state={editing ? modelTestResults.get(editing.model_hash) : undefined} testing={editorTesting(editing, testingModelHashes)} /> : undefined} busy={cursorBusy || savingAndTesting || bulkAdding} onClose={() => { if (editing && editorTesting(editing, testingModelHashes)) void cancelModelTest(editing.model_hash); setDraft(null); setEditing(null); setDiscoveryModels([]); setDiscoveryAnchor(null); }} onSubmit={() => void save()} submitLabel={t("保存")} submitDisabled={discoveryModels.length > 1} secondaryAction={<button type="button" className={controls.secondary} disabled={cursorBusy || savingAndTesting || bulkAdding || discoveryModels.length > 1} onClick={() => void (editing && editorTesting(editing, testingModelHashes) ? cancelModelTest(editing.model_hash) : saveAndTest())}>{savingAndTesting ? t("处理中…") : editing && editorTesting(editing, testingModelHashes) ? t("取消测试") : t("保存并测试")}</button>}>
+        {draft && <CursorModelEditor key={editing?.model_hash ?? "new"} draft={draft} modelOptions={modelOptions} discovering={discovering} hasStoredKey={editing !== null} onChange={(next) => { setDraft(next); setDiscoveryModels([]); setDiscoveryAnchor(null); }} onDiscover={discover} />}
         {draft && !editing && discoveryModels.length > 1 && <ModelDiscoveryPicker
+          anchor={discoveryAnchor}
           models={discoveryModels}
           existing={existingDiscoveryIds(models, draft.model)}
           busy={bulkAdding || cursorBusy}
-          onClose={() => setDiscoveryModels([])}
+          onClose={() => { setDiscoveryModels([]); setDiscoveryAnchor(null); }}
           onConfirm={(modelIds) => void addDiscoveredModels(modelIds)}
         />}
       </Modal>
@@ -593,7 +598,7 @@ function draftProviderInput(draft: CursorModelDraft, keepStoredKey: boolean): Mo
     display_name: draft.model.display_name.trim(),
     base_url: draft.model.base_url.trim(),
     api_key: draft.model.api_key.trim(),
-    tooltip_data: draft.model.tooltip_data.trim(),
+    tooltip_data: draft.model.tooltip_data.trim() || draft.model.display_name.trim() || modelDisplayName(draft.model.model_id.trim()),
     model_id: draft.model.model_id.trim(),
     openai_extra_params: parseObject(draft.openAIExtraParamsText, t("OpenAI 额外参数")),
     custom_headers: parseHeaders(draft.customHeadersText),
@@ -614,13 +619,6 @@ function draftInput(draft: CursorModelDraft, keepStoredKey: boolean): ModelInput
     ...model,
     tooltip_data: model.tooltip_data || model.display_name,
   };
-}
-
-function modelProviderLabel(draft: CursorModelDraft) {
-  const baseUrl = trimTrailingSlash(draft.model.base_url.trim());
-  const preset = modelPresets.find((candidate) => trimTrailingSlash(presetEndpoint(candidate, draft.model.type).baseUrl) === baseUrl);
-  if (preset) return preset.name();
-  try { return new URL(draft.model.base_url).hostname; } catch { return ""; }
 }
 
 function parseHeaders(text: string): Record<string, string> {

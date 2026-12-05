@@ -155,7 +155,6 @@ export function VirtualList<TItem>(props: VirtualListProps<TItem>) {
     renderItem,
     overscan = 0,
     itemGap = 0,
-    scrollbarSize,
     scrollbarInsetTop,
     className,
     contentClassName,
@@ -394,7 +393,6 @@ export function VirtualList<TItem>(props: VirtualListProps<TItem>) {
         scrollApiRef.current = scrollApi
       }}
       onScroll={handleScroll}
-      scrollbarSize={scrollbarSize}
       scrollbarInsetTop={scrollbarInsetTop}
     >
       <div

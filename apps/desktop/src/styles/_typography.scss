@@ -4,6 +4,9 @@
 // font-weight and line-height by hand, which is why text rendered at 13px with
 // no explicit line height and several near-identical bold weights.
 
+// 最小一档：只给信息密度最高、以窄胶囊承载的标签用（如调用表的路由徽章）。
+// 10px 的中文已接近可读下限，不要拿它排正文。
+$font-size-4xs: 10px;
 $font-size-3xs: 11px;
 $font-size-2xs: 12px;
 $font-size-xs: 13px;

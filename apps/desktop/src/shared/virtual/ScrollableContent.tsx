@@ -9,12 +9,11 @@ type ScrollableContentProps = {
   contentClassName?: string;
   scrollbarInsetTop?: string;
   horizontal?: boolean;
-  alwaysShowVertical?: boolean;
   /** 变化时把视口滚回顶部。用于"内容常驻挂载、只换显隐"的页面（切换分类、改搜索词）。 */
   resetKey?: string;
 };
 
-export function ScrollableContent({ children, className, viewportClassName, contentClassName, scrollbarInsetTop, horizontal = false, alwaysShowVertical = false, resetKey }: ScrollableContentProps) {
+export function ScrollableContent({ children, className, viewportClassName, contentClassName, scrollbarInsetTop, horizontal = false, resetKey }: ScrollableContentProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -55,7 +54,7 @@ export function ScrollableContent({ children, className, viewportClassName, cont
     viewportNode.scrollLeft = Math.max(0, Math.min(maximumThumb, clientX - rect.left - thumbOffset)) / maximumThumb * maximum;
   };
   return <div className={[styles.root, horizontal && styles.horizontal, className].filter(Boolean).join(" ")}>
-    <ScrollArea className={styles.scrollArea} viewportClassName={[horizontal && styles.horizontalViewport, viewportClassName].filter(Boolean).join(" ")} contentClassName={contentClassName} viewportRef={viewport} contentRef={content} scrollbarSize={7} scrollbarInsetTop={scrollbarInsetTop} scrollbarVisibility={alwaysShowVertical ? "always" : "auto"}>{children}</ScrollArea>
+    <ScrollArea className={styles.scrollArea} viewportClassName={[horizontal && styles.horizontalViewport, viewportClassName].filter(Boolean).join(" ")} contentClassName={contentClassName} viewportRef={viewport} contentRef={content} scrollbarInsetTop={scrollbarInsetTop}>{children}</ScrollArea>
     {horizontal && <div
       ref={track}
       className={[styles.horizontalTrack, metrics.visible && styles.visible].filter(Boolean).join(" ")}

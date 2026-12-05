@@ -184,7 +184,11 @@ export function JsonEditor({ value, onChange, readOnly = false, autoFormat = tru
         contextmenu: true,
         formatOnPaste: !readOnlyRef.current,
         formatOnType: !readOnlyRef.current,
-        scrollbar: { alwaysConsumeMouseWheel: false },
+        scrollbar: {
+          alwaysConsumeMouseWheel: false,
+          horizontalScrollbarSize: 6,
+          verticalScrollbarSize: 6,
+        },
       });
       editorRef.current = editor;
       modelRef.current = model;
