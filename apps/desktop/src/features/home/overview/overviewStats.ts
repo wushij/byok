@@ -74,8 +74,10 @@ export type ModelUsageRow = {
   tokens: number;
   calls: number;
   share: number;
-  /** Absent while loading; null is explicitly unpriced. */
-  cost?: number | null;
+  /** 纯用量视图没有定价上下文，此时缺省。 */
+  cost?: number;
+  /** 该模型是否已配置当前币种单价；缺省表示尚未参与计价。 */
+  priced?: boolean;
 };
 
 /**

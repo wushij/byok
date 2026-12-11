@@ -836,7 +836,7 @@ export function PricingSettingsCard() {
         }
       }
       if (ok) {
-        message(t("已移除此模型定价，相关用量将显示为未定价"));
+        message(t("已移除此模型定价，相关用量将不再计入费用估算"));
       } else {
         message.error(appStore.getSnapshot().error ?? t("保存失败"));
       }
@@ -889,7 +889,7 @@ export function PricingSettingsCard() {
         onConfirm={() => void confirmRemoveRule()}
       >
         <p>
-          {t("确定移除 {name} 在所有币种下的单价配置吗？移除后相关用量将显示为未定价。", {
+          {t("确定移除 {name} 在所有币种下的单价配置吗？移除后相关用量将不再计入费用估算。", {
             name: removeTarget?.name ?? "",
           })}
         </p>

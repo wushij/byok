@@ -1,8 +1,8 @@
-// 命令面板的默认列表与调用行文字（17/P3-5、17/P3-6）。
+// 命令面板的默认列表、设置/模型/插件全量搜索与调用行文字。
 //
-// P3-5：空查询整体切前 12 条，「页面」7 条 + 「接入模块」3 条就把名额吃满，注释里写着
-// "只给页面、动作和模型"，实际永远列不到模型。
-// P3-6：调用行的 hint 直接印数据库状态（completed），绕开全仓统一的 callStatusLabel。
+// 1. 空查询时展示完整的导航页面、接入模块与常用动作（隐藏当前主题，不塞入模型/插件/调用噪音）；
+// 2. 输入关键词时可全量搜到设置子项（如「定价」→ 模型定价）、全部模型（不截断）、插件与调用；
+// 3. 调用行的 hint 使用统一的 callStatusLabel，而不是数据库原始英文状态。
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -12,44 +12,67 @@ installBrowserDoubles();
 const loader = await startModuleLoader();
 test.after(() => loader.close());
 
-const palette = async () => {
+const palette = async ({ developerMode = false } = {}) => {
   const { commandPaletteCommands } = await loader.load("/src/shell/commandPaletteCommands.ts");
   const matches = await loader.load("/src/shell/commandPaletteMatches.ts");
   const calls = [
     { call_id: "call-1", display_name: "第一次调用", model_id: "mock-gpt", conversation_id: "conv-1", created_at_ms: Date.UTC(2026, 7, 27, 8, 0, 0), status: "completed" },
     { call_id: "call-2", display_name: "第二次调用", model_id: "mock-gpt", conversation_id: "conv-2", created_at_ms: Date.UTC(2026, 7, 27, 8, 1, 0), status: "failed" },
   ];
-  const models = [{ model_hash: "mock-gpt", model_id: "gpt-5.2", display_name: "GPT-5.2", base_url: "https://api.openai.com" }];
+  const models = [
+    ...Array.from({ length: 10 }, (_, idx) => ({
+      model_hash: `m-${idx}`,
+      model_id: `model-${idx}`,
+      display_name: `model-${idx}`,
+      base_url: "https://api.example.com/v1",
+    })),
+    { model_hash: "mock-gpt", model_id: "gpt-5.2", display_name: "GPT-5.2", base_url: "https://api.openai.com/v1" },
+  ];
+  const plugins = [
+    {
+      id: "grok-auth",
+      name: "Grok Auth",
+      version: "1.0.0",
+      author: null,
+      icon: "",
+      providers: [{
+        id: "grok",
+        displayName: "Grok",
+        configured: true,
+        models: [{ id: "pm-1", modelId: "grok-4", displayName: "Grok 4", enabled: true, icon: null }],
+      }],
+      resources: [],
+    },
+  ];
+  const visited = [];
   const commands = commandPaletteCommands({
     calls,
     models,
+    plugins,
+    developerMode,
     locale: "zh-CN",
     theme: "midnight",
-    navigate: () => {},
+    navigate: (path) => visited.push(path),
     close: () => {},
   });
-  return { commands, ...matches, calls };
+  return { commands, ...matches, calls, visited };
 };
 
-test("the empty-query list keeps room for every group instead of filling up with pages", async () => {
-  const { commands, emptyQueryMatches, EMPTY_QUERY_LIMIT } = await palette();
+test("the empty-query list shows complete core navigation without model, plugin, or call noise", async () => {
+  const { commands, emptyQueryMatches } = await palette();
 
   const rows = emptyQueryMatches(commands);
-  const groups = new Set(rows.map((command) => command.group));
+  const pageIds = rows.filter((command) => command.group === "页面").map((command) => command.id);
 
-  assert.ok(rows.length <= EMPTY_QUERY_LIMIT, "不越过总限额");
-  assert.ok(groups.has("模型"), "模型组必须能出现在默认列表里（这正是 P3-5 的毛病）");
-  assert.ok(groups.has("页面"));
-  assert.ok(groups.has("动作"));
-  assert.ok(
-    rows.some((command) => command.id.startsWith("model-")),
-    "至少要有一条模型命令，而不是被页面塞满",
+  assert.deepEqual(
+    pageIds,
+    ["page-overview", "page-calls", "page-harness", "page-models", "page-plugins", "page-settings", "page-tutorial"],
+    "默认列表必须保留全部 7 个一级页面，不能被截断",
   );
-  assert.equal(
-    rows.some((command) => command.id.startsWith("call-")),
-    false,
-    "调用记录可能有几百条，默认列表不列",
-  );
+  assert.equal(rows.some((command) => command.id === "theme-midnight"), false, "当前已是该主题时不再展示冗余的切换项");
+  assert.equal(rows.some((command) => command.id.startsWith("model-")), false, "空搜索时不把底层模型列进默认列表");
+  assert.equal(rows.some((command) => command.id.startsWith("plugin-")), false, "空搜索时不列插件");
+  assert.equal(rows.some((command) => command.id.startsWith("call-")), false, "空搜索时不列调用记录");
 
   // 渲染按相邻项合并分组标题：同一个组必须连着出现。
   const seen = [];
@@ -57,6 +80,41 @@ test("the empty-query list keeps room for every group instead of filling up with
     if (seen.at(-1) !== command.group) seen.push(command.group);
   }
   assert.equal(new Set(seen).size, seen.length, "同一组的命令不能被别的组隔开");
+});
+
+test("search finds settings items like pricing and navigates straight to the target section", async () => {
+  const { commands, paletteMatches, visited } = await palette();
+
+  const pricingHits = paletteMatches(commands, "定价");
+  assert.equal(pricingHits[0]?.id, "setting-pricing", "搜「定价」必须命中模型定价设置项");
+  assert.equal(pricingHits[0]?.hint, "记录与定价");
+  pricingHits[0].run();
+  assert.equal(visited.at(-1), "/settings?section=usage");
+
+  const apiHits = paletteMatches(commands, "外部 API");
+  assert.ok(apiHits.some((item) => item.id === "setting-external-api"), "搜「外部 API」要命中对应设置项");
+  apiHits.find((item) => item.id === "setting-external-api").run();
+  assert.equal(visited.at(-1), "/settings?section=network");
+
+  const multiWord = paletteMatches(commands, "proxy auth");
+  assert.ok(multiWord.some((item) => item.id === "setting-proxy"), "支持多词空格匹配设置关键字");
+});
+
+test("search indexes all models beyond 8 without duplicating identical display_name hints, plus plugins", async () => {
+  const { commands, paletteMatches } = await palette();
+
+  const tailModel = paletteMatches(commands, "gpt-5.2");
+  assert.ok(tailModel.some((item) => item.id === "model-mock-gpt"), "第 11 个模型也必须能搜到，不再被 slice(0, 8) 截断");
+
+  const sameName = commands.find((item) => item.id === "model-m-0");
+  assert.equal(sameName?.label, "model-0");
+  assert.equal(sameName?.hint, "api.example.com", "display_name 与 model_id 相同时不再重复印一遍 model_id");
+
+  const pluginHit = paletteMatches(commands, "Grok Auth");
+  assert.ok(pluginHit.some((item) => item.id === "plugin-grok-auth"));
+
+  const pluginModelHit = paletteMatches(commands, "grok-4");
+  assert.ok(pluginModelHit.some((item) => item.id === "plugin-model-pm-1"));
 });
 
 test("a query still ranks by score and keeps the fuzzy behaviour", async () => {

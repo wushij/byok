@@ -277,6 +277,11 @@ pub async fn available_models(
     request: Request<Body>,
 ) -> Result<Response<Body>> {
     let mode = registry.store().cursor_mode().await?;
+    let show_badges = registry
+        .store()
+        .desktop_settings()
+        .await?
+        .show_cursor_model_badges;
     let models = registry.store().models().await?;
     let vision_fallback = match registry.store().vision_settings().await? {
         crate::store::VisionSettings::Model { model_hash } => models
@@ -291,13 +296,18 @@ pub async fn available_models(
     tracing::info!(
         model_count = models.len(),
         plugin_model_count = plugin_models.len(),
+        show_badges,
         "appending BYOK models to Cursor AvailableModels"
     );
     let mut available_models = models
         .iter()
-        .map(|model| available_model(model, vision_fallback))
+        .map(|model| available_model(model, vision_fallback, show_badges))
         .collect::<Vec<_>>();
-    available_models.extend(plugin_models.iter().map(available_plugin_model));
+    available_models.extend(
+        plugin_models
+            .iter()
+            .map(|model| available_plugin_model(model, show_badges)),
+    );
     let local = AvailableModelsAddition {
         model_names: models
             .iter()
@@ -610,7 +620,11 @@ fn configured_default_effort(model: &ModelConfig) -> &'static str {
     }
 }
 
-fn available_model(model: &ModelConfig, vision_fallback: bool) -> AvailableModel {
+fn available_model(
+    model: &ModelConfig,
+    vision_fallback: bool,
+    show_badges: bool,
+) -> AvailableModel {
     let contexts = context_options(model.context_window_tokens);
     let default_context = default_context(model.context_window_tokens);
     let default_effort = configured_default_effort(model);
@@ -657,14 +671,18 @@ fn available_model(model: &ModelConfig, vision_fallback: bool) -> AvailableModel
             id: 6,
             display_name: "Cursor".into(),
         }),
-        model_picker_badges: vec![ModelPickerBadge {
-            label: model
-                .group_name
-                .clone()
-                .unwrap_or_else(|| provider_host(&model.base_url)),
-            variant: 1,
-            dismiss_on_selection: false,
-        }],
+        model_picker_badges: if show_badges {
+            vec![ModelPickerBadge {
+                label: model
+                    .group_name
+                    .clone()
+                    .unwrap_or_else(|| provider_host(&model.base_url)),
+                variant: 1,
+                dismiss_on_selection: false,
+            }]
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -900,7 +918,7 @@ fn model_tooltip(model: &ModelConfig) -> TooltipData {
     }
 }
 
-fn available_plugin_model(model: &PluginModelDescriptor) -> AvailableModel {
+fn available_plugin_model(model: &PluginModelDescriptor, show_badges: bool) -> AvailableModel {
     let tooltip = TooltipData {
         markdown_content: model.description.clone(),
     };
@@ -947,11 +965,15 @@ fn available_plugin_model(model: &PluginModelDescriptor) -> AvailableModel {
             id: 6,
             display_name: model.provider_type.clone(),
         }),
-        model_picker_badges: vec![ModelPickerBadge {
-            label: model.plugin_name.clone(),
-            variant: 1,
-            dismiss_on_selection: false,
-        }],
+        model_picker_badges: if show_badges {
+            vec![ModelPickerBadge {
+                label: model.plugin_name.clone(),
+                variant: 1,
+                dismiss_on_selection: false,
+            }]
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -1030,7 +1052,7 @@ mod tests {
         model.openai_endpoint = OPENAI_RESPONSES_ENDPOINT.into();
         model.openai_extra_params_enabled = true;
         model.openai_extra_params = serde_json::json!({"service_tier":"ultrafast"});
-        let available = available_model(&model, false);
+        let available = available_model(&model, false, false);
         let speed = available
             .parameter_definitions
             .iter()
@@ -1063,7 +1085,7 @@ mod tests {
     fn regular_models_keep_the_fast_toggle() {
         let mut model = model();
         model.supports_images = false;
-        let available = available_model(&model, true);
+        let available = available_model(&model, true, false);
         assert_eq!(available.supports_images, Some(true));
         assert!(available
             .parameter_definitions
@@ -1208,7 +1230,7 @@ mod tests {
     fn configured_reasoning_effort_sets_matching_variant_as_default() {
         let mut model = model();
         model.reasoning_effort = Some("max".into());
-        let entry = available_model(&model, false);
+        let entry = available_model(&model, false, false);
         assert!(entry.variants.iter().any(|variant| {
             variant.is_default_max_config == Some(true)
                 && variant
@@ -1218,7 +1240,7 @@ mod tests {
         }));
 
         model.reasoning_effort = Some("medium".into());
-        let medium_entry = available_model(&model, false);
+        let medium_entry = available_model(&model, false, false);
         assert!(medium_entry.variants.iter().any(|variant| {
             variant.is_default_non_max_config == Some(true)
                 && variant
@@ -1226,5 +1248,47 @@ mod tests {
                     .iter()
                     .any(|value| value.id == "reasoning" && value.value == "medium")
         }));
+    }
+
+    #[test]
+    fn available_models_emit_picker_badges_only_when_enabled() {
+        let mut custom = model();
+        let plugin = PluginModelDescriptor {
+            id: "plugin:test/provider/model".into(),
+            plugin_id: "plugin:test".into(),
+            plugin_name: "Test Plugin".into(),
+            provider_id: "provider".into(),
+            model_id: "model".into(),
+            display_name: "Plugin Model".into(),
+            description: None,
+            icon: String::new(),
+            provider_type: "test".into(),
+            max_output_tokens: None,
+            images: false,
+            enabled: true,
+        };
+
+        assert!(available_model(&custom, false, false)
+            .model_picker_badges
+            .is_empty());
+        assert!(available_plugin_model(&plugin, false)
+            .model_picker_badges
+            .is_empty());
+
+        let fallback_badge = available_model(&custom, false, true);
+        assert_eq!(fallback_badge.model_picker_badges.len(), 1);
+        assert_eq!(
+            fallback_badge.model_picker_badges[0].label,
+            "provider.example"
+        );
+
+        custom.group_name = Some("custom-group".into());
+        let grouped_badge = available_model(&custom, false, true);
+        assert_eq!(grouped_badge.model_picker_badges.len(), 1);
+        assert_eq!(grouped_badge.model_picker_badges[0].label, "custom-group");
+
+        let plugin_badge = available_plugin_model(&plugin, true);
+        assert_eq!(plugin_badge.model_picker_badges.len(), 1);
+        assert_eq!(plugin_badge.model_picker_badges[0].label, "Test Plugin");
     }
 }

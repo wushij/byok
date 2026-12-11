@@ -24,11 +24,13 @@ export function ModelUsageList({
   currency,
   limit = 5,
   emptyScopeLabel,
+  onOpenPricing,
 }: {
   rows: ModelUsageRow[];
   currency: Currency;
   limit?: number;
   emptyScopeLabel?: string;
+  onOpenPricing?: () => void;
 }) {
   useAppStoreSelector((state) => state.theme);
   const palette = chartPalette();
@@ -71,6 +73,8 @@ export function ModelUsageList({
   const restCalls = rest.reduce((total, row) => total + row.calls, 0);
   const restShare = totalTokens > 0 ? restTokens / totalTokens : 0;
 
+  const hasUnpriced = rows.some((row) => row.priced === false);
+
   return <ul className={styles.root}>
     {visible.map((row, index) => {
       const color = palette.series[index % palette.series.length];
@@ -85,7 +89,11 @@ export function ModelUsageList({
             <strong>{formatCompactInteger(row.tokens)}</strong>
             <small>
               {t("{calls} 次", { calls: formatInteger(row.calls) })}
-              {row.cost === undefined ? "" : row.cost === null ? ` · ${t("未定价")}` : ` · ${formatMoney(row.cost, currency)}`}
+              {row.cost !== undefined
+                ? ` · ${formatMoney(row.cost, currency)}`
+                : row.priced === false
+                  ? ` · ${t("未定价")}`
+                  : ""}
             </small>
           </span>
         </div>
@@ -120,6 +128,17 @@ export function ModelUsageList({
         />
       </div>
     </li>}
-    <li className={styles.note}>{t("按 Token 总量排序，含输入与输出。")}</li>
+    <li className={styles.note}>
+      {hasUnpriced ? (
+        <>
+          {t("按 Token 总量排序，含输入与输出；未定价模型不计入费用，如需查看价格请")}
+          {onOpenPricing
+            ? <button type="button" className={styles.pricingLink} onClick={onOpenPricing}>{t("前往定价")}</button>
+            : <span>{t("前往设置定价")}</span>}
+        </>
+      ) : (
+        t("按 Token 总量排序，含输入与输出。")
+      )}
+    </li>
   </ul>;
 }

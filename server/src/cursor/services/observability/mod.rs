@@ -11,7 +11,10 @@ use std::sync::{
 use bytes::Bytes;
 use tokio::sync::mpsc;
 
-use crate::store::{BlobId, Store};
+use crate::{
+    model::Usage,
+    store::{BlobId, Store},
+};
 
 use event::{TraceEvent, TRACE_DISABLED, TRACE_UNKNOWN};
 
@@ -129,12 +132,17 @@ impl CursorTraceRecorder {
     }
 
     pub fn finish(&self, error: Option<&str>) {
+        self.finish_with_usage(error, None);
+    }
+
+    pub fn finish_with_usage(&self, error: Option<&str>, usage: Option<Usage>) {
         if self.finished.swap(true, Ordering::AcqRel) {
             return;
         }
         self.send_control(TraceEvent::Finish {
             request_id: self.request_id.to_string(),
             error: error.map(str::to_owned),
+            usage,
         });
     }
 

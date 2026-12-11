@@ -42,13 +42,14 @@ export type ModelCostRow = {
   modelHash: string | null;
   tokens: number;
   calls: number;
-  /** null means unpriced; an explicit zero price remains a priced cost. */
-  cost: number | null;
+  /** 仅当模型已配置当前币种单价时有值；未定价模型为 undefined。 */
+  cost?: number;
+  /** 该模型是否已配置当前币种单价并计入估算。 */
+  priced: boolean;
 };
 export type PricingEstimate = CostBreakdown & {
   total: number;
   totalTokens: number;
-  unpricedTokens: number;
   models: ModelCostRow[];
   hours: { bucket_start_ms: number; cost: number }[];
 };
@@ -237,7 +238,8 @@ export function lookupModelPricing(
 }
 
 /**
- * 估算单次模型调用的费用：按模型名称优先查找定价（支持自定义高峰时段 `rule.schedule`），
+ * 估算单次模型调用的费用：按模型名称优先查找定价（支持自定义高峰时段 `rule.schedule`）。
+ * 用户未配置规则或当前币种没有单价时返回 `null`，不再使用系统兜底价。
  * 仅对 `callInputTokens()` 扣减缓存后的非缓存输入计算常规输入费，避免与 `cache_read_tokens` 重复计价。
  */
 export function estimateCallCost(
@@ -249,7 +251,7 @@ export function estimateCallCost(
   const book = rule ? pricingFor(rule, currency) : null;
   if (!rule || !book) return null;
 
-  const period = rule.mode === "fixed"
+  const period: PricingPeriod | "fixed" = rule.mode === "fixed"
     ? "fixed"
     : pricingPeriodAt(Number.isFinite(call.created_at_ms) ? call.created_at_ms : 0, rule.schedule);
   const price = period === "fixed" ? book.fixed : book[period];
@@ -306,7 +308,7 @@ export function sumHourlyCost(
   currency: Currency,
   options?: { bucketMs?: number },
 ): PricingEstimate {
-  const result: PricingEstimate = { input: 0, output: 0, cacheRead: 0, total: 0, totalTokens: 0, unpricedTokens: 0, models: [], hours: [] };
+  const result: PricingEstimate = { input: 0, output: 0, cacheRead: 0, total: 0, totalTokens: 0, models: [], hours: [] };
   const rows = new Map<string, ModelCostRow>();
   const resolvedBucketMs = options?.bucketMs ?? inferBucketDurationMs(series);
 
@@ -317,12 +319,22 @@ export function sumHourlyCost(
       const key = modelName ? `name:${modelName}` : model.model_hash !== null ? `model:${model.model_hash}` : "unknown";
       const rule = lookupModelPricing(pricing, model.model_id, model.model_hash);
       const book = rule ? pricingFor(rule, currency) : null;
+      const priced = Boolean(rule && book);
       const tokens = model.input_tokens + model.output_tokens + model.cache_read_tokens + model.cache_write_tokens;
       const label = modelName || model.display_name || "unknown";
-      const row = rows.get(key) ?? { key, label, modelHash: model.model_hash, tokens: 0, calls: 0, cost: null };
+      const row = rows.get(key) ?? {
+        key,
+        label,
+        modelHash: model.model_hash,
+        tokens: 0,
+        calls: 0,
+        cost: priced ? 0 : undefined,
+        priced,
+      };
       row.tokens += tokens;
       row.calls += model.llm_calls;
       result.totalTokens += tokens;
+
       if (rule && book) {
         let input = 0;
         let output = 0;
@@ -355,10 +367,9 @@ export function sumHourlyCost(
         result.input += input;
         result.output += output;
         result.cacheRead += cacheRead;
+        row.priced = true;
         row.cost = (row.cost ?? 0) + cost;
         hourlyCost += cost;
-      } else {
-        result.unpricedTokens += tokens;
       }
       rows.set(key, row);
     }

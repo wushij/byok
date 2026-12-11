@@ -147,7 +147,10 @@ test("single call cost matches peak/off-peak pricing rules by model_id", () => {
   assert.equal(est.period, "peak");
   assert.ok(Math.abs(est.cost - 0.0266698) < 1e-10);
   assert.equal(formatCallCost(est.cost, "CNY"), "¥0.0267");
-  assert.equal(estimateCallCost(baseCall(), pricing, "USD"), null);
+
+  // 美元侧没有配价：返回 null，不再回退系统默认价
+  const usd = estimateCallCost(baseCall(), pricing, "USD");
+  assert.equal(usd, null);
 
   // 全缓存命中（OpenAI prompt_tokens == cached_tokens == 83_000）：未缓存输入费必须为 0，不能双倍收取
   const fullCachedCost = estimateCallCost(
@@ -183,6 +186,7 @@ test("CallTable renders dedicated effort column, model_id without display_name, 
   assert.match(markup, /总耗时/);
   assert.match(markup, /速度/);
   assert.match(markup, /费用/);
+  assert.match(markup, /未定价/);
   assert.match(markup, /148.*t\/s/);
   assert.match(markup, /86,489/);
   assert.match(markup, /流/);

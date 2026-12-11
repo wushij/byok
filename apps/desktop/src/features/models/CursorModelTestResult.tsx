@@ -41,12 +41,16 @@ export function CursorModelTestResult({ state, testing = false, compact = false 
   }
 
   const success = state.status === "success";
+  const measuredSpeed = success ? state.result.tokens_per_second : null;
+  const speed = typeof measuredSpeed === "number" && Number.isFinite(measuredSpeed)
+    ? `${measuredSpeed.toFixed(1)} tokens/s`
+    : "—";
   const summary = success
-    ? t("速度：{speed} tokens/s", { speed: formatSpeed(state.result.tokens_per_second) })
+    ? t("输出速度：{speed}", { speed })
     : t("错误：{error}", { error: state.error });
   const detail = success
-    ? t("速度 {speed} tokens/s · 首字延迟 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}", {
-      speed: formatSpeed(state.result.tokens_per_second),
+    ? t("输出速度 {speed} · 首字延迟 {firstText} ms · 总耗时 {duration} ms · 输出 {tokens} tokens{estimated} · 返回：{output}", {
+      speed,
       firstText: state.result.first_valid_response_ms ?? "--",
       duration: state.result.duration_ms,
       tokens: state.result.output_tokens,
@@ -58,7 +62,7 @@ export function CursorModelTestResult({ state, testing = false, compact = false 
   if (compact) {
     return <TooltipTrigger label={detail}>
       <span className={`${styles.compact} ${success ? styles.success : styles.error}`}>
-        {success ? `${formatSpeed(state.result.tokens_per_second)} tokens/s` : t("测试失败")}
+        {success ? speed : t("测试失败")}
         <Icon icon={informationOutlineIcon} size="1em" />
       </span>
     </TooltipTrigger>;
@@ -76,8 +80,4 @@ function Lead({ icon, spin = false, children }: { icon: IconifyIcon; spin?: bool
     <span className={spin ? `${styles.leadIcon} ${styles.spin}` : styles.leadIcon}><Icon icon={icon} size="1.15em" /></span>
     <span className={styles.summary}>{children}</span>
   </span>;
-}
-
-function formatSpeed(value: number) {
-  return Number.isFinite(value) ? value.toFixed(1) : "0.0";
 }

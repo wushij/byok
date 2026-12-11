@@ -248,6 +248,24 @@ test("when the delete fails and the list cannot be re-read the optimistic remova
   assert.equal(snapshot.busy, false);
 });
 
+test("cursor model badges setting is saved by field alone and defaults to false", async () => {
+  const { backend, state } = installAppBackend({
+    desktop: { silent_start: true, show_dock_icon: false, developer_mode: true, show_cursor_model_badges: false },
+  });
+  const appStore = await loadAppStore();
+  assert.equal(appStore.getSnapshot().showCursorModelBadges, false);
+
+  assert.equal(await appStore.updateShowCursorModelBadges(true), true);
+  assert.equal(appStore.getSnapshot().showCursorModelBadges, true);
+  assert.deepEqual(
+    state.desktop,
+    { silent_start: true, show_dock_icon: false, developer_mode: true, show_cursor_model_badges: true },
+  );
+  const writes = backend.requestsFor("PUT", `${API_ROOT}/settings/desktop`);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].body, { show_cursor_model_badges: true });
+});
+
 function modelFixture(modelHash) {
   return {
     model_hash: modelHash,

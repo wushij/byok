@@ -11,7 +11,7 @@ test("default settings show only general preferences, not updates or diagnostics
   const { settingsSections, visibleSettingsSections } = await navigation();
   const shown = visibleSettingsSections(settingsSections(false), null, "");
   assert.deepEqual(shown.map(section => section.id), ["general"]);
-  assert.deepEqual(shown[0].items.map(item => item.id), ["appearance", "app", "api-keys", "vision"]);
+  assert.deepEqual(shown[0].items.map(item => item.id), ["appearance", "app", "api-keys", "cursor-badges", "vision"]);
 });
 
 test("selecting a category replaces content instead of appending all settings", async () => {

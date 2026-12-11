@@ -362,7 +362,25 @@ async fn desktop_settings_update_keeps_the_fields_it_did_not_touch() {
         saved.show_dock_icon,
         "a field nobody wrote keeps its default"
     );
+    assert!(
+        !saved.show_cursor_model_badges,
+        "cursor model badges must default to hidden"
+    );
     assert_eq!(store.desktop_settings().await.unwrap(), saved);
+
+    let with_badges = store
+        .update_desktop_settings(DesktopSettingsPatch {
+            show_cursor_model_badges: Some(true),
+            ..DesktopSettingsPatch::default()
+        })
+        .await
+        .unwrap();
+    assert!(with_badges.show_cursor_model_badges);
+    assert!(
+        with_badges.silent_start,
+        "partial update keeps earlier fields"
+    );
+    assert!(with_badges.developer_mode);
 }
 
 /// 两次按字段更新同时落库时各自生效：读取-合并-写回必须在同一把写锁内完成，

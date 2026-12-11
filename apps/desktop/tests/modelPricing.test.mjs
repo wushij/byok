@@ -61,30 +61,45 @@ test("a fixed GPT price never inherits DeepSeek weekend discounts", () => {
   assert.equal(sumHourlyCost(series, prices({ deepseek, gpt }), "CNY").input, 23);
 });
 
-test("missing model prices are excluded and explicitly counted, not filled from global prices", () => {
+test("unpriced models are excluded from cost totals and marked as unpriced", () => {
   const result = sumHourlyCost([bucket(monday, [usage("ds", "deepseek"), usage("gpt-hash", "gpt")])], prices({ deepseek }), "CNY");
   assert.equal(result.total, 2);
-  assert.equal(result.unpricedTokens, 1_000_000);
-  assert.equal(result.models.find(row => row.label === "gpt").cost, null);
+  const deepseekRow = result.models.find(row => row.label === "deepseek");
+  const gptRow = result.models.find(row => row.label === "gpt");
+  assert.equal(deepseekRow.cost, 2);
+  assert.equal(deepseekRow.priced, true);
+  assert.equal(gptRow.cost, undefined);
+  assert.equal(gptRow.priced, false);
+});
+
+test("when no models are priced in the active currency, totals stay zero and models stay unpriced", () => {
+  const cny = sumHourlyCost([bucket(monday, [usage("unknown-hash", "unpriced-model")])], prices({}), "CNY");
+  const usd = sumHourlyCost([bucket(monday, [usage("unknown-hash", "unpriced-model")])], prices({}), "USD");
+  assert.equal(cny.total, 0);
+  assert.equal(cny.models[0].priced, false);
+  assert.equal(cny.models[0].cost, undefined);
+  assert.equal(usd.total, 0);
+  assert.equal(usd.models[0].priced, false);
+  assert.equal(usd.models[0].cost, undefined);
 });
 
 test("an explicitly zero-priced model is priced, unlike a missing rule", () => {
   const result = sumHourlyCost([bucket(monday, [usage("free", "free-model")])], prices({ "free-model": rule("fixed", price(0)) }), "CNY");
   assert.equal(result.total, 0);
-  assert.equal(result.unpricedTokens, 0);
   assert.equal(result.models[0].cost, 0);
+  assert.equal(result.models[0].priced, true);
 });
 
 test("historical calls without model_hash still price accurately by model name", () => {
   const result = sumHourlyCost([bucket(monday, [usage(null, "deepseek")])], prices({ deepseek }), "CNY");
   assert.equal(result.total, 2);
-  assert.equal(result.unpricedTokens, 0);
+  assert.equal(result.models[0].priced, true);
 });
 
 test("legacy hash-based pricing rules remain compatible when model name has no rule yet", () => {
   const result = sumHourlyCost([bucket(monday, [usage("legacy-hash-1", "deepseek-v4-pro")])], prices({ "legacy-hash-1": deepseek }), "CNY");
   assert.equal(result.total, 2);
-  assert.equal(result.unpricedTokens, 0);
+  assert.equal(result.models[0].priced, true);
 });
 
 test("currency selects each model's independent book, never adds CNY to USD", () => {
@@ -100,11 +115,11 @@ test("model totals and hourly trend sum to the same unrounded estimate", () => {
   assert.equal(result.hours.reduce((sum, row) => sum + row.cost, 0), result.total);
 });
 
-test("an unconfigured currency is unpriced, not a fabricated free price", () => {
+test("a model priced only in another currency stays unpriced in the active currency", () => {
   const result = sumHourlyCost([bucket(monday, [usage("gpt-hash", "gpt")])], prices({ gpt: { ...gpt, usd: null } }), "USD");
   assert.equal(result.total, 0);
-  assert.equal(result.unpricedTokens, 1_000_000);
-  assert.equal(result.models[0].cost, null);
+  assert.equal(result.models[0].cost, undefined);
+  assert.equal(result.models[0].priced, false);
 });
 
 test("model pricing catalog deduplicates identical model names across providers and resolves legacy hashes", () => {

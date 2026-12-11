@@ -115,8 +115,17 @@ export function CallsPage() {
         />
         <Fact
           label={t("估算费用")}
-          value={summary.totalCost === null ? "-" : formatCallCost(summary.totalCost, currency)}
-          title={summary.totalCost === null ? undefined : formatCallCostExact(summary.totalCost, currency)}
+          value={summary.calls === 0 ? "-" : summary.totalCost === null ? t("未定价") : formatCallCost(summary.totalCost, currency)}
+          title={summary.calls === 0
+            ? undefined
+            : summary.totalCost === null
+              ? t("当前列表中的模型均未配置当前币种单价，如需统计费用请前往设置定价")
+              : summary.unpricedCalls > 0
+                ? t("{total}（另有 {count} 条未定价调用未计入）", {
+                  total: formatCallCostExact(summary.totalCost, currency),
+                  count: summary.unpricedCalls,
+                })
+                : formatCallCostExact(summary.totalCost, currency)}
           tone={summary.totalCost !== null && summary.totalCost > 0 ? "ok" : "none"}
         />
       </div>
@@ -231,5 +240,6 @@ function summarize(calls: LlmCall[], pricing: TokenPricingSettings, currency: Cu
     cacheReadTokens: cache.readTokens,
     cacheInputTokens: cache.totalInputTokens,
     totalCost: pricedCalls > 0 ? totalCost : null,
+    unpricedCalls: calls.length - pricedCalls,
   };
 }

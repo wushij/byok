@@ -18,6 +18,8 @@ export type AppSnapshot = {
   developerMode: boolean;
   /** 允许模型编辑读取已保存的 API Key 明文。默认关，存在 server 的 desktop 设置里。 */
   revealApiKeys: boolean;
+  /** 是否在 Cursor 模型选择器中显示分组来源标签。默认关，存在 server 的 desktop 设置里。 */
+  showCursorModelBadges: boolean;
   ports: PortSettings;
   pricing: TokenPricingSettings;
   busy: boolean;
@@ -64,6 +66,7 @@ let snapshot: AppSnapshot = {
   detailed: false,
   developerMode: false,
   revealApiKeys: false,
+  showCursorModelBadges: false,
   ports: { proxy_port: 0, service_port: 0 },
   pricing: DEFAULT_TOKEN_PRICING,
   busy: false,
@@ -120,7 +123,7 @@ let callsRefreshing = false;
  * 字段的代际，提交时只对「批次开始后又被写过」的字段弃权：其余字段照常更新，一次开关
  * 保存不会把整批首页数据丢掉。
  */
-const settingsWrites = { detailed: 0, ports: 0, pricing: 0, developerMode: 0, revealApiKeys: 0 };
+const settingsWrites = { detailed: 0, ports: 0, pricing: 0, developerMode: 0, revealApiKeys: 0, showCursorModelBadges: 0 };
 type SettingsField = keyof typeof settingsWrites;
 
 /** 记下一个设置字段已经落库：早于此刻开始的刷新批次对该字段弃权。 */
@@ -227,6 +230,7 @@ export const appStore = {
     if (plugins.status === "fulfilled") patch.plugins = plugins.value;
     if (desktop.status === "fulfilled" && !writtenSince("developerMode")) patch.developerMode = desktop.value.developer_mode;
     if (desktop.status === "fulfilled" && !writtenSince("revealApiKeys")) patch.revealApiKeys = desktop.value.reveal_api_keys;
+    if (desktop.status === "fulfilled" && !writtenSince("showCursorModelBadges")) patch.showCursorModelBadges = desktop.value.show_cursor_model_badges;
     const failures = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
     // 只有「服务连不上」才算离线；超时是 RequestTimeoutError，不算离线。
     const unreachable = failures.some((failure) => failure.reason instanceof ServiceUnreachableError);
@@ -501,6 +505,19 @@ export const appStore = {
       markSettingsWritten("revealApiKeys");
       update({ revealApiKeys: saved.reveal_api_keys });
       await appStore.refreshModels();
+      return true;
+    } catch (cause) {
+      update({ error: cause instanceof Error ? cause.message : String(cause) });
+      return false;
+    }
+  },
+  /** 控制 Cursor 模型选择器是否下发分组来源徽章。 */
+  async updateShowCursorModelBadges(enabled: boolean) {
+    update({ error: null });
+    try {
+      const saved = await api.setDesktopSettings({ show_cursor_model_badges: enabled });
+      markSettingsWritten("showCursorModelBadges");
+      update({ showCursorModelBadges: saved.show_cursor_model_badges });
       return true;
     } catch (cause) {
       update({ error: cause instanceof Error ? cause.message : String(cause) });

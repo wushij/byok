@@ -1,12 +1,12 @@
 // Behavior tests for the overview metric tiles' copy (features/home/metrics).
 //
-// 费用那一格以前会出现自相矛盾的组合：只要存在未定价用量，标题就写「已定价小计」，
-// 而一个模型都没定价时数值又写「未定价」——标题在说有小计，数值在说没有小计。
-// 这里用真实渲染把每个分支的标题、数值、说明一起钉住：
+// 不使用系统默认兜底价：未配置当前币种单价的模型不计入费用，界面明确展示「未定价」
+// 或已统计模型金额与未定价数量，并提示用户可前往设置配置定价。
 //
-// 1. 标题与数值不得互相打脸（「已定价小计」这类半口径措辞不再出现）；
-// 2. 有未定价用量时，卡片上仍要能看到有多少模型、多少 Token 没算进金额；
-// 3. 给不出数字时说明原因，而不是挂一个 0 或临时换一个口径。
+// 1. 一个模型都没定价时，主数值显示「未定价」并提示前往设置配置单价；
+// 2. 部分模型未定价时，主数值只统计已定价模型，同时说明有几个模型未定价并提示去定价；
+// 3. 全部模型都已定价（含单价显式设为 0）时，显示真实金额，不出现未定价或默认价提示；
+// 4. 给不出数字时说明原因，而不是挂一个 0 或临时换一个口径。
 //
 // 断言只看卡片渲染出的文字，不碰类名；币种跟随界面语言，这里固定成反馈里的中文界面。
 //
@@ -84,19 +84,18 @@ const STATS = [
   { startMs: 3_600_000, totalTokens: 6_000_000, inputTokens: 4_000_000, cacheReadTokens: 500_000, cacheWriteTokens: 300_000, outputTokens: 1_200_000, cacheHitRate: 0.11, cost: 1.18 },
 ];
 
-function modelRow(label, tokens, cost) {
-  return { key: `model:${label}`, label, modelHash: null, tokens, calls: 10, cost };
+function modelRow(label, tokens, cost, priced = cost !== undefined) {
+  return { key: `model:${label}`, label, modelHash: null, tokens, calls: 10, cost, priced };
 }
 
-/** 和真实估算器一样，汇总值只从模型行推导，不另外喂一份可能对不上的总数。 */
+/** 和真实估算器一样，汇总值只从已定价的模型行推导，不另外喂一份可能对不上的总数。 */
 function pricingEstimate(rows, patch = {}) {
   return {
     input: 0,
     output: 0,
     cacheRead: 0,
-    total: rows.reduce((sum, row) => sum + (row.cost ?? 0), 0),
+    total: rows.reduce((sum, row) => sum + (row.priced && row.cost !== undefined ? row.cost : 0), 0),
     totalTokens: rows.reduce((sum, row) => sum + row.tokens, 0),
-    unpricedTokens: rows.reduce((sum, row) => sum + (row.cost === null ? row.tokens : 0), 0),
     models: rows,
     hours: [],
     ...patch,
@@ -149,28 +148,42 @@ function assertTitleAgreesWithValue(text) {
   assert.ok(!(titleClaimsSubtotal && valueSaysNoAmount), `标题与数值互相打脸：${text}`);
 }
 
-const UNPRICED_ONLY = [modelRow("GPT-X", 4_000_000, null), modelRow("Claude-Y", 3_000_000, null)];
+const UNPRICED_ONLY = [
+  modelRow("GPT-X", 4_000_000, undefined, false),
+  modelRow("Claude-Y", 3_000_000, undefined, false),
+];
 
-test("一个模型都没定价时，标题与数值都只说未定价，不声称小计", async () => {
-  const text = await renderCostTile({ estimate: pricingEstimate(UNPRICED_ONLY) });
-  assertTitleAgreesWithValue(text);
-  assert.doesNotMatch(text, /已定价小计/, "半口径的「已定价小计」不能再出现在卡片上");
-  assert.doesNotMatch(text, /估算不可用/, "没填单价不等于功能坏了，不要说估算不可用");
-  assert.match(text, /^价值估算 未定价/, "标题是全口径的价值估算，数值直接说未定价");
-  assert.match(text, /2 个模型未定价，7M Token 未计入金额/, "未定价用量的说明仍要在卡片上");
-});
-
-test("部分模型未定价时，数值是已定价部分的钱，标题仍是全口径的价值估算", async () => {
+test("一个模型都没定价时，显示未定价并提示前往设置定价", async () => {
   const text = await renderCostTile({
-    estimate: pricingEstimate([modelRow("GPT-X", 4_000_000, 1.68), modelRow("Claude-Y", 3_000_000, null)]),
+    estimate: pricingEstimate(UNPRICED_ONLY),
+    onOpenPricing: () => {},
   });
   assertTitleAgreesWithValue(text);
   assert.doesNotMatch(text, /已定价小计/);
-  assert.match(text, /^价值估算 ¥1\.68/, "标题与数值说的都是已定价部分的金额");
-  assert.match(text, /1 个模型未定价，3M Token 未计入金额/, "未定价用量的说明仍要在卡片上");
+  assert.doesNotMatch(text, /估算不可用/);
+  assert.doesNotMatch(text, /系统默认/);
+  assert.match(text, /^价值估算 未定价/);
+  assert.match(text, /如需统计费用，请前往设置配置单价/);
+  assert.match(text, /去定价/);
 });
 
-test("全部模型都已定价时，数值是完整估算", async () => {
+test("部分模型未定价时，只统计已定价模型金额并提示未定价数量与去定价", async () => {
+  const text = await renderCostTile({
+    estimate: pricingEstimate([
+      modelRow("GPT-X", 4_000_000, 1.68, true),
+      modelRow("Claude-Y", 3_000_000, undefined, false),
+    ]),
+    onOpenPricing: () => {},
+  });
+  assertTitleAgreesWithValue(text);
+  assert.doesNotMatch(text, /已定价小计/);
+  assert.doesNotMatch(text, /系统默认/);
+  assert.match(text, /^价值估算 ¥1\.68/);
+  assert.match(text, /已统计 1 个模型 · 1 个未定价/);
+  assert.match(text, /去定价/);
+});
+
+test("全部模型都已定价时，数值是完整估算且不提示未定价或默认价", async () => {
   const text = await renderCostTile({
     estimate: pricingEstimate(
       [modelRow("GPT-X", 4_000_000, 1.56), modelRow("Claude-Y", 3_000_000, 0.12)],
@@ -180,16 +193,16 @@ test("全部模型都已定价时，数值是完整估算", async () => {
   assertTitleAgreesWithValue(text);
   assert.match(text, /^价值估算 ¥1\.68/);
   assert.match(text, /缓存读取 ¥0\.12/);
-  assert.doesNotMatch(text, /未定价/, "没有未定价用量时不要提未定价");
+  assert.doesNotMatch(text, /未定价|系统默认/);
 });
 
-test("已定价模型单价为 0 时，数值就是真实的 0，说明里照样写清未定价用量", async () => {
+test("已定价模型单价为 0 时，数值就是真实的 0，不提示未定价", async () => {
   const text = await renderCostTile({
-    estimate: pricingEstimate([modelRow("Free-Model", 1_000_000, 0), modelRow("Claude-Y", 3_000_000, null)]),
+    estimate: pricingEstimate([modelRow("Free-Model", 1_000_000, 0), modelRow("Claude-Y", 3_000_000, 0)]),
   });
   assertTitleAgreesWithValue(text);
-  assert.match(text, /^价值估算 ¥0\.00/, "免费但已定价的模型是真 0，不能改写成未定价");
-  assert.match(text, /1 个模型未定价，3M Token 未计入金额/);
+  assert.match(text, /^价值估算 ¥0\.00/, "免费但已定价的模型是真 0，不能显示成未定价");
+  assert.doesNotMatch(text, /未定价|系统默认/);
 });
 
 test("估算还没算出来时，卡片说明正在读取，而不是显示 0", async () => {

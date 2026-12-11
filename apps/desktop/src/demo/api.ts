@@ -178,7 +178,7 @@ let pricingSettings: TokenPricingSettings = {
 };
 let detailed = true;
 let portSettings = { proxy_port: 0, service_port: 0 };
-let desktopSettings: DesktopSettings = { silent_start: false, show_dock_icon: true, developer_mode: false, reveal_api_keys: false };
+let desktopSettings: DesktopSettings = { silent_start: false, show_dock_icon: true, developer_mode: false, reveal_api_keys: false, show_cursor_model_badges: false };
 let proxySettings: ProxySettings = {
   mode: "default",
   address: "",
@@ -250,7 +250,7 @@ export function installDemoApi() {
     // 复制模型由服务端连凭据一起做；mock 里返回一份模型即可，与 update 的处理一致。
     if (/^\/models\/[^/]+\/duplicate$/.test(path)) return json(models[0]);
     if (/^\/models\/[^/]+\/test\/[^/]+$/.test(path) && method === "POST") {
-      return json({ duration_ms: 1_284, first_valid_response_ms: 418, output_tokens: 42, tokens_per_second: 38.6, tokens_estimated: false, output: "Mock connectivity test passed." });
+      return json({ duration_ms: 1_284, first_valid_response_ms: 418, output_tokens: 42, tokens_per_second: 42_000 / (1_284 - 418), tokens_estimated: false, output: "Mock connectivity test passed." });
     }
     if (/^\/models\/[^/]+\/test\/[^/]+$/.test(path) || /^\/models\/[^/]+$/.test(path)) {
       return method === "DELETE" ? empty() : json(models[0]);

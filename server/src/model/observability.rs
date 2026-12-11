@@ -236,6 +236,12 @@ mod cursor_trace {
         pub received_at_ms: i64,
         pub first_response_at_ms: Option<i64>,
         pub finished_at_ms: Option<i64>,
+        pub input_tokens: Option<i64>,
+        pub output_tokens: Option<i64>,
+        pub total_tokens: Option<i64>,
+        pub cache_read_tokens: Option<i64>,
+        pub cache_write_tokens: Option<i64>,
+        pub reasoning_tokens: Option<i64>,
         pub error_message: Option<String>,
     }
 

@@ -677,21 +677,30 @@
 }
 
 .caFact {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--oa-space-3);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--oa-space-3);
+  row-gap: 3px;
 
-  >div {
-    display: grid;
-    gap: 3px;
+  .factIcon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1em;
+    height: 1.1em;
+    line-height: 1;
   }
 
   strong {
     font-size: type.$font-size-xs;
     font-weight: type.$font-weight-semibold;
+    line-height: type.$line-height-snug;
   }
 
   small {
+    grid-column: 2;
     color: var(--vscode-descriptionForeground);
     font-size: type.$font-size-2xs;
   }

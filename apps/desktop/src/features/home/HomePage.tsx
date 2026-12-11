@@ -481,6 +481,7 @@ export function HomePage() {
         estimate={estimate}
         pricingFailure={granularity === "day" ? pricingFailure : null}
         refreshVersion={refreshVersion}
+        onOpenPricing={() => void navigate("/settings?section=usage")}
       />,
     },
     {
@@ -608,7 +609,12 @@ export function HomePage() {
         >
           {rangeError
             ? <div className={styles.emptyBlock}><small>{t("范围数据加载失败，暂时无法按模型统计。")}</small></div>
-            : <ModelUsageList rows={modelRows} currency={currency} emptyScopeLabel={modelEmptyScopeLabel} />}
+            : <ModelUsageList
+                rows={modelRows}
+                currency={currency}
+                emptyScopeLabel={modelEmptyScopeLabel}
+                onOpenPricing={() => void navigate("/settings?section=usage")}
+              />}
         </TitledCard>
       </div>,
     },

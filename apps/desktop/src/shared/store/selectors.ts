@@ -31,3 +31,7 @@ export function selectTheme(snapshot: AppSnapshot): AppSnapshot["theme"] {
 export function selectPlugins(snapshot: AppSnapshot): AppSnapshot["plugins"] {
   return snapshot.plugins;
 }
+
+export function selectDeveloperMode(snapshot: AppSnapshot): boolean {
+  return snapshot.developerMode;
+}

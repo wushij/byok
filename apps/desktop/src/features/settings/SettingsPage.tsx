@@ -27,11 +27,11 @@ import { settingsDestinations, settingsSections, visibleSettingsItems, visibleSe
 import styles from "./SettingsPage.module.scss";
 
 export function SettingsPage() {
-  const { detailed, developerMode, revealApiKeys, theme } = useAppStore();
+  const { detailed, developerMode, revealApiKeys, showCursorModelBadges, theme } = useAppStore();
   const { preference } = useI18n();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [saving, setSaving] = useState<"recording" | "developer" | "revealKeys" | null>(null);
+  const [saving, setSaving] = useState<"recording" | "developer" | "revealKeys" | "cursorBadges" | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const sections = settingsSections(developerMode);
   const selected = sections.find(section => section.id === params.get("section"))?.id ?? "general";
@@ -67,6 +67,11 @@ export function SettingsPage() {
     await appStore.updateRevealApiKeys(enabled);
     setSaving(null);
   };
+  const updateCursorBadges = async (enabled: boolean) => {
+    setSaving("cursorBadges");
+    await appStore.updateShowCursorModelBadges(enabled);
+    setSaving(null);
+  };
   const items: Record<SettingsItemId, ReactNode> = {
     appearance: <TitledCard title={t("外观与语言")}>
       <div className={styles.settingRow}>
@@ -88,6 +93,12 @@ export function SettingsPage() {
       <div className={styles.settingRow}>
         <div><strong>{t("显示已保存的 API Key")}</strong><small>{t("开启后编辑模型时会预填已保存的密钥，可点眼睛查看；关闭时只显示是否已配置。")}</small></div>
         <Switch checked={revealApiKeys} disabled={saving !== null} label={t("显示已保存的 API Key")} onChange={value => void updateRevealKeys(value)} />
+      </div>
+    </TitledCard>,
+    "cursor-badges": <TitledCard title={t("Grok Build 模型标签")}>
+      <div className={styles.settingRow}>
+        <div><strong>{t("在模型选择器显示分组标签")}</strong><small>{t("开启后会在模型下拉列表中附带分组名、接口域名或插件名，便于区分不同来源的同名模型；关闭后只显示模型名称。切换后在客户端刷新模型列表或重启生效。")}</small></div>
+        <Switch checked={showCursorModelBadges} disabled={saving !== null} label={t("在模型选择器显示分组标签")} onChange={value => void updateCursorBadges(value)} />
       </div>
     </TitledCard>,
     vision: <VisionSettingsCard visible={visibleItems.has("vision")} />,

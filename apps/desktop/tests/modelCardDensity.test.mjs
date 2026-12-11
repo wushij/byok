@@ -101,6 +101,25 @@ test("a finished test puts the measured speed back on the card", async () => {
   assert.doesNotMatch(markup, /未测试/);
 });
 
+test("没有有效生成耗时的成功测试显示空速度", async () => {
+  const results = new Map([["hash-1", {
+    status: "success",
+    result: { duration_ms: 1200, first_valid_response_ms: 1200, output_tokens: 40, tokens_per_second: null, tokens_estimated: false, output: "ok" },
+  }]]);
+  const markup = await renderCards(results);
+  assert.match(markup, /输出速度：—/);
+  assert.doesNotMatch(markup, /0\.0 tokens\/s|测试失败/);
+
+  const { CursorModelTestResult } = await loader.load("/src/features/models/CursorModelTestResult.tsx");
+  const { TooltipProvider } = await loader.load("/src/shared/ui/Tooltip.tsx");
+  const compact = renderToStaticMarkup(h(TooltipProvider, null, h(CursorModelTestResult, {
+    compact: true,
+    state: results.get("hash-1"),
+  })));
+  assert.match(compact, /class="[^"]*success[^"]*">—/);
+  assert.doesNotMatch(compact, /tokens\/s|测试失败/);
+});
+
 test("model cards and grouped rows render inferred vendor icons without protocol badge noise", async () => {
   const models = [
     model({ model_hash: "h-ds", display_name: "deepseek-v4.1-flash", model_id: "deepseek-v4.1-flash", base_url: "https://api.wushij.com/v1" }),

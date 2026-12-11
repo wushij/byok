@@ -45,7 +45,9 @@ export function CallFacts({ call }: { call: LlmCall }) {
   const cacheHit = callCacheHitSummary(call);
   const cacheText = cacheHit === null ? "-" : cacheHit.hit ? `${cacheHit.percent}%` : t("未命中");
   const costEstimate = estimateCallCost(call, pricing, currency);
-  const costText = costEstimate !== null ? formatCallCostExact(costEstimate.cost, currency) : "-";
+  const costText = costEstimate
+    ? formatCallCostExact(costEstimate.cost, currency)
+    : t("未定价（需在设置中配置单价）");
   const identity: Array<[string, string]> = developerMode ? [
     ["Call ID", call.call_id],
     ["Run ID", call.run_id],

@@ -129,7 +129,7 @@ pub struct ModelConnectivityResult {
     pub duration_ms: u64,
     pub first_valid_response_ms: Option<u64>,
     pub output_tokens: u64,
-    pub tokens_per_second: f64,
+    pub tokens_per_second: Option<f64>,
     pub tokens_estimated: bool,
     pub output: String,
 }
@@ -141,9 +141,39 @@ const CONNECTIVITY_TEST_TIMEOUT: Duration = Duration::from_secs(45);
 #[derive(Debug)]
 struct ConnectivitySample {
     elapsed: Duration,
-    first_valid_response_at: Option<Instant>,
+    first_valid_response: Option<Duration>,
     output_tokens: Option<u64>,
     output: String,
+}
+
+impl ConnectivitySample {
+    fn into_result(self) -> Result<ModelConnectivityResult> {
+        let Some(first_valid_response) = self.first_valid_response else {
+            return Err(Error::Provider(
+                "model connectivity test received no valid response".into(),
+            ));
+        };
+        let duration_ms = self.elapsed.as_millis().min(u128::from(u64::MAX)) as u64;
+        let first_valid_response_ms =
+            first_valid_response.as_millis().min(u128::from(u64::MAX)) as u64;
+        let output = self.output.trim().to_owned();
+        let output_tokens = self
+            .output_tokens
+            .unwrap_or_else(|| estimate_output_tokens(&output));
+        // 与调用页一致：以总耗时扣除首个有效响应耗时，区间为零时不报速度。
+        // 用 Duration 相减再取秒，避免两个毫秒值各自取整后相减的误差。
+        let generation = self.elapsed.saturating_sub(first_valid_response);
+        let tokens_per_second = (!generation.is_zero() && output_tokens > 0)
+            .then(|| output_tokens as f64 / generation.as_secs_f64());
+        Ok(ModelConnectivityResult {
+            duration_ms,
+            first_valid_response_ms: Some(first_valid_response_ms),
+            output_tokens,
+            tokens_per_second,
+            tokens_estimated: self.output_tokens.is_none(),
+            output,
+        })
+    }
 }
 
 /// 在 `timeout` 内消费 provider 流，采出连通性测试要用的几个量。
@@ -162,7 +192,7 @@ async fn collect_connectivity_stream<S>(
 where
     S: futures_util::Stream<Item = Result<ModelEvent>>,
 {
-    let mut first_valid_response_at = None;
+    let mut first_valid_response = None;
     let mut output_tokens = None;
     let mut output = String::new();
     let completed = tokio::time::timeout(timeout, async {
@@ -170,8 +200,8 @@ where
         let mut finished = false;
         while let Some(event) = stream.next().await {
             let event = event?;
-            if first_valid_response_at.is_none() && is_valid_response_event(&event) {
-                first_valid_response_at = Some(Instant::now());
+            if first_valid_response.is_none() && is_valid_response_event(&event) {
+                first_valid_response = Some(started.elapsed());
             }
             match event {
                 ModelEvent::TextDelta(delta) => {
@@ -207,7 +237,7 @@ where
     }
     Ok(ConnectivitySample {
         elapsed: started.elapsed(),
-        first_valid_response_at,
+        first_valid_response,
         output_tokens,
         output,
     })
@@ -371,41 +401,14 @@ impl ControlService {
             },
         };
         let started = Instant::now();
-        let sample = collect_connectivity_stream(
+        collect_connectivity_stream(
             self.provider.stream(invocation, cancellation.clone()),
             cancellation,
             started,
             CONNECTIVITY_TEST_TIMEOUT,
         )
-        .await?;
-        let elapsed = sample.elapsed;
-        let output = sample.output.trim().to_string();
-        if sample.first_valid_response_at.is_none() {
-            return Err(Error::Provider(
-                "model connectivity test received no valid response".into(),
-            ));
-        }
-        let tokens_estimated = sample.output_tokens.is_none();
-        let output_tokens = sample
-            .output_tokens
-            .unwrap_or_else(|| estimate_output_tokens(&output));
-        Ok(ModelConnectivityResult {
-            duration_ms: elapsed.as_millis().min(u128::from(u64::MAX)) as u64,
-            first_valid_response_ms: sample.first_valid_response_at.map(|first| {
-                first
-                    .duration_since(started)
-                    .as_millis()
-                    .min(u128::from(u64::MAX)) as u64
-            }),
-            output_tokens,
-            tokens_per_second: if elapsed.is_zero() {
-                0.0
-            } else {
-                output_tokens as f64 / elapsed.as_secs_f64()
-            },
-            tokens_estimated,
-            output,
-        })
+        .await?
+        .into_result()
     }
 
     pub async fn discover_models(&self, input: &ModelDiscoveryInput) -> Result<DiscoveredModels> {
@@ -967,7 +970,41 @@ mod tests {
         .unwrap();
         assert_eq!(sample.output, "1 2 3");
         assert_eq!(sample.output_tokens, Some(3));
-        assert!(sample.first_valid_response_at.is_some());
+        assert!(sample.first_valid_response.is_some());
+    }
+
+    #[test]
+    fn connectivity_speed_excludes_waiting_for_the_first_response() {
+        let result = ConnectivitySample {
+            elapsed: Duration::from_secs(3),
+            first_valid_response: Some(Duration::from_secs(2)),
+            output_tokens: Some(120),
+            output: "1 2 3".into(),
+        }
+        .into_result()
+        .unwrap();
+        assert_eq!(result.duration_ms, 3_000);
+        assert_eq!(result.first_valid_response_ms, Some(2_000));
+        assert_eq!(result.output_tokens, 120);
+        assert_eq!(result.tokens_per_second, Some(120.0));
+        assert!(!result.tokens_estimated);
+    }
+
+    #[test]
+    fn connectivity_speed_is_absent_without_generation_time_or_output_tokens() {
+        for (first_response_ms, output_tokens, output) in
+            [(3_000, Some(120), "1 2 3"), (2_000, None, "")]
+        {
+            let result = ConnectivitySample {
+                elapsed: Duration::from_secs(3),
+                first_valid_response: Some(Duration::from_millis(first_response_ms)),
+                output_tokens,
+                output: output.into(),
+            }
+            .into_result()
+            .unwrap();
+            assert_eq!(result.tokens_per_second, None);
+        }
     }
 
     /// 流没给 Done 就结束仍然是协议错误，不能当成测试成功。

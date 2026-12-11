@@ -605,14 +605,26 @@ mod tests {
             .await
             .unwrap();
 
+            let cursor_trace_usage_columns_exist: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM pragma_table_info('cursor_run_traces')
+                 WHERE name IN (
+                    'input_tokens', 'output_tokens', 'total_tokens',
+                    'cache_read_tokens', 'cache_write_tokens', 'reasoning_tokens'
+                 )",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
             assert_eq!(checksum_after, checksum_before);
             assert_eq!(
                 versions,
                 vec![
                     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-                    23, 24, 25, 26, 27, 28, 29, 30
+                    23, 24, 25, 26, 27, 28, 29, 30, 31
                 ]
             );
+            assert_eq!(cursor_trace_usage_columns_exist, 6);
             assert_eq!(checkpoint_table_exists, 1);
             assert_eq!(argument_error_column_exists, 1);
             assert_eq!(client_source_column_exists, 1);

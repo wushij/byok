@@ -1,5 +1,5 @@
 export type SettingsSectionId = "general" | "network" | "usage" | "advanced" | "about";
-export type SettingsItemId = "appearance" | "app" | "api-keys" | "vision" | "proxy" | "external-api" | "recording" | "pricing" | "storage" | "compaction" | "developer" | "harness-health" | "ports" | "diagnostics" | "update";
+export type SettingsItemId = "appearance" | "app" | "api-keys" | "cursor-badges" | "vision" | "proxy" | "external-api" | "recording" | "pricing" | "storage" | "compaction" | "developer" | "harness-health" | "ports" | "diagnostics" | "update";
 export type SettingsSection = {
   id: SettingsSectionId;
   label: string;
@@ -13,9 +13,10 @@ export function settingsSections(developerMode: boolean): SettingsSection[] {
       { id: "appearance", label: t("外观与语言"), keywords: "语言 主题 外观 language theme appearance язык тема оформление" },
       { id: "app", label: t("启动与窗口"), keywords: "开机 静默 启动 窗口 托盘 dock autostart startup window автозапуск окно трей" },
       { id: "api-keys", label: t("API Key 显示"), keywords: "api key 密钥 明文 显示 查看 secret reveal ключ отображение" },
+      { id: "cursor-badges", label: t("Grok Build 模型标签"), keywords: "模型 分组 标签 徽章 域名 来源 cursor grok build badge group model label тег группа" },
       { id: "vision", label: t("图片识别"), keywords: "图片 视觉 识别 截图 image vision screenshot изображение зрение скриншот" },
     ] },
-    { id: "network", label: t("网络"), items: [
+    { id: "network", label: t("代理与接口"), items: [
       { id: "proxy", label: t("出网代理"), keywords: "网络 代理 proxy network address auth 认证 прокси сеть авторизация" },
       { id: "external-api", label: t("外部 API"), keywords: "外部 api openai anthropic 接口 api key 密钥 external внешний ключ" },
     ] },

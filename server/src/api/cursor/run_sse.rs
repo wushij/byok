@@ -1,21 +1,31 @@
 //! Subscribes Cursor RunSSE clients to replayable Transport output.
+use std::{convert::Infallible, io::Read};
+
 use axum::{
     body::Body,
     http::{header, HeaderValue, Response, StatusCode},
 };
 use bytes::Bytes;
-use std::convert::Infallible;
+use flate2::read::GzDecoder;
+use prost::Message;
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 
 use crate::{
     cursor::{
-        protocol::connect::{self, END_STREAM_FLAG},
+        protocol::{
+            connect::{self, END_STREAM_FLAG},
+            proto::agent::v1 as pb,
+        },
         services::observability::CursorTraceRecorder,
         transport::{TransportHandle, TransportRegistry},
     },
+    model::Usage,
     Error, Result,
 };
+
+const GZIP_FRAME_FLAG: u8 = 0x01;
+const MAX_OFFICIAL_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
 pub async fn stream(registry: &TransportRegistry, request_id: &str) -> Result<Response<Body>> {
     // 只读附着：RunSSE 不许造 transport。`wait_route` 判定 Local 与这里取句柄之间没有
@@ -94,20 +104,134 @@ fn end_stream_error(frame: &Bytes) -> Option<String> {
             if flags & END_STREAM_FLAG == 0 {
                 return None;
             }
-            let value = serde_json::from_slice::<serde_json::Value>(&payload).ok()?;
-            let error = value.get("error")?;
-            let code = error.get("code").and_then(serde_json::Value::as_str);
-            let message = error
-                .get("message")
-                .and_then(serde_json::Value::as_str)
-                .filter(|message| !message.is_empty());
-            Some(match (code, message) {
-                (Some(code), Some(message)) => format!("{code}: {message}"),
-                (Some(code), None) => code.to_string(),
-                (None, Some(message)) => message.to_string(),
-                (None, None) => error.to_string(),
-            })
+            parse_end_stream_error_payload(&payload)
         })
+}
+
+fn parse_end_stream_error_payload(payload: &[u8]) -> Option<String> {
+    let value = serde_json::from_slice::<serde_json::Value>(payload).ok()?;
+    let error = value.get("error")?;
+    let code = error.get("code").and_then(serde_json::Value::as_str);
+    let message = error
+        .get("message")
+        .and_then(serde_json::Value::as_str)
+        .filter(|message| !message.is_empty());
+    Some(match (code, message) {
+        (Some(code), Some(message)) => format!("{code}: {message}"),
+        (Some(code), None) => code.to_string(),
+        (None, Some(message)) => message.to_string(),
+        (None, None) => error.to_string(),
+    })
+}
+
+/// 增量解析官方 `RunSSE` 透传流中的 Connect 帧，旁路提取 `TurnEndedUpdate` 用量与末尾错误。
+///
+/// 不会影响主响应流转发：遇到超大帧或解析异常仅停用旁路统计，原样放行字节流。
+#[derive(Default)]
+struct OfficialUsageExtractor {
+    buffer: Vec<u8>,
+    usage: Option<Usage>,
+    end_error: Option<String>,
+    corrupted: bool,
+}
+
+impl OfficialUsageExtractor {
+    fn push(&mut self, chunk: &[u8]) {
+        if self.corrupted || chunk.is_empty() {
+            return;
+        }
+        self.buffer.extend_from_slice(chunk);
+        let mut offset = 0usize;
+        while self.buffer.len().saturating_sub(offset) >= 5 {
+            let flags = self.buffer[offset];
+            let len = u32::from_be_bytes([
+                self.buffer[offset + 1],
+                self.buffer[offset + 2],
+                self.buffer[offset + 3],
+                self.buffer[offset + 4],
+            ]) as usize;
+            if len > MAX_OFFICIAL_FRAME_BYTES {
+                self.corrupted = true;
+                self.buffer.clear();
+                return;
+            }
+            if self.buffer.len() - offset < 5 + len {
+                break;
+            }
+            // 复制边界外只读切片：内部借用不可与 `&mut self` 并存，单帧校验后立即前进游标。
+            let frame_end = offset + 5 + len;
+            let mut decoded = Vec::new();
+            let payload = if flags & GZIP_FRAME_FLAG != 0 {
+                let mut decoder = GzDecoder::new(&self.buffer[offset + 5..frame_end])
+                    .take((MAX_OFFICIAL_FRAME_BYTES + 1) as u64);
+                if decoder.read_to_end(&mut decoded).is_ok()
+                    && decoded.len() <= MAX_OFFICIAL_FRAME_BYTES
+                {
+                    decoded.as_slice()
+                } else {
+                    offset = frame_end;
+                    continue;
+                }
+            } else {
+                &self.buffer[offset + 5..frame_end]
+            };
+            if flags & END_STREAM_FLAG != 0 {
+                if let Some(error) = parse_end_stream_error_payload(payload) {
+                    self.end_error = Some(error);
+                }
+            } else if let Ok(message) = pb::AgentServerMessage::decode(payload) {
+                if let Some(pb::agent_server_message::Message::InteractionUpdate(update)) =
+                    message.message
+                {
+                    if let Some(pb::interaction_update::Message::TurnEnded(turn_ended)) =
+                        update.message
+                    {
+                        self.record_turn_ended(turn_ended);
+                    }
+                }
+            }
+            offset = frame_end;
+        }
+        if offset > 0 {
+            self.buffer.drain(..offset);
+        }
+    }
+
+    fn record_turn_ended(&mut self, turn_ended: pb::TurnEndedUpdate) {
+        let input_tokens = turn_ended.input_tokens.and_then(|v| u64::try_from(v).ok());
+        let output_tokens = turn_ended.output_tokens.and_then(|v| u64::try_from(v).ok());
+        let total_tokens = match (input_tokens, output_tokens) {
+            (None, None) => None,
+            (input, output) => Some(input.unwrap_or(0).saturating_add(output.unwrap_or(0))),
+        };
+        let update = Usage {
+            input_tokens,
+            context_input_tokens: None,
+            output_tokens,
+            total_tokens,
+            cache_read_tokens: turn_ended
+                .cache_read_tokens
+                .and_then(|v| u64::try_from(v).ok()),
+            cache_write_tokens: turn_ended
+                .cache_write_tokens
+                .and_then(|v| u64::try_from(v).ok()),
+            reasoning_tokens: turn_ended
+                .reasoning_tokens
+                .and_then(|v| u64::try_from(v).ok()),
+        };
+        match &mut self.usage {
+            Some(existing) => *existing += update,
+            None => self.usage = Some(update),
+        }
+    }
+
+    fn take_usage(&mut self) -> Option<Usage> {
+        self.usage.take()
+    }
+
+    fn finish(mut self) -> (Option<Usage>, Option<String>) {
+        (self.usage.take(), self.end_error.take())
+    }
 }
 
 struct LocalRunGuard {
@@ -218,28 +342,35 @@ pub async fn upstream(
         // 下划线前缀只是"不读它"：它活到流的最后一刻。
         let _guard = guard;
         let mut trace = TraceStreamSink::new(trace, "cursor_official");
+        let mut usage_extractor = OfficialUsageExtractor::default();
         let mut body = body.into_data_stream();
         while let Some(chunk) = body.next().await {
             match chunk {
                 Ok(chunk) => {
                     trace.chunk(&chunk);
+                    usage_extractor.push(&chunk);
                     yield Ok::<Bytes, axum::Error>(chunk);
                 }
                 Err(error) => {
-                    trace.finish(Some(error.to_string()));
+                    let usage = usage_extractor.take_usage();
+                    trace.finish_with_usage(Some(error.to_string()), usage);
                     yield Err(error);
                     return;
                 }
             }
         }
-        trace.finish(None);
+        let (usage, end_error) = usage_extractor.finish();
+        trace.finish_with_usage(end_error, usage);
     };
     Response::from_parts(parts, Body::from_stream(stream))
 }
 
 enum TraceStreamEvent {
     Chunk(Bytes),
-    Finish(Option<String>),
+    Finish {
+        error: Option<String>,
+        usage: Option<Usage>,
+    },
 }
 
 struct TraceStreamSink {
@@ -258,8 +389,8 @@ impl TraceStreamSink {
                     TraceStreamEvent::Chunk(chunk) => {
                         trace.response_chunk(source, chunk);
                     }
-                    TraceStreamEvent::Finish(error) => {
-                        trace.finish(error.as_deref());
+                    TraceStreamEvent::Finish { error, usage } => {
+                        trace.finish_with_usage(error.as_deref(), usage);
                         return;
                     }
                 }
@@ -278,8 +409,12 @@ impl TraceStreamSink {
     }
 
     fn finish(&mut self, error: Option<String>) {
+        self.finish_with_usage(error, None);
+    }
+
+    fn finish_with_usage(&mut self, error: Option<String>, usage: Option<Usage>) {
         if let Some(sender) = self.sender.take() {
-            let _ = sender.send(TraceStreamEvent::Finish(error));
+            let _ = sender.send(TraceStreamEvent::Finish { error, usage });
         }
     }
 }
@@ -423,5 +558,72 @@ mod tests {
         })
         .await
         .expect("丢弃响应体就必须把路由标记还回去");
+    }
+
+    #[test]
+    fn official_usage_extractor_handles_split_and_gzip_frames() {
+        use std::io::Write;
+
+        let turn_ended = pb::AgentServerMessage {
+            message: Some(pb::agent_server_message::Message::InteractionUpdate(
+                pb::InteractionUpdate {
+                    message: Some(pb::interaction_update::Message::TurnEnded(
+                        pb::TurnEndedUpdate {
+                            input_tokens: Some(259_369),
+                            output_tokens: Some(5_598),
+                            cache_read_tokens: Some(219_776),
+                            cache_write_tokens: Some(0),
+                            reasoning_tokens: Some(439),
+                        },
+                    )),
+                },
+            )),
+            ..Default::default()
+        };
+        let raw_payload = turn_ended.encode_to_vec();
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(&raw_payload).unwrap();
+        let gz_payload = encoder.finish().unwrap();
+
+        let mut wire = Vec::new();
+        wire.push(GZIP_FRAME_FLAG);
+        wire.extend_from_slice(&(gz_payload.len() as u32).to_be_bytes());
+        wire.extend_from_slice(&gz_payload);
+        wire.extend_from_slice(&connect::encode_end_stream());
+
+        let mut extractor = OfficialUsageExtractor::default();
+        // 按极小碎片喂入，覆盖跨头/跨负载边界拆包。
+        for chunk in wire.chunks(3) {
+            extractor.push(chunk);
+        }
+        let (usage, error) = extractor.finish();
+        assert_eq!(error, None);
+        assert_eq!(
+            usage,
+            Some(Usage {
+                input_tokens: Some(259_369),
+                context_input_tokens: None,
+                output_tokens: Some(5_598),
+                total_tokens: Some(264_967),
+                cache_read_tokens: Some(219_776),
+                cache_write_tokens: Some(0),
+                reasoning_tokens: Some(439),
+            })
+        );
+    }
+
+    #[test]
+    fn official_usage_extractor_captures_end_stream_error() {
+        let frame = connect::encode_error_end_stream(&connect::ConnectStreamError {
+            code: connect::ConnectCode::Unavailable,
+            message: "upstream overloaded".into(),
+            details: Vec::new(),
+        })
+        .unwrap();
+        let mut extractor = OfficialUsageExtractor::default();
+        extractor.push(&frame);
+        let (usage, error) = extractor.finish();
+        assert_eq!(usage, None);
+        assert_eq!(error.as_deref(), Some("unavailable: upstream overloaded"));
     }
 }

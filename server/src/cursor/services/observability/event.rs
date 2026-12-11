@@ -2,7 +2,7 @@ use std::sync::{atomic::AtomicU8, Arc};
 
 use bytes::Bytes;
 
-use crate::store::BlobId;
+use crate::{model::Usage, store::BlobId};
 
 pub(super) const TRACE_UNKNOWN: u8 = 0;
 pub(super) const TRACE_ACTIVE: u8 = 1;
@@ -52,6 +52,7 @@ pub(super) enum TraceEvent {
     Finish {
         request_id: String,
         error: Option<String>,
+        usage: Option<Usage>,
     },
 }
 

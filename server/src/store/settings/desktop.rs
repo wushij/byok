@@ -25,6 +25,11 @@ pub struct DesktopSettings {
     /// 默认关：列表接口只回 `api_key_configured`，编辑时凭据栏留空表示沿用旧值。
     /// 开启后列表接口会带出明文，编辑表单预填并可用眼睛按钮查看。
     pub reveal_api_keys: bool,
+    /// 是否在 Cursor 模型选择器中显示分组来源标签。
+    ///
+    /// 默认关：关闭后模型列表不附带来源徽章；开启后会显示分组名称（未设置时回退
+    /// 为 `base_url` 主机名或插件名称），便于区分不同分组的同名模型。
+    pub show_cursor_model_badges: bool,
     /// 界面偏好（前端的 `DesktopUiPreferences`）：字段**缺席** = 服务端还没有值（旧版本服务端，
     /// 或从没设置过）；`null` = 显式清空回默认。
     ///
@@ -53,6 +58,7 @@ impl Default for DesktopSettings {
             show_dock_icon: true,
             developer_mode: false,
             reveal_api_keys: false,
+            show_cursor_model_badges: false,
             theme: None,
             locale: None,
             tutorial_read: None,
@@ -81,6 +87,8 @@ pub struct DesktopSettingsPatch {
     pub developer_mode: Option<bool>,
     #[serde(default)]
     pub reveal_api_keys: Option<bool>,
+    #[serde(default)]
+    pub show_cursor_model_badges: Option<bool>,
     #[serde(default, deserialize_with = "double_option")]
     pub theme: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -116,6 +124,9 @@ impl DesktopSettingsPatch {
         }
         if let Some(reveal_api_keys) = self.reveal_api_keys {
             settings.reveal_api_keys = reveal_api_keys;
+        }
+        if let Some(show_cursor_model_badges) = self.show_cursor_model_badges {
+            settings.show_cursor_model_badges = show_cursor_model_badges;
         }
         if let Some(theme) = self.theme {
             settings.theme = theme;

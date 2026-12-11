@@ -79,6 +79,29 @@
   white-space: pre-wrap;
 }
 
+.pricingLink {
+  margin-left: 0.25em;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: type.$font-weight-medium;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+    border-radius: var(--oa-radius-xs);
+  }
+}
+
 @media (max-width: 1100px) {
   .root {
     grid-template-columns: repeat(2, minmax(0, 1fr));

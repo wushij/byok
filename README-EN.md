@@ -56,7 +56,7 @@ Switch between **Grok Build**, **Codex**, and **Claude** in top tabs to inspect 
 
 ### 4. China UTC+8 Peak / Off-Peak Schedule & Settings
 
-Configure either fixed prices or time-of-day **Peak / Off-Peak** rates per model using **China Standard Time (UTC+8)** weekday toggles, presets, and overnight windows. Organize preferences across categorized tabs (`General / Network / Recording & Pricing / Advanced & Diagnostics / About & Updates`) with instant settings search, tri-lingual UI, and theme previews.
+Configure either fixed prices or time-of-day **Peak / Off-Peak** rates per model using **China Standard Time (UTC+8)** weekday toggles, presets, and overnight windows. Organize preferences across categorized tabs (`General / Proxy & API / Recording & Pricing / Advanced & Diagnostics / About & Updates`) with instant settings search, tri-lingual UI, and theme previews.
 
 ![Model Pricing — China UTC+8 Peak Schedule Editor](./images/pricing-schedule.png)
 
@@ -68,7 +68,7 @@ Configure either fixed prices or time-of-day **Peak / Off-Peak** rates per model
 
 | Client | How it is taken over | Notes |
 |---|---|---|
-| Grok Build | Official / local / mixed model sources + local proxy and local CA | Use local to route everything to your models, mixed to keep official models available too; local mode refuses models not in your library instead of silently going official. In local/mixed mode, long-session context compression (automatic and manual summaries) is done by this app's gateway; official mode is still compressed by Grok Build |
+| Grok Build | Official / local / mixed model sources + local proxy and local CA | Use local to route everything to your models, mixed to keep official models available too; local mode refuses models not in your library instead of silently going official. Long-session context compression (automatic and manual summaries) is performed by this app's gateway only for requests answered by your local models; official mode and official-model requests in mixed mode still pass through directly and are managed by Grok Build |
 | Codex (ChatGPT client) | Local / mixed mode + local gateway + "Apply to Codex" | Keeps tools, terminal, approvals, sandbox and task loop; only inference is replaced; mixed mode needs a ChatGPT sign-in and lists official and your own models together; over Responses / Chat Completions / Anthropic; rewrites only managed fields in `config.toml` and restores them on undo |
 | Claude Desktop | Local Anthropic gateway + a profile under `%LOCALAPPDATA%\Claude-3p\configLibrary` | Read-only with manual guidance when managed by an organisation policy |
 

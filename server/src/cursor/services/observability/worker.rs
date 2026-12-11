@@ -291,11 +291,11 @@ async fn process(
             }
             return;
         }
-        TraceEvent::Finish { error, .. } => {
+        TraceEvent::Finish { error, usage, .. } => {
             flush_request_order(store, request_orders, &request_id).await;
             flush_one(store, buffers, &request_id).await;
             store
-                .finish_cursor_trace(&request_id, error.as_deref())
+                .finish_cursor_trace(&request_id, error.as_deref(), usage)
                 .await
         }
         TraceEvent::Begin { .. } | TraceEvent::Resume { .. } => unreachable!(),

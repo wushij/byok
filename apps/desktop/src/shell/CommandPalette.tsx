@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { useI18n } from "../i18n/store";
 import { useAppStoreSelector } from "../shared/store/appStore";
-import { selectCalls, selectModels, selectTheme } from "../shared/store/selectors";
+import { selectCalls, selectDeveloperMode, selectModels, selectPlugins, selectTheme } from "../shared/store/selectors";
 import { hasModalLayer, isTopModalLayer, pushModalLayer, removeModalLayer } from "../shared/ui/modalLayer";
 import { commandPaletteCommands, type PaletteCommand as Command } from "./commandPaletteCommands";
 import { paletteMatches } from "./commandPaletteMatches";
@@ -23,8 +23,10 @@ export const CommandPalette = memo(function CommandPalette() {
   const navigate = useNavigate();
   const locale = useI18n().locale;
   const models = useAppStoreSelector(selectModels);
+  const plugins = useAppStoreSelector(selectPlugins);
   const calls = useAppStoreSelector(selectCalls);
   const theme = useAppStoreSelector(selectTheme);
+  const developerMode = useAppStoreSelector(selectDeveloperMode);
   const inputRef = useRef<HTMLInputElement>(null);
   const composingRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -98,11 +100,13 @@ export const CommandPalette = memo(function CommandPalette() {
   const commands = useMemo<Command[]>(() => commandPaletteCommands({
     calls,
     models,
+    plugins,
+    developerMode,
     locale,
     theme,
     navigate: (path) => void navigate(path),
     close: () => setOpen(false),
-  }), [calls, locale, models, navigate, theme]);
+  }), [calls, developerMode, locale, models, navigate, plugins, theme]);
 
   const matches = useMemo(() => paletteMatches(commands, query), [commands, query]);
 
@@ -155,7 +159,7 @@ export const CommandPalette = memo(function CommandPalette() {
               <input
                 ref={inputRef}
                 defaultValue=""
-                placeholder={t("搜索页面、动作、模型或调用 ID…")}
+                placeholder={t("搜索页面、设置、模型、插件或调用…")}
                 aria-label={t("命令面板搜索")}
                 role="combobox"
                 aria-expanded={matches.length > 0}
@@ -190,7 +194,7 @@ export const CommandPalette = memo(function CommandPalette() {
               {matches.length === 0 && (
                 <div className={styles.empty}>
                   <div className={styles.emptyTitle}>{t("没有匹配的命令")}</div>
-                  <div className={styles.emptyHint}>{t("试试页面名称、模型 ID 或操作关键字")}</div>
+                  <div className={styles.emptyHint}>{t("试试页面名称、设置项（如定价/代理）、模型或调用 ID")}</div>
                 </div>
               )}
               {matches.map((command, index) => (

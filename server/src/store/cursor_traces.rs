@@ -2,7 +2,7 @@
 use sqlx::{Row, Sqlite, Transaction};
 
 use crate::{
-    model::{CursorRunTraceArtifact, CursorRunTraceSummary},
+    model::{CursorRunTraceArtifact, CursorRunTraceSummary, Usage},
     Result,
 };
 
@@ -266,11 +266,22 @@ impl Store {
         Ok(())
     }
 
-    pub async fn finish_cursor_trace(&self, request_id: &str, error: Option<&str>) -> Result<()> {
+    pub async fn finish_cursor_trace(
+        &self,
+        request_id: &str,
+        error: Option<&str>,
+        usage: Option<Usage>,
+    ) -> Result<()> {
         let _write = self.writes.lock().await;
         sqlx::query(
             "UPDATE cursor_run_traces
-             SET status = ?, finished_at_ms = ?, error_message = ?
+             SET status = ?, finished_at_ms = ?, error_message = ?,
+                 input_tokens = COALESCE(?, input_tokens),
+                 output_tokens = COALESCE(?, output_tokens),
+                 total_tokens = COALESCE(?, total_tokens),
+                 cache_read_tokens = COALESCE(?, cache_read_tokens),
+                 cache_write_tokens = COALESCE(?, cache_write_tokens),
+                 reasoning_tokens = COALESCE(?, reasoning_tokens)
              WHERE request_id = ?",
         )
         .bind(if error.is_some() {
@@ -280,6 +291,24 @@ impl Store {
         })
         .bind(now_ms())
         .bind(error)
+        .bind(usage.and_then(|value| value.input_tokens).map(u64_to_i64))
+        .bind(usage.and_then(|value| value.output_tokens).map(u64_to_i64))
+        .bind(usage.and_then(|value| value.total_tokens).map(u64_to_i64))
+        .bind(
+            usage
+                .and_then(|value| value.cache_read_tokens)
+                .map(u64_to_i64),
+        )
+        .bind(
+            usage
+                .and_then(|value| value.cache_write_tokens)
+                .map(u64_to_i64),
+        )
+        .bind(
+            usage
+                .and_then(|value| value.reasoning_tokens)
+                .map(u64_to_i64),
+        )
         .bind(request_id)
         .execute(&self.pool)
         .await?;
@@ -347,7 +376,8 @@ impl Store {
 /// 少写一列它会在 `try_get` 上立刻报错。
 const TRACE_COLUMNS: &str = "request_id, conversation_id, route, model_id, status, request_bytes,
      response_bytes, response_event_count, http_status, received_at_ms, first_response_at_ms,
-     finished_at_ms, error_message";
+     finished_at_ms, input_tokens, output_tokens, total_tokens, cache_read_tokens,
+     cache_write_tokens, reasoning_tokens, error_message";
 
 fn trace_from_row(row: sqlx::sqlite::SqliteRow) -> Result<CursorRunTraceSummary> {
     Ok(CursorRunTraceSummary {
@@ -363,10 +393,76 @@ fn trace_from_row(row: sqlx::sqlite::SqliteRow) -> Result<CursorRunTraceSummary>
         received_at_ms: row.try_get("received_at_ms")?,
         first_response_at_ms: row.try_get("first_response_at_ms")?,
         finished_at_ms: row.try_get("finished_at_ms")?,
+        input_tokens: row.try_get("input_tokens")?,
+        output_tokens: row.try_get("output_tokens")?,
+        total_tokens: row.try_get("total_tokens")?,
+        cache_read_tokens: row.try_get("cache_read_tokens")?,
+        cache_write_tokens: row.try_get("cache_write_tokens")?,
+        reasoning_tokens: row.try_get("reasoning_tokens")?,
         error_message: row.try_get("error_message")?,
     })
 }
 
 fn as_i64(value: usize) -> i64 {
     value.min(i64::MAX as usize) as i64
+}
+
+fn u64_to_i64(value: u64) -> i64 {
+    value.min(i64::MAX as u64) as i64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn finish_cursor_trace_persists_usage_and_round_trips() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::connect(&format!(
+            "sqlite://{}",
+            directory.path().join("trace-usage.db").display()
+        ))
+        .await
+        .unwrap();
+        store.set_detailed_logging(true).await.unwrap();
+        assert!(store
+            .start_cursor_trace_if_detailed(
+                "req-usage",
+                Some("conv"),
+                "cursor_official",
+                Some("grok-4.7")
+            )
+            .await
+            .unwrap());
+
+        store
+            .finish_cursor_trace(
+                "req-usage",
+                None,
+                Some(Usage {
+                    input_tokens: Some(12_000),
+                    context_input_tokens: None,
+                    output_tokens: Some(350),
+                    total_tokens: Some(12_350),
+                    cache_read_tokens: Some(9_000),
+                    cache_write_tokens: Some(0),
+                    reasoning_tokens: Some(40),
+                }),
+            )
+            .await
+            .unwrap();
+
+        let trace = store.cursor_trace("req-usage").await.unwrap().unwrap();
+        assert_eq!(trace.status, "completed");
+        assert_eq!(trace.input_tokens, Some(12_000));
+        assert_eq!(trace.output_tokens, Some(350));
+        assert_eq!(trace.total_tokens, Some(12_350));
+        assert_eq!(trace.cache_read_tokens, Some(9_000));
+        assert_eq!(trace.cache_write_tokens, Some(0));
+        assert_eq!(trace.reasoning_tokens, Some(40));
+
+        let listed = store.official_cursor_traces(10).await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].total_tokens, Some(12_350));
+    }
 }

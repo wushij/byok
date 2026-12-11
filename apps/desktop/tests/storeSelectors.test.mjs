@@ -45,13 +45,15 @@ test("a selector keeps the identity of an untouched field", async () => {
 
 test("a selector never builds a new container per call", async () => {
   installAppBackend();
-  const { appStore, selectCalls, selectModels, selectOffline, selectTheme } = await loadStore();
+  const { appStore, selectCalls, selectDeveloperMode, selectModels, selectOffline, selectPlugins, selectTheme } = await loadStore();
   const snapshot = appStore.getSnapshot();
 
   assert.equal(selectCalls(snapshot), selectCalls(snapshot), "同一次读两次必须同一个引用");
   assert.equal(selectModels(snapshot), selectModels(snapshot));
+  assert.equal(selectPlugins(snapshot), selectPlugins(snapshot));
   assert.equal(selectOffline(snapshot), selectOffline(snapshot));
   assert.equal(selectTheme(snapshot), selectTheme(snapshot));
+  assert.equal(selectDeveloperMode(snapshot), selectDeveloperMode(snapshot));
 });
 
 test("the offline flag flips when the service goes away", async () => {

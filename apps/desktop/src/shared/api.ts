@@ -91,7 +91,7 @@ export interface ModelConnectivityResult {
   duration_ms: number;
   first_valid_response_ms: number | null;
   output_tokens: number;
-  tokens_per_second: number;
+  tokens_per_second: number | null;
   tokens_estimated: boolean;
   output: string;
 }
@@ -467,6 +467,8 @@ export interface DesktopSettings extends DesktopUiPreferences {
   developer_mode: boolean;
   /** 允许模型编辑读取已保存的 API Key 明文。默认关。 */
   reveal_api_keys: boolean;
+  /** 是否在 Cursor 模型选择器中显示分组来源标签。默认关。 */
+  show_cursor_model_badges: boolean;
 }
 
 /**
@@ -856,6 +858,12 @@ export interface CallDetail {
       received_at_ms: number;
       first_response_at_ms: number | null;
       finished_at_ms: number | null;
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+      total_tokens?: number | null;
+      cache_read_tokens?: number | null;
+      cache_write_tokens?: number | null;
+      reasoning_tokens?: number | null;
       error_message: string | null;
     };
     artifacts: Array<{

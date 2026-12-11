@@ -1,6 +1,7 @@
 import type { IconifyIcon } from "@iconify/react";
 import { harnessClients } from "../features/harness/harnessClients";
-import type { LlmCall, Model } from "../shared/api";
+import { settingsDestinations, settingsSections } from "../features/settings/settingsNavigation";
+import type { LlmCall, Model, PluginDescriptor } from "../shared/api";
 import { appStore } from "../shared/store/appStore";
 import { themeOptions, type ThemeId } from "../shared/theme/theme";
 import { callStatusLabel } from "../shared/utils/callStatus";
@@ -14,8 +15,19 @@ export type PaletteCommand = {
   hint?: string;
   icon: IconifyIcon | string;
   keywords?: string;
+  /** 仅在用户输入搜索词后出现（避免模型、插件、设置子项与调用记录挤占默认导航列表）。 */
+  searchOnly?: boolean;
   run: () => void;
 };
+
+function urlHost(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  try {
+    return new URL(raw).host || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * 命令面板的命令表。
@@ -28,31 +40,111 @@ export type PaletteCommand = {
 export function commandPaletteCommands(input: {
   calls: LlmCall[];
   models: Model[];
+  plugins?: PluginDescriptor[];
+  developerMode?: boolean;
   locale: string;
   theme: ThemeId;
   navigate: (path: string) => void;
   close: () => void;
 }): PaletteCommand[] {
-  const { calls, models, locale, theme, navigate, close } = input;
+  const { calls, models, plugins = [], developerMode = false, locale, theme, navigate, close } = input;
   const go = (path: string) => () => { navigate(path); close(); };
+
   const pages: PaletteCommand[] = [
-    { id: "page-overview", group: t("页面"), label: t("概览"), icon: navOverviewIcon, run: go("/") },
-    { id: "page-calls", group: t("页面"), label: t("调用"), icon: navCallsIcon, run: go("/calls") },
-    // 接入页里可以切换客户端，但常用客户端留在命令面板里直达。
-    { id: "page-harness", group: t("页面"), label: t("接入"), icon: navHarnessIcon, run: go("/harness/cursor") },
-    { id: "page-models", group: t("页面"), label: t("模型库"), icon: navModelsIcon, run: go("/models") },
-    { id: "page-plugins", group: t("页面"), label: t("插件配置"), icon: navPluginsIcon, run: go("/plugins") },
-    { id: "page-settings", group: t("页面"), label: t("系统设置"), icon: navSettingsIcon, run: go("/settings") },
-    { id: "page-tutorial", group: t("页面"), label: t("使用教程"), icon: navTutorialIcon, run: go("/tutorial") },
+    {
+      id: "page-overview",
+      group: t("页面"),
+      label: t("概览"),
+      icon: navOverviewIcon,
+      keywords: "首页 仪表盘 统计 用量 费用 缓存 趋势 overview dashboard home",
+      run: go("/"),
+    },
+    {
+      id: "page-calls",
+      group: t("页面"),
+      label: t("调用"),
+      icon: navCallsIcon,
+      keywords: "调用记录 日志 请求 历史 耗时 缓存 calls logs history",
+      run: go("/calls"),
+    },
+    {
+      id: "page-harness",
+      group: t("页面"),
+      label: t("接入"),
+      icon: navHarnessIcon,
+      keywords: "接管 客户端 网关 harness cursor codex claude",
+      run: go("/harness/cursor"),
+    },
+    {
+      id: "page-models",
+      group: t("页面"),
+      label: t("模型库"),
+      icon: navModelsIcon,
+      keywords: "模型 添加 导入 密钥 测试 模型管理 models library",
+      run: go("/models"),
+    },
+    {
+      id: "page-plugins",
+      group: t("页面"),
+      label: t("插件配置"),
+      icon: navPluginsIcon,
+      keywords: "插件 扩展 插件市场 oauth plugins extensions",
+      run: go("/plugins"),
+    },
+    {
+      id: "page-settings",
+      group: t("页面"),
+      label: t("系统设置"),
+      icon: navSettingsIcon,
+      keywords: "设置 偏好 配置 settings preferences",
+      run: go("/settings"),
+    },
+    {
+      id: "page-tutorial",
+      group: t("页面"),
+      label: t("使用教程"),
+      icon: navTutorialIcon,
+      keywords: "教程 帮助 文档 常见问题 faq tutorial help",
+      run: go("/tutorial"),
+    },
   ];
-  // 「页面」一段必须连着排：分组标题按相邻项合并，中间插进别的组会把「页面」印两次。
-  const clients: PaletteCommand[] = harnessClients.map((client) => ({
-    id: `page-harness-${client.id}`,
-    group: t("接入模块"),
-    label: client.label,
-    icon: client.icon,
-    run: go(client.path),
-  }));
+
+  // 「页面」与「接入模块」各自连续排列，避免渲染时分组标题被拆散。
+  const clients: PaletteCommand[] = [
+    ...harnessClients.map((client) => ({
+      id: `page-harness-${client.id}`,
+      group: t("接入模块"),
+      label: client.label,
+      icon: client.icon,
+      keywords: `${client.id} harness 接管 客户端`,
+      run: go(client.path),
+    })),
+    ...settingsDestinations("tab").concat(settingsDestinations("commit")).map((dest) => ({
+      id: `dest-${dest.label}`,
+      group: t("接入模块"),
+      label: dest.label,
+      hint: "Grok Build",
+      icon: navHarnessIcon,
+      keywords: dest.keywords,
+      searchOnly: true,
+      run: go(dest.path),
+    })),
+  ];
+
+  // 索引设置分类下的所有具体设置项（定价、代理、外部 API、压缩、存储、更新等）。
+  const settings: PaletteCommand[] = settingsSections(developerMode).flatMap((section) =>
+    section.items.map((item) => ({
+      id: `setting-${item.id}`,
+      group: t("设置"),
+      label: item.label,
+      hint: section.label,
+      icon: navSettingsIcon,
+      keywords: `${section.label} ${item.keywords}`,
+      searchOnly: true,
+      run: go(`/settings?section=${section.id}`),
+    })),
+  );
+
   const actions: PaletteCommand[] = [
     {
       id: "action-refresh",
@@ -60,49 +152,85 @@ export function commandPaletteCommands(input: {
       label: t("刷新数据"),
       hint: t("重新读取模型、调用与状态"),
       icon: refreshIcon,
+      keywords: "刷新 同步 重载 refresh reload",
       run: () => { void appStore.refresh(); close(); },
     },
-    ...themeOptions.map((option) => ({
-      id: `theme-${option.id}`,
-      group: t("动作"),
-      label: t("切换到{name}", { name: themeName(option.id) }),
-      hint: option.id === theme ? t("当前主题") : undefined,
-      icon: navSettingsIcon,
-      keywords: option.id,
-      run: () => { appStore.selectTheme(option.id); close(); },
-    })),
-    {
-      id: "action-tutorial",
-      group: t("动作"),
-      // 教程是这个应用自己的一页，不是上游产品的文档站：打开外部网页会把用户带到
-      // 另一套界面和步骤上去。
-      label: t("打开使用教程"),
-      icon: navTutorialIcon,
-      run: go("/tutorial"),
-    },
+    ...themeOptions
+      .filter((option) => option.id !== theme)
+      .map((option) => ({
+        id: `theme-${option.id}`,
+        group: t("动作"),
+        label: t("切换到{name}", { name: themeName(option.id) }),
+        icon: navSettingsIcon,
+        keywords: `主题 皮肤 暗色 亮色 theme ${option.id}`,
+        run: () => { appStore.selectTheme(option.id); close(); },
+      })),
   ];
-  const modelCommands: PaletteCommand[] = models.slice(0, 8).map((model) => ({
-    id: `model-${model.model_hash}`,
-    group: t("模型"),
-    // 缺字段时逐级回退：标签总要有个能读的东西，也避免 undefined 进入 matchScore。
-    label: model.display_name || model.model_id || model.model_hash,
-    hint: model.model_id,
-    icon: navModelsIcon,
-    keywords: `${model.model_id ?? ""} ${model.base_url ?? ""}`,
-    run: () => { navigate("/models"); close(); },
-  }));
-  const callCommands: PaletteCommand[] = calls.slice(0, 40).map((call) => ({
+
+  const modelCommands: PaletteCommand[] = models.map((model) => {
+    const label = model.display_name || model.model_id || model.model_hash;
+    const idHint = model.model_id && model.model_id !== label ? model.model_id : undefined;
+    const hostHint = urlHost(model.base_url);
+    return {
+      id: `model-${model.model_hash}`,
+      group: t("模型"),
+      label,
+      hint: [idHint, hostHint].filter(Boolean).join(" · ") || undefined,
+      icon: navModelsIcon,
+      keywords: `${model.model_id ?? ""} ${model.base_url ?? ""} ${model.type ?? ""}`,
+      searchOnly: true,
+      run: go("/models"),
+    };
+  });
+
+  const pluginCommands: PaletteCommand[] = plugins.flatMap((plugin) => {
+    const pluginLabel = plugin.name || plugin.id;
+    const entry: PaletteCommand = {
+      id: `plugin-${plugin.id}`,
+      group: t("插件"),
+      label: pluginLabel,
+      hint: plugin.name && plugin.name !== plugin.id ? plugin.id : undefined,
+      icon: navPluginsIcon,
+      keywords: `${plugin.id} ${plugin.author ?? ""} ${plugin.providers.map((p) => p.displayName).join(" ")}`,
+      searchOnly: true,
+      run: go("/plugins"),
+    };
+    const pluginModels: PaletteCommand[] = plugin.providers.flatMap((provider) =>
+      provider.configured
+        ? provider.models
+            .filter((pm) => pm.enabled)
+            .map((pm) => {
+              const label = pm.displayName || pm.modelId;
+              return {
+                id: `plugin-model-${pm.id}`,
+                group: t("模型"),
+                label,
+                hint: pm.modelId !== label ? `${pm.modelId} · ${pluginLabel}` : pluginLabel,
+                icon: navPluginsIcon,
+                keywords: `${pm.modelId} ${pluginLabel} ${provider.displayName}`,
+                searchOnly: true,
+                run: go("/plugins"),
+              };
+            })
+        : [],
+    );
+    return [entry, ...pluginModels];
+  });
+
+  const callCommands: PaletteCommand[] = calls.map((call) => ({
     id: `call-${call.call_id}`,
     group: t("调用"),
     label: call.display_name || call.model_id || call.call_id,
     hint: `${new Date(call.created_at_ms).toLocaleString(locale)} · ${callStatusLabel(call.status)}`,
     icon: call.status === "completed" ? activityIcon : eyeIcon,
     keywords: `${call.call_id} ${call.conversation_id ?? ""} ${call.model_id ?? ""}`,
+    searchOnly: true,
     // 和调用表、首页最近调用共用 store 的错误通道：服务不可达时这条命令原来会静默
     // 什么都不做（裸 api 的 rejection 没人接），现在至少会弹出一条提示。
     run: () => { void appStore.openCallDetails(call.call_id); close(); },
   }));
-  return [...pages, ...clients, ...actions, ...modelCommands, ...callCommands];
+
+  return [...pages, ...clients, ...settings, ...actions, ...pluginCommands, ...modelCommands, ...callCommands];
 }
 
 function themeName(id: string) {

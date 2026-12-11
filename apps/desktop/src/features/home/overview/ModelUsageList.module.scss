@@ -103,6 +103,29 @@
   font-size: type.$font-size-2xs;
 }
 
+.pricingLink {
+  margin-left: 0.35em;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: type.$font-weight-medium;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+    border-radius: var(--oa-radius-xs);
+  }
+}
+
 .emptyState {
   flex: 1 1 auto;
   display: flex;

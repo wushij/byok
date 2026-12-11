@@ -154,8 +154,17 @@ impl ControlService {
     }
 }
 
+fn official_model_id(raw: Option<&str>) -> String {
+    match raw.map(str::trim).filter(|value| !value.is_empty()) {
+        // Cursor 客户端选择 Auto 模式时，协议上报的 model_id 为 "default"。
+        Some("default") => "auto".into(),
+        Some(value) => value.to_owned(),
+        None => "Cursor".into(),
+    }
+}
+
 fn official_call(trace: CursorRunTraceSummary) -> CallSummary {
-    let model_id = trace.model_id.clone().unwrap_or_else(|| "Cursor".into());
+    let model_id = official_model_id(trace.model_id.as_deref());
     let ttfb = trace
         .first_response_at_ms
         .map(|value| (value - trace.received_at_ms).max(0));
@@ -196,13 +205,13 @@ fn official_call(trace: CursorRunTraceSummary) -> CallSummary {
             ttft_ms: None,
             ttfr_ms: None,
             duration_ms: duration,
-            input_tokens: None,
+            input_tokens: trace.input_tokens,
             context_input_tokens: None,
-            output_tokens: None,
-            total_tokens: None,
-            cache_read_tokens: None,
-            cache_write_tokens: None,
-            reasoning_tokens: None,
+            output_tokens: trace.output_tokens,
+            total_tokens: trace.total_tokens,
+            cache_read_tokens: trace.cache_read_tokens,
+            cache_write_tokens: trace.cache_write_tokens,
+            reasoning_tokens: trace.reasoning_tokens,
             usage: None,
             message_count: 0,
             tool_count: 0,
@@ -346,5 +355,66 @@ mod tests {
         // 合法 UTF-8 但含控制字符（终端转义等）：进 base64，免得前端把它当文本渲染。
         let control = cursor_artifact(artifact(b"\x1b[31mred\x1b[0m".to_vec()));
         assert_eq!(control.encoding, "base64");
+    }
+
+    #[test]
+    fn official_call_exposes_recorded_trace_usage() {
+        let summary = official_call(CursorRunTraceSummary {
+            request_id: "req-1".into(),
+            conversation_id: Some("conv-1".into()),
+            route: "cursor_official".into(),
+            model_id: Some("grok-4.7".into()),
+            status: "completed".into(),
+            request_bytes: 120,
+            response_bytes: 2400,
+            response_event_count: 10,
+            http_status: Some(200),
+            received_at_ms: 1_000,
+            first_response_at_ms: Some(1_250),
+            finished_at_ms: Some(2_250),
+            input_tokens: Some(10_000),
+            output_tokens: Some(400),
+            total_tokens: Some(10_400),
+            cache_read_tokens: Some(8_000),
+            cache_write_tokens: Some(0),
+            reasoning_tokens: Some(50),
+            error_message: None,
+        });
+        assert_eq!(summary.route, "cursor_official");
+        assert_eq!(summary.call.ttfb_ms, Some(250));
+        assert_eq!(summary.call.duration_ms, Some(1_250));
+        assert_eq!(summary.call.input_tokens, Some(10_000));
+        assert_eq!(summary.call.output_tokens, Some(400));
+        assert_eq!(summary.call.total_tokens, Some(10_400));
+        assert_eq!(summary.call.cache_read_tokens, Some(8_000));
+        assert_eq!(summary.call.cache_write_tokens, Some(0));
+        assert_eq!(summary.call.reasoning_tokens, Some(50));
+    }
+
+    #[test]
+    fn official_default_model_id_is_mapped_to_auto() {
+        let summary = official_call(CursorRunTraceSummary {
+            request_id: "req-auto".into(),
+            conversation_id: None,
+            route: "cursor_official".into(),
+            model_id: Some("default".into()),
+            status: "completed".into(),
+            request_bytes: 64,
+            response_bytes: 128,
+            response_event_count: 2,
+            http_status: Some(200),
+            received_at_ms: 1_000,
+            first_response_at_ms: None,
+            finished_at_ms: Some(1_500),
+            input_tokens: None,
+            output_tokens: None,
+            total_tokens: None,
+            cache_read_tokens: None,
+            cache_write_tokens: None,
+            reasoning_tokens: None,
+            error_message: None,
+        });
+        assert_eq!(summary.call.model_id, "auto");
+        assert_eq!(summary.call.display_name, "auto");
     }
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { PricingEstimate } from "./peakOffPeakPricing";
 import { formatCompactInteger, formatInteger } from "../../../shared/utils/numberFormat";
 import { useAppStore } from "../../../shared/store/appStore";
@@ -44,7 +45,7 @@ function elementAnchor(element: HTMLElement): TooltipAnchor {
   };
 }
 
-function InfoTooltip({ content }: { content: string }) {
+function InfoTooltip({ content }: { content: ReactNode }) {
   const { show, hide } = useTooltip();
 
   return <button
@@ -64,7 +65,7 @@ function InfoTooltip({ content }: { content: string }) {
  * 每个数字都配一条趋势线：图上的分桶数据本来就有，只是以前只有总和被取走，
  * 于是「这个月比上个月多吗」这种问题在界面上无迹可寻。
  */
-export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingFailure = null, refreshVersion = 0 }: {
+export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingFailure = null, refreshVersion = 0, onOpenPricing }: {
   data: HomeMetricsData;
   stats: BucketStat[];
   callCounts: number[];
@@ -73,6 +74,8 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
   /** Why there is no estimate: "range" (客户端区间上限) / "read" (读取失败)，null 表示正常。 */
   pricingFailure?: "range" | "read" | null;
   refreshVersion?: number;
+  /** 点击引导提示跳转到设置页的「模型定价」。 */
+  onOpenPricing?: () => void;
 }) {
   const { developerMode } = useAppStore();
   // 币种跟随界面语言：中文用人民币，其它语言用美元。
@@ -87,32 +90,41 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
   );
   const successfulCallRate = calculateRate(data.successfulCalls, data.llmCalls);
 
-  const pricedModels = estimate?.models.filter(row => row.cost !== null && row.tokens > 0) ?? [];
-  const unpricedModels = estimate?.models.filter(row => row.cost === null && row.tokens > 0) ?? [];
+  const activeModels = estimate?.models.filter(row => row.tokens > 0) ?? [];
+  const pricedModels = activeModels.filter(row => row.priced && row.cost !== undefined);
+  const unpricedModels = activeModels.filter(row => !row.priced || row.cost === undefined);
   const totalCost = estimate?.total ?? 0;
   const cacheCost = estimate?.cacheRead ?? 0;
-  // 标题用全口径的「价值估算」，不再出现「已定价小计」这种半口径措辞：后者在一个
-  // 模型都没定价时，标题说"有小计"、数值说"没有"，自己和自己打脸。金额只覆盖已定价
-  // 部分时，由下面的说明写清有多少模型、多少 Token 未计入。
+  const pricingAction = onOpenPricing
+    ? <button type="button" className={styles.pricingLink} onClick={onOpenPricing}>{t("去定价")}</button>
+    : <span>{t("前往设置定价")}</span>;
+  // 标题用「价值估算」，不提供系统默认价：未配置的模型不计入金额，并明确提示前往设置配置单价。
   const costLabel = t("价值估算");
-  // 一段已定价用量都没有时没有数字可给：直说「未定价」（原因写在下面的说明里），
-  // 把「估算不可用」留给真正的取数失败——否则用户会以为这个功能坏了。
   const costValue = pricingFailure
     ? t("估算不可用")
     : !estimate
       ? t("计算中…")
-      : unpricedModels.length > 0 && pricedModels.length === 0
-        ? t("未定价")
-        : formatCost(totalCost, currency);
-  const costHint = pricingFailure === "range"
+      : activeModels.length === 0
+        ? t("暂无数据")
+        : pricedModels.length === 0
+          ? t("未定价")
+          : formatCost(totalCost, currency);
+  const costHint: ReactNode = pricingFailure === "range"
     ? t("所选范围超过 660 天，未生成费用估算")
     : pricingFailure
       ? t("用量读取失败，未生成费用估算")
       : !estimate
         ? t("正在按模型读取用量")
-        : unpricedModels.length > 0
-          ? t("{count} 个模型未定价，{tokens} Token 未计入金额", { count: unpricedModels.length, tokens: formatCompactInteger(estimate?.unpricedTokens ?? 0) })
-          : t("缓存读取 {cost}", { cost: formatCost(cacheCost, currency) });
+        : activeModels.length === 0
+          ? t("当前范围内暂无模型用量")
+          : pricedModels.length === 0
+            ? <>{t("如需统计费用，请前往设置配置单价")}{onOpenPricing ? pricingAction : null}</>
+            : unpricedModels.length > 0
+              ? <>{t("已统计 {priced} 个模型 · {unpriced} 个未定价", {
+                priced: pricedModels.length,
+                unpriced: unpricedModels.length,
+              })}{pricingAction}</>
+              : t("缓存读取 {cost}", { cost: formatCost(cacheCost, currency) });
 
   const cacheTooltip = developerMode
     ? [
@@ -146,18 +158,30 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
     t("缓存读写已计入提示词侧统计。"),
   ].join("\n");
   const costTooltip = [
-    t("按各模型的单价与调用时段分别估算后汇总。"),
-    ...pricedModels.map(row => `${row.label}: ${formatCost(row.cost ?? 0, currency)}`),
-    ...unpricedModels.map(row => t("{model}：未定价，{tokens} Token 未计入金额", { model: row.label, tokens: formatMetricValue(row.tokens) })),
-    ...(developerMode && estimate ? [
+    t("仅按已配置当前币种单价的模型估算并汇总。"),
+    ...pricedModels.map(row => `${row.label}: ${formatCost(row.cost!, currency)}`),
+    ...(unpricedModels.length > 0
+      ? [
+          t("未定价模型（{count} 个，未计入）：{models}", {
+            count: unpricedModels.length,
+            models: unpricedModels.map(row => row.label).join("、"),
+          }),
+          t("如需查看费用，请前往「设置 → 记录与定价 → 模型定价」配置单价。"),
+        ]
+      : []),
+    ...(developerMode && estimate && pricedModels.length > 0 ? [
       t("输入估算：{cost}", { cost: formatMoney(estimate.input, currency) }),
       t("输出估算：{cost}", { cost: formatMoney(estimate.output, currency) }),
       t("缓存读取估算：{cost}", { cost: formatMoney(estimate.cacheRead, currency) }),
     ] : []),
-    costHint,
-    t("已计入金额：{cost}", { cost: pricedModels.length > 0 ? formatCost(totalCost, currency) : "—" }),
+    ...(developerMode && estimate && !pricingFailure
+      ? []
+      : pricingFailure || !estimate || (activeModels.length > 0 && unpricedModels.length === 0)
+        ? [costHint]
+        : []),
+    t("已计入金额：{cost}", { cost: pricedModels.length > 0 ? formatCost(totalCost, currency) : t("未定价") }),
     t("修改单价会重新估算历史用量；这里不是服务商账单。"),
-  ].join("\n");
+  ].map((line, index) => <div key={index}>{line}</div>);
 
   const trend = (values: number[]) => values.length < 2 ? undefined : values;
   const tokenTrend = trend(stats.map((stat) => stat.totalTokens));

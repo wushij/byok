@@ -138,12 +138,13 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
           const streaming = isStreamingCall(call);
           const slowTtfb = isSlowFirstToken(call.ttfb_ms);
           const costEstimate = estimateCallCost(call, pricing, currency);
-          const showCost = costEstimate !== null && (costEstimate.cost > 0 || total > 0);
-          const periodLabel = costEstimate?.period === "peak"
-            ? t("高峰")
-            : costEstimate?.period === "off_peak"
-              ? t("低谷")
-              : t("固定");
+          const periodLabel = costEstimate
+            ? costEstimate.period === "peak"
+              ? t("高峰")
+              : costEstimate.period === "off_peak"
+                ? t("低谷")
+                : t("固定")
+            : null;
 
           return <div key={call.call_id} className={styles.rowGroup}>
             <div className={styles.row} role="row" data-open={isOpen || undefined}>
@@ -250,7 +251,7 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
                 )}
               </span>
               <span role="cell">
-                {showCost ? (
+                {costEstimate ? (
                   <span
                     className={costEstimate.cost > 0 ? styles.costValue : styles.emptyValue}
                     title={t("估算费用：{total}（输入 {input} · 输出 {output} · 缓存 {cacheRead} · {period}）", {
@@ -258,18 +259,20 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
                       input: formatCallCostExact(costEstimate.input, currency),
                       output: formatCallCostExact(costEstimate.output, currency),
                       cacheRead: formatCallCostExact(costEstimate.cacheRead, currency),
-                      period: periodLabel,
+                      period: periodLabel ?? "",
                     })}
                   >
                     {formatCallCost(costEstimate.cost, currency)}
                   </span>
-                ) : (
+                ) : total > 0 ? (
                   <span
                     className={styles.emptyValue}
-                    title={costEstimate === null ? t("未配置该模型定价") : undefined}
+                    title={t("该模型未配置当前币种单价，如需查看费用请前往「设置 → 记录与定价 → 模型定价」配置")}
                   >
-                    —
+                    {t("未定价")}
                   </span>
+                ) : (
+                  <span className={styles.emptyValue}>—</span>
                 )}
               </span>
               <span className={styles.actionsCell} role="cell">

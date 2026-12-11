@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { UserRound } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../shared/api";
 import type { CursorMode } from "../../shared/api";
@@ -383,26 +384,24 @@ export function CursorSettingsPage() {
             <summary>{t("账号与官方模型目录")}</summary>
             <div className={styles.configFacts}>
               <div className={styles.caFact}>
-                <Icon icon={keyIcon} size="1.1em" />
-                <div>
-                  <strong>{t("Grok Build 账号：{account}", { account: accountLabel })}</strong>
-                  <small>{mode === "mixed"
-                    ? t("混合模式要求登录你自己的账号；本应用不会注入本地账号。")
-                    : mode === "local"
-                      ? t("本地模式不要求官方账号；库里没有的模型会被明确拒绝，不会静默走官方。")
-                      : t("官方模式下账号完全由 Grok Build 自己管理。")}</small>
-                </div>
+                <span className={styles.factIcon} aria-hidden="true">
+                  <UserRound size="100%" strokeWidth={2.2} />
+                </span>
+                <strong>{t("Grok Build 账号：{account}", { account: accountLabel })}</strong>
+                <small>{mode === "mixed"
+                  ? t("混合模式要求登录你自己的账号；本应用不会注入本地账号。")
+                  : mode === "local"
+                    ? t("本地模式不要求官方账号；库里没有的模型会被明确拒绝，不会静默走官方。")
+                    : t("官方模式下账号完全由 Grok Build 自己管理。")}</small>
               </div>
               <div className={styles.caFact}>
                 <Icon icon={shieldIcon} size="1.1em" />
-                <div>
-                  <strong>{t("官方模型目录：{catalog}", { catalog: catalogLabel })}</strong>
-                  <small>{mode === "local"
-                    ? t("本地模式不向上游取官方目录，模型列表里只有本机的模型。")
-                    : catalogTime
-                      ? t("最近一次成功：{time}；失败时官方模型会从列表里消失，这里会显示原因。", { time: catalogTime })
-                      : t("还没成功取到官方目录；官方模型暂时不会出现在列表里。")}</small>
-                </div>
+                <strong>{t("官方模型目录：{catalog}", { catalog: catalogLabel })}</strong>
+                <small>{mode === "local"
+                  ? t("本地模式不向上游取官方目录，模型列表里只有本机的模型。")
+                  : catalogTime
+                    ? t("最近一次成功：{time}；失败时官方模型会从列表里消失，这里会显示原因。", { time: catalogTime })
+                    : t("还没成功取到官方目录；官方模型暂时不会出现在列表里。")}</small>
               </div>
             </div>
             {mode === "mixed" && account?.state !== "official" && <ul className={styles.modeList}>
@@ -449,10 +448,8 @@ export function CursorSettingsPage() {
         <div className={styles.caBody}>
           <div className={styles.caFact}>
             <Icon icon={keyIcon} size="1.1em" />
-            <div>
-              <strong>{t("证书已就绪")}</strong>
-              <small>{t("解析 Grok Build 的 HTTPS 请求靠的就是它；更换证书需要重新启动 Grok Build。")}</small>
-            </div>
+            <strong>{t("证书已就绪")}</strong>
+            <small>{t("解析 Grok Build 的 HTTPS 请求靠的就是它；更换证书需要重新启动 Grok Build。")}</small>
           </div>
           {cursorHarness?.ca_install_command && <div className={styles.caCommand}>
             <code>{cursorHarness.ca_install_command}</code>

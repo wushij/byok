@@ -68,7 +68,7 @@ export function TutorialPage() {
   const faq: Array<{ question: string; answer: string }> = [
     {
       question: t("模型测试失败了怎么办？"),
-      answer: t("先看错误信息：401/403 多半是 Key 或套餐不匹配（有些厂商的编程套餐 Key 与普通 Key 不通用），404 多半是地址写错了（多写或少写了路径），超时多半是网络或代理问题。模型卡上的「测试」会用一次真实请求验证，成功后会显示 tokens/s。"),
+      answer: t("先看错误信息：401/403 多半是 Key 或套餐不匹配（有些厂商的编程套餐 Key 与普通 Key 不通用），404 多半是地址写错了（多写或少写了路径），超时多半是网络或代理问题。模型卡上的「测试」会发起一次真实请求。采到有效生成耗时时，显示扣除首字等待后的输出速度。"),
     },
     {
       question: t("Grok Build 里看不到我的模型？"),
