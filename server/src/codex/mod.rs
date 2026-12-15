@@ -15,6 +15,18 @@ pub use requirements::{ManagedRequirementConflict, RequirementsSource};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+/// Codex 用 `x-openai-subagent` 标记压缩、记忆整理这类辅助子代理调用。
+///
+/// 取值以 Codex 的 `SubAgentSource` 为准：压缩是 `compact`，记忆整理是
+/// `memory_consolidation`。这类调用的输入是被裁剪过的重放历史，不能当上下文用量
+/// 锚点；本地路由与官方透传共用这一处判定，避免两条记录路径再次分叉。
+pub(crate) fn is_auxiliary_subagent(subagent: Option<&str>) -> bool {
+    matches!(
+        subagent.map(str::trim),
+        Some("compact" | "memory_consolidation")
+    )
+}
+
 /// Codex 的接入模式。
 ///
 /// `Local` 是现有行为：所有模型请求都走本机网关和自有上游。
@@ -157,5 +169,23 @@ mod tests {
             serde_json::from_str::<CodexSettings>(&json).unwrap().mode,
             CodexMode::Hybrid
         );
+    }
+
+    /// Codex 发送的是 `compact` / `memory_consolidation`；`compaction` 是
+    /// `request_kind` 的取值，不是子代理标记。这条测试锁住两条记录路径共用的口径。
+    #[test]
+    fn auxiliary_subagent_markers_follow_codex_values() {
+        for marker in ["compact", "memory_consolidation", " compact "] {
+            assert!(is_auxiliary_subagent(Some(marker)), "{marker}");
+        }
+        for marker in [
+            None,
+            Some(""),
+            Some("review"),
+            Some("collab_spawn"),
+            Some("compaction"),
+        ] {
+            assert!(!is_auxiliary_subagent(marker), "{marker:?}");
+        }
     }
 }

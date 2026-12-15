@@ -7,7 +7,7 @@ use super::{
     gateway::{protocol_failure, protocol_failure_with_meta, ActiveRequest},
 };
 use crate::{
-    model::{CallClient, ModelConfig, NewLlmCall, ProviderType, Usage},
+    model::{CallClient, CallRoute, ModelConfig, NewLlmCall, ProviderType, Usage},
     network::{NetworkClients, OutboundClient},
     provider::{effort_fallback, CallRecorder, FinishReason, ModelEvent},
     store::Store,
@@ -113,10 +113,7 @@ async fn prepare(
     if !source.is_object() {
         return Err(Error::Protocol("Codex request must be an object".into()));
     }
-    let is_auxiliary_subagent = matches!(
-        subagent.as_deref().map(str::trim),
-        Some("compact" | "memory_consolidation")
-    );
+    let is_auxiliary_subagent = super::is_auxiliary_subagent(subagent.as_deref());
     normalize_reasoning(
         &mut source,
         if is_auxiliary_subagent {
@@ -217,24 +214,7 @@ async fn prepare(
     if format.is_some() {
         body["stream"] = json!(true);
     }
-    let conversation_id = thread_id
-        .as_deref()
-        .or_else(|| {
-            source
-                .get("prompt_cache_key")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-        })
-        .or_else(|| {
-            source
-                .pointer("/client_metadata/x-codex-thread-id")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-        })
-        .unwrap_or(&call_id)
-        .to_string();
+    let conversation_id = extract_conversation_id(thread_id.as_deref(), &source, &call_id);
     let purpose = if is_auxiliary_subagent {
         crate::model::CallPurpose::CompactionSummary
     } else {
@@ -245,11 +225,12 @@ async fn prepare(
         NewLlmCall {
             purpose,
             client_source: CallClient::Codex,
+            route: CallRoute::LocalByok,
             call_id: call_id.clone(),
             run_id: call_id.clone(),
             conversation_id,
             provider_call_index: 0,
-            model_hash: model.model_hash.clone(),
+            model_hash: Some(model.model_hash.clone()),
             provider_type,
             provider_url: url.clone(),
             request_type: provider_type,
@@ -1230,7 +1211,33 @@ async fn record_result<T>(result: Result<T>, recorder: &CallRecorder) -> Result<
     result
 }
 
-fn terminal_response(event: &Value) -> Option<&Value> {
+pub(super) fn extract_conversation_id(
+    thread_id: Option<&str>,
+    source: &Value,
+    fallback: &str,
+) -> String {
+    thread_id
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            source
+                .get("prompt_cache_key")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| {
+            source
+                .pointer("/client_metadata/x-codex-thread-id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+pub(super) fn terminal_response(event: &Value) -> Option<&Value> {
     if matches!(
         event.get("type").and_then(Value::as_str),
         Some("response.completed" | "response.incomplete" | "response.failed")
@@ -1251,7 +1258,7 @@ fn sse_bytes(value: &Value) -> bytes::Bytes {
     )
     .into()
 }
-async fn record_event(recorder: &CallRecorder, event: &Value) -> Result<()> {
+pub(super) async fn record_event(recorder: &CallRecorder, event: &Value) -> Result<()> {
     match event.get("type").and_then(Value::as_str) {
         Some("response.output_text.delta") => {
             recorder
@@ -1294,7 +1301,7 @@ async fn record_event(recorder: &CallRecorder, event: &Value) -> Result<()> {
     }
     Ok(())
 }
-async fn record_response(
+pub(super) async fn record_response(
     recorder: &CallRecorder,
     response: &Value,
     provider: ProviderType,
@@ -1331,6 +1338,7 @@ async fn record_response(
                 .and_then(Value::as_u64),
             cache_write_tokens: usage
                 .pointer("/input_tokens_details/cache_creation_tokens")
+                .or_else(|| usage.pointer("/input_tokens_details/cache_write_tokens"))
                 .and_then(Value::as_u64),
             reasoning_tokens: usage
                 .pointer("/output_tokens_details/reasoning_tokens")

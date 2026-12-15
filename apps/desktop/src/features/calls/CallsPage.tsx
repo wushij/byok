@@ -13,7 +13,7 @@ import { ServiceOfflineState } from "../../shared/ui/ServiceOfflineState";
 import { Card } from "../../shared/ui/Card";
 import { estimateCallCost } from "../home/metrics/peakOffPeakPricing";
 import { currencyOf, type Currency } from "../home/metrics/tokenCost";
-import { callClientLabel, callClientSources } from "../../shared/utils/callStatus";
+import { callClientLabel, callClientSources, isOfficialRoute } from "../../shared/utils/callStatus";
 import { formatCompactInteger } from "../../shared/utils/numberFormat";
 import { formatDuration } from "../../shared/utils/relativeTime";
 import { callInputTokens, callsCacheHitSummary, formatCallCost, formatCallCostExact, formatTokenSpeed, outputTokensPerSec } from "./callMetrics";
@@ -77,7 +77,7 @@ export function CallsPage() {
       if (status === "failed" && call.status !== "failed" && call.status !== "error") return false;
       if (status === "other" && (call.status === "completed" || call.status === "failed" || call.status === "error")) return false;
       if (route === "byok" && call.route !== "local_byok") return false;
-      if (route === "official" && call.route !== "cursor_official") return false;
+      if (route === "official" && !isOfficialRoute(call.route)) return false;
       if (effectiveModel !== "all" && (call.model_hash ?? call.model_id) !== effectiveModel) return false;
       if (!query) return true;
       // 字段缺失时按空串比对：服务端少给一个字段不该让整张表抛错。

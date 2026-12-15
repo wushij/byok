@@ -20,6 +20,94 @@ const MINUTE_MS: i64 = 60_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
 const DAY_MS: i64 = 24 * HOUR_MS;
 
+#[derive(Default)]
+struct AggregateTotals {
+    llm_calls: i64,
+    successful_calls: i64,
+    failed_calls: i64,
+    input_tokens: i64,
+    cache_read_tokens: i64,
+    cache_write_tokens: i64,
+    output_tokens: i64,
+}
+
+impl AggregateTotals {
+    fn add_row(&mut self, row: &sqlx::sqlite::SqliteRow) -> Result<()> {
+        self.llm_calls = self
+            .llm_calls
+            .saturating_add(row.try_get::<i64, _>("llm_calls")?);
+        self.successful_calls = self
+            .successful_calls
+            .saturating_add(row.try_get::<i64, _>("successful_calls")?);
+        self.failed_calls = self
+            .failed_calls
+            .saturating_add(row.try_get::<i64, _>("failed_calls")?);
+        self.input_tokens = self
+            .input_tokens
+            .saturating_add(row.try_get::<i64, _>("input_tokens")?);
+        self.cache_read_tokens = self
+            .cache_read_tokens
+            .saturating_add(row.try_get::<i64, _>("cache_read_tokens")?);
+        self.cache_write_tokens = self
+            .cache_write_tokens
+            .saturating_add(row.try_get::<i64, _>("cache_write_tokens")?);
+        self.output_tokens = self
+            .output_tokens
+            .saturating_add(row.try_get::<i64, _>("output_tokens")?);
+        Ok(())
+    }
+
+    fn into_metrics(self) -> OverviewMetrics {
+        build_metrics(
+            self.llm_calls,
+            self.successful_calls,
+            self.failed_calls,
+            self.input_tokens,
+            self.cache_read_tokens,
+            self.cache_write_tokens,
+            self.output_tokens,
+        )
+    }
+}
+
+fn merge_bucket_model(
+    recorded: &mut BTreeMap<i64, TokenUsageBucket>,
+    bucket_start_ms: i64,
+    model: ModelTokenUsage,
+) {
+    let bucket = recorded
+        .entry(bucket_start_ms)
+        .or_insert_with(|| TokenUsageBucket {
+            bucket_start_ms,
+            ..TokenUsageBucket::default()
+        });
+    bucket.input_tokens = bucket.input_tokens.saturating_add(model.input_tokens);
+    bucket.cache_read_tokens = bucket
+        .cache_read_tokens
+        .saturating_add(model.cache_read_tokens);
+    bucket.cache_write_tokens = bucket
+        .cache_write_tokens
+        .saturating_add(model.cache_write_tokens);
+    bucket.output_tokens = bucket.output_tokens.saturating_add(model.output_tokens);
+    if let Some(existing) = bucket
+        .models
+        .iter_mut()
+        .find(|entry| entry.model_hash == model.model_hash && entry.model_id == model.model_id)
+    {
+        existing.llm_calls = existing.llm_calls.saturating_add(model.llm_calls);
+        existing.input_tokens = existing.input_tokens.saturating_add(model.input_tokens);
+        existing.cache_read_tokens = existing
+            .cache_read_tokens
+            .saturating_add(model.cache_read_tokens);
+        existing.cache_write_tokens = existing
+            .cache_write_tokens
+            .saturating_add(model.cache_write_tokens);
+        existing.output_tokens = existing.output_tokens.saturating_add(model.output_tokens);
+    } else {
+        bucket.models.push(model);
+    }
+}
+
 impl Store {
     pub async fn overview(
         &self,
@@ -31,7 +119,7 @@ impl Store {
         let (token_usage_granularity, bucket_ms, series_start_ms, bucket_count) =
             token_usage_buckets(start_ms, end_ms, bucket_ms);
         // 当有序的时间序列范围与指标范围完全重合时（常见于「今天」「7天」「30天」及分块小时查询），
-        // 直接复用一次带索引的范围扫描 + 分组，同时得出 metrics 与分桶序列，避免三次重复扫表。
+        // 直接复用一次带索引的范围扫描 + 分组，同时得出 metrics 与分桶序列，避免重复扫表。
         let series_covers_range =
             matches!((start_ms, end_ms), (Some(s), Some(_)) if series_start_ms <= s);
 
@@ -75,20 +163,43 @@ impl Store {
             if let Some(model_hashes) = model_hashes {
                 metrics_query = metrics_query.bind(model_hashes);
             }
-            let row = metrics_query.fetch_one(&self.pool).await?;
-            Some(build_metrics(
-                row.try_get("llm_calls")?,
-                row.try_get("successful_calls")?,
-                row.try_get("failed_calls")?,
-                row.try_get("input_tokens")?,
-                row.try_get("cache_read_tokens")?,
-                row.try_get("cache_write_tokens")?,
-                row.try_get("output_tokens")?,
-            ))
+            let mut totals = AggregateTotals::default();
+            totals.add_row(&metrics_query.fetch_one(&self.pool).await?)?;
+
+            // Cursor / Grok 官方透传调用仅落在 `cursor_run_traces`（`route = 'cursor_official'`），
+            // `model_hash` 恒为 NULL：未按模型哈希筛选时合入概览汇总，保持与调用页一致。
+            if model_hashes.is_none() {
+                let official_predicates =
+                    cursor_official_predicates(start_ms.is_some(), end_ms.is_some());
+                let official_sql = format!(
+                    "SELECT
+                        COALESCE(SUM(status != 'running'), 0) AS llm_calls,
+                        COALESCE(SUM(status = 'completed'), 0) AS successful_calls,
+                        COALESCE(SUM(status != 'running' AND status != 'completed'), 0) AS failed_calls,
+                        COALESCE(SUM({fresh_input}), 0) AS input_tokens,
+                        COALESCE(SUM(COALESCE(cache_read_tokens, 0)), 0) AS cache_read_tokens,
+                        COALESCE(SUM(COALESCE(cache_write_tokens, 0)), 0) AS cache_write_tokens,
+                        COALESCE(SUM(COALESCE(output_tokens, 0)), 0) AS output_tokens
+                     FROM cursor_run_traces{}",
+                    where_clause(&official_predicates),
+                    fresh_input = cursor_official_fresh_input_sql(),
+                );
+                let mut official_query = sqlx::query(&official_sql);
+                if let Some(start_ms) = start_ms {
+                    official_query = official_query.bind(start_ms);
+                }
+                if let Some(end_ms) = end_ms {
+                    official_query = official_query.bind(end_ms);
+                }
+                totals.add_row(&official_query.fetch_one(&self.pool).await?)?;
+            }
+
+            Some(totals.into_metrics())
         };
 
         // 一行 = 时间桶 × 模型身份（`model_hash`，`model_id`）。父桶的合计字段由这些
         // 分组求和而来，所以「合计 = 各模型之和」是构造出来的恒等式。
+        let series_window_start = start_ms.unwrap_or(series_start_ms).max(series_start_ms);
         let series_sql = format!(
             "SELECT
                 (created_at_ms / {bucket_ms}) * {bucket_ms} AS bucket_start_ms,
@@ -109,78 +220,79 @@ impl Store {
             fresh_input = fresh_input_sql(),
         );
         let mut series_query = sqlx::query(&series_sql)
-            .bind(start_ms.unwrap_or(series_start_ms).max(series_start_ms))
+            .bind(series_window_start)
             .bind(end_ms.unwrap_or(i64::MAX));
         if let Some(model_hashes) = model_hashes {
             series_query = series_query.bind(model_hashes);
         }
         let rows = series_query.fetch_all(&self.pool).await?;
         let mut recorded = BTreeMap::<i64, TokenUsageBucket>::new();
-        let mut total_llm_calls = 0_i64;
-        let mut total_successful_calls = 0_i64;
-        let mut total_failed_calls = 0_i64;
-        let mut total_input_tokens = 0_i64;
-        let mut total_cache_read_tokens = 0_i64;
-        let mut total_cache_write_tokens = 0_i64;
-        let mut total_output_tokens = 0_i64;
+        let mut series_totals = AggregateTotals::default();
         for row in rows {
-            let bucket_start_ms: i64 = row.try_get("bucket_start_ms")?;
-            let raw_llm_calls: i64 = row.try_get("llm_calls")?;
-            let raw_successful_calls: i64 = row.try_get("successful_calls")?;
-            let raw_failed_calls: i64 = row.try_get("failed_calls")?;
-            let raw_input_tokens: i64 = row.try_get("input_tokens")?;
-            let raw_cache_read_tokens: i64 = row.try_get("cache_read_tokens")?;
-            let raw_cache_write_tokens: i64 = row.try_get("cache_write_tokens")?;
-            let raw_output_tokens: i64 = row.try_get("output_tokens")?;
             if series_covers_range {
-                total_llm_calls = total_llm_calls.saturating_add(raw_llm_calls);
-                total_successful_calls =
-                    total_successful_calls.saturating_add(raw_successful_calls);
-                total_failed_calls = total_failed_calls.saturating_add(raw_failed_calls);
-                total_input_tokens = total_input_tokens.saturating_add(raw_input_tokens);
-                total_cache_read_tokens =
-                    total_cache_read_tokens.saturating_add(raw_cache_read_tokens);
-                total_cache_write_tokens =
-                    total_cache_write_tokens.saturating_add(raw_cache_write_tokens);
-                total_output_tokens = total_output_tokens.saturating_add(raw_output_tokens);
+                series_totals.add_row(&row)?;
             }
+            let bucket_start_ms: i64 = row.try_get("bucket_start_ms")?;
             let model = ModelTokenUsage {
                 model_hash: row.try_get("model_hash")?,
                 model_id: row.try_get("model_id")?,
                 display_name: row.try_get("display_name")?,
-                llm_calls: non_negative(raw_llm_calls),
-                input_tokens: non_negative(raw_input_tokens),
-                cache_read_tokens: non_negative(raw_cache_read_tokens),
-                cache_write_tokens: non_negative(raw_cache_write_tokens),
-                output_tokens: non_negative(raw_output_tokens),
+                llm_calls: non_negative(row.try_get("llm_calls")?),
+                input_tokens: non_negative(row.try_get("input_tokens")?),
+                cache_read_tokens: non_negative(row.try_get("cache_read_tokens")?),
+                cache_write_tokens: non_negative(row.try_get("cache_write_tokens")?),
+                output_tokens: non_negative(row.try_get("output_tokens")?),
             };
-            let bucket = recorded
-                .entry(bucket_start_ms)
-                .or_insert_with(|| TokenUsageBucket {
-                    bucket_start_ms,
-                    ..TokenUsageBucket::default()
-                });
-            bucket.input_tokens = bucket.input_tokens.saturating_add(model.input_tokens);
-            bucket.cache_read_tokens = bucket
-                .cache_read_tokens
-                .saturating_add(model.cache_read_tokens);
-            bucket.cache_write_tokens = bucket
-                .cache_write_tokens
-                .saturating_add(model.cache_write_tokens);
-            bucket.output_tokens = bucket.output_tokens.saturating_add(model.output_tokens);
-            bucket.models.push(model);
+            merge_bucket_model(&mut recorded, bucket_start_ms, model);
         }
-        let metrics = fallback_metrics.unwrap_or_else(|| {
-            build_metrics(
-                total_llm_calls,
-                total_successful_calls,
-                total_failed_calls,
-                total_input_tokens,
-                total_cache_read_tokens,
-                total_cache_write_tokens,
-                total_output_tokens,
-            )
-        });
+
+        if model_hashes.is_none() {
+            let official_predicates = cursor_official_predicates(true, end_ms.is_some());
+            let official_series_sql = format!(
+                "SELECT
+                    (received_at_ms / {bucket_ms}) * {bucket_ms} AS bucket_start_ms,
+                    {model_id} AS normalized_model_id,
+                    COALESCE(SUM(status != 'running'), 0) AS llm_calls,
+                    COALESCE(SUM(status = 'completed'), 0) AS successful_calls,
+                    COALESCE(SUM(status != 'running' AND status != 'completed'), 0) AS failed_calls,
+                    COALESCE(SUM({fresh_input}), 0) AS input_tokens,
+                    COALESCE(SUM(COALESCE(cache_read_tokens, 0)), 0) AS cache_read_tokens,
+                    COALESCE(SUM(COALESCE(cache_write_tokens, 0)), 0) AS cache_write_tokens,
+                    COALESCE(SUM(COALESCE(output_tokens, 0)), 0) AS output_tokens
+                 FROM cursor_run_traces{}
+                 GROUP BY bucket_start_ms, normalized_model_id
+                 ORDER BY bucket_start_ms, normalized_model_id",
+                where_clause(&official_predicates),
+                model_id = cursor_official_model_id_sql(),
+                fresh_input = cursor_official_fresh_input_sql(),
+            );
+            let mut official_series_query =
+                sqlx::query(&official_series_sql).bind(series_window_start);
+            if let Some(end_ms) = end_ms {
+                official_series_query = official_series_query.bind(end_ms);
+            }
+            let official_rows = official_series_query.fetch_all(&self.pool).await?;
+            for row in official_rows {
+                if series_covers_range {
+                    series_totals.add_row(&row)?;
+                }
+                let bucket_start_ms: i64 = row.try_get("bucket_start_ms")?;
+                let model_id: String = row.try_get("normalized_model_id")?;
+                let model = ModelTokenUsage {
+                    model_hash: None,
+                    model_id: model_id.clone(),
+                    display_name: model_id,
+                    llm_calls: non_negative(row.try_get("llm_calls")?),
+                    input_tokens: non_negative(row.try_get("input_tokens")?),
+                    cache_read_tokens: non_negative(row.try_get("cache_read_tokens")?),
+                    cache_write_tokens: non_negative(row.try_get("cache_write_tokens")?),
+                    output_tokens: non_negative(row.try_get("output_tokens")?),
+                };
+                merge_bucket_model(&mut recorded, bucket_start_ms, model);
+            }
+        }
+
+        let metrics = fallback_metrics.unwrap_or_else(|| series_totals.into_metrics());
         let token_usage_series = (0..bucket_count)
             .map(|offset| series_start_ms.saturating_add(offset.saturating_mul(bucket_ms)))
             .map(|bucket_start_ms| {
@@ -226,6 +338,17 @@ fn aggregate_predicates(has_range: bool, has_model_filter: bool) -> Vec<&'static
     }
     if has_model_filter {
         predicates.push("model_hash IN (SELECT value FROM json_each(?))");
+    }
+    predicates
+}
+
+fn cursor_official_predicates(has_start: bool, has_end: bool) -> Vec<&'static str> {
+    let mut predicates = vec!["route = 'cursor_official'"];
+    if has_start {
+        predicates.push("received_at_ms >= ?");
+    }
+    if has_end {
+        predicates.push("received_at_ms < ?");
     }
     predicates
 }
@@ -301,6 +424,22 @@ fn fresh_input_sql() -> &'static str {
         ELSE MAX(0, COALESCE(input_tokens, 0)
             - COALESCE(cache_read_tokens, 0)
             - COALESCE(cache_write_tokens, 0))
+     END"
+}
+
+fn cursor_official_fresh_input_sql() -> &'static str {
+    "MAX(0, COALESCE(input_tokens, 0)
+        - COALESCE(cache_read_tokens, 0)
+        - COALESCE(cache_write_tokens, 0))"
+}
+
+/// 与 `control/service/calls.rs::official_model_id` 保持一致，避免调用页与概览页
+/// 对 `auto` / 空模型名的展示与定价键名出现分叉。
+fn cursor_official_model_id_sql() -> &'static str {
+    "CASE
+        WHEN TRIM(COALESCE(model_id, '')) = '' THEN 'Cursor'
+        WHEN TRIM(model_id) = 'default' THEN 'auto'
+        ELSE TRIM(model_id)
      END"
 }
 
@@ -910,5 +1049,171 @@ mod tests {
         assert_eq!(truncated.metrics.failed_calls, 2);
         assert_eq!(truncated.metrics.input_tokens, 5_700);
         assert_eq!(truncated.metrics.output_tokens, 500);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn insert_cursor_trace(
+        store: &Store,
+        request_id: &str,
+        route: &str,
+        model_id: Option<&str>,
+        status: &str,
+        received_at_ms: i64,
+        tokens: (i64, i64, i64, i64),
+    ) {
+        let (input_tokens, cache_read_tokens, cache_write_tokens, output_tokens) = tokens;
+        sqlx::query(
+            "INSERT INTO cursor_run_traces(
+                request_id, conversation_id, route, model_id, status, received_at_ms,
+                input_tokens, cache_read_tokens, cache_write_tokens, output_tokens
+             ) VALUES (?, 'conv', ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(request_id)
+        .bind(route)
+        .bind(model_id)
+        .bind(status)
+        .bind(received_at_ms)
+        .bind(input_tokens)
+        .bind(cache_read_tokens)
+        .bind(cache_write_tokens)
+        .bind(output_tokens)
+        .execute(store.pool())
+        .await
+        .unwrap();
+    }
+
+    /// Cursor / Grok 官方透传记录也参与首页概览：
+    /// - `"default"` 与调用页一致归一化为 `"auto"`，并扣除缓存拆分净输入；
+    /// - `local_byok` 的 `cursor_run_traces` 绝不重复计入（本地用量已在 `llm_calls`）；
+    /// - 显式传 `model_hashes` 筛选时排除没有哈希的官方模型；
+    /// - 无区间与超范围截断时 `fallback_metrics` 同样纳入 `cursor_official`。
+    #[tokio::test]
+    async fn overview_merges_cursor_official_traces_without_double_counting_local_byok() {
+        let (_directory, store) = temp_store().await;
+        insert_call(
+            &store,
+            "byok-call",
+            Some("aaaa"),
+            "deepseek-v4.1-flash",
+            "DeepSeek V4.1 Flash",
+            "completed",
+            START_MS + 60_000,
+            (1_000, 200, 0, 100),
+        )
+        .await;
+        // 同一请求在 `local_byok` 下也会有 trace 行，不能再算一遍。
+        insert_cursor_trace(
+            &store,
+            "cursor-local-trace",
+            "local_byok",
+            Some("auto"),
+            "completed",
+            START_MS + 60_000,
+            (9_999, 999, 0, 999),
+        )
+        .await;
+        insert_cursor_trace(
+            &store,
+            "cursor-official-auto",
+            "cursor_official",
+            Some("default"),
+            "completed",
+            START_MS + 120_000,
+            (10_000, 6_000, 1_000, 400),
+        )
+        .await;
+        insert_cursor_trace(
+            &store,
+            "cursor-official-err",
+            "cursor_official",
+            Some("grok-4.7"),
+            "error",
+            START_MS + 180_000,
+            (500, 0, 0, 0),
+        )
+        .await;
+
+        let covered = store
+            .overview(
+                Some(START_MS),
+                Some(START_MS + HOUR_MS),
+                None,
+                Some(HOUR_MS),
+            )
+            .await
+            .unwrap();
+        assert_eq!(covered.metrics.llm_calls, 3);
+        assert_eq!(covered.metrics.successful_calls, 2);
+        assert_eq!(covered.metrics.failed_calls, 1);
+        assert_eq!(covered.metrics.input_tokens, 800 + 3_000 + 500);
+        assert_eq!(covered.metrics.cache_read_tokens, 200 + 6_000);
+        assert_eq!(covered.metrics.cache_write_tokens, 1_000);
+        assert_eq!(covered.metrics.output_tokens, 100 + 400);
+
+        let bucket = &covered.token_usage_series[0];
+        let auto_row = bucket
+            .models
+            .iter()
+            .find(|model| model.model_hash.is_none() && model.model_id == "auto")
+            .expect("Cursor default 模型应归一化为 auto 进桶");
+        assert_eq!(auto_row.llm_calls, 1);
+        assert_eq!(auto_row.input_tokens, 3_000);
+        assert_eq!(auto_row.cache_read_tokens, 6_000);
+        assert_eq!(auto_row.cache_write_tokens, 1_000);
+        assert_eq!(auto_row.output_tokens, 400);
+
+        // 指定 model_hashes 筛选时，无哈希的 cursor_official 不混入结果。
+        let filtered = store
+            .overview(
+                Some(START_MS),
+                Some(START_MS + HOUR_MS),
+                Some(r#"["aaaa"]"#),
+                Some(HOUR_MS),
+            )
+            .await
+            .unwrap();
+        assert_eq!(filtered.metrics.llm_calls, 1);
+        assert_eq!(filtered.metrics.input_tokens, 800);
+
+        // 70 天前再放一条官方调用，校验 fallback_metrics 口径。
+        let long_ago = START_MS - 70 * 24 * HOUR_MS;
+        insert_cursor_trace(
+            &store,
+            "cursor-official-old",
+            "cursor_official",
+            Some("composer-2.5"),
+            "completed",
+            long_ago + 60_000,
+            (2_000, 500, 0, 50),
+        )
+        .await;
+        let all_history = store.overview(None, None, None, None).await.unwrap();
+        assert_eq!(all_history.metrics.llm_calls, 4);
+        assert_eq!(all_history.metrics.input_tokens, 800 + 3_000 + 500 + 1_500);
+        assert_eq!(all_history.metrics.cache_read_tokens, 200 + 6_000 + 500);
+        assert_eq!(all_history.metrics.output_tokens, 100 + 400 + 50);
+    }
+
+    #[tokio::test]
+    async fn cursor_official_aggregate_uses_route_received_index() {
+        let (_directory, store) = temp_store().await;
+        let sql = format!(
+            "EXPLAIN QUERY PLAN SELECT COALESCE(SUM(status != 'running'), 0) FROM cursor_run_traces{}",
+            where_clause(&cursor_official_predicates(true, true))
+        );
+        let plan = sqlx::query(&sql)
+            .bind(START_MS)
+            .bind(START_MS + HOUR_MS)
+            .fetch_all(store.pool())
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.try_get::<String, _>("detail").unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            plan.contains("cursor_run_traces_route_received"),
+            "cursor_official 聚合必须命中 route + received_at_ms 复合索引：{plan}"
+        );
     }
 }

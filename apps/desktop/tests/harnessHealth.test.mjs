@@ -87,12 +87,19 @@ test("filters non-harness and official calls and recognizes healthy 99.8% KV cac
       cache_read_tokens: 24_950,
       reasoning_tokens: 1_200,
     }),
-    // Excluded: official route and non-harness external API.
+    // Excluded: official route (both cursor_official and official) and non-harness external API.
     makeCall({
       client_source: "cursor",
       route: "cursor_official",
       call_id: "c-off",
       created_at_ms: 3_000,
+      status: "failed",
+    }),
+    makeCall({
+      client_source: "codex",
+      route: "official",
+      call_id: "c-codex-off",
+      created_at_ms: 3_500,
       status: "failed",
     }),
     makeCall({

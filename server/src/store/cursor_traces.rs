@@ -8,6 +8,13 @@ use crate::{
 
 use super::{now_ms, BlobId, Store};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CursorTraceRecording {
+    Active,
+    SummaryOnly,
+    Disabled,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct BufferedCursorTraceChunk {
     pub(crate) source: String,
@@ -31,11 +38,33 @@ impl Store {
         route: &str,
         model_id: Option<&str>,
     ) -> Result<bool> {
-        if self.cursor_trace_exists(request_id).await? {
-            return Ok(true);
-        }
-        if !self.detailed_logging().await? {
-            return Ok(false);
+        Ok(self
+            .ensure_cursor_trace(request_id, conversation_id, route, model_id)
+            .await?
+            != CursorTraceRecording::Disabled)
+    }
+
+    pub(crate) async fn ensure_cursor_trace(
+        &self,
+        request_id: &str,
+        conversation_id: Option<&str>,
+        route: &str,
+        model_id: Option<&str>,
+    ) -> Result<CursorTraceRecording> {
+        let detailed = self.detailed_logging().await?;
+        let target_mode = if detailed {
+            CursorTraceRecording::Active
+        } else if route == "cursor_official" {
+            CursorTraceRecording::SummaryOnly
+        } else {
+            CursorTraceRecording::Disabled
+        };
+        if target_mode == CursorTraceRecording::Disabled {
+            return Ok(if self.cursor_trace_exists(request_id).await? {
+                CursorTraceRecording::SummaryOnly
+            } else {
+                CursorTraceRecording::Disabled
+            });
         }
         let _write = self.writes.lock().await;
         sqlx::query(
@@ -50,7 +79,7 @@ impl Store {
         .bind(now_ms())
         .execute(&self.pool)
         .await?;
-        Ok(true)
+        Ok(target_mode)
     }
 
     pub async fn cursor_trace_exists(&self, request_id: &str) -> Result<bool> {
@@ -464,5 +493,61 @@ mod tests {
         let listed = store.official_cursor_traces(10).await.unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].total_tokens, Some(12_350));
+    }
+
+    #[tokio::test]
+    async fn official_cursor_traces_still_record_summary_when_detailed_logging_is_off() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::connect(&format!(
+            "sqlite://{}",
+            directory.path().join("trace-summary-only.db").display()
+        ))
+        .await
+        .unwrap();
+        store.set_detailed_logging(false).await.unwrap();
+
+        assert_eq!(
+            store
+                .ensure_cursor_trace("local-req", Some("conv"), "local_byok", Some("auto"))
+                .await
+                .unwrap(),
+            CursorTraceRecording::Disabled
+        );
+        assert!(store.cursor_trace("local-req").await.unwrap().is_none());
+
+        assert_eq!(
+            store
+                .ensure_cursor_trace(
+                    "official-req",
+                    Some("conv"),
+                    "cursor_official",
+                    Some("default")
+                )
+                .await
+                .unwrap(),
+            CursorTraceRecording::SummaryOnly
+        );
+        store
+            .finish_cursor_trace(
+                "official-req",
+                None,
+                Some(Usage {
+                    input_tokens: Some(4_000),
+                    context_input_tokens: None,
+                    output_tokens: Some(120),
+                    total_tokens: Some(4_120),
+                    cache_read_tokens: Some(1_000),
+                    cache_write_tokens: Some(0),
+                    reasoning_tokens: None,
+                }),
+            )
+            .await
+            .unwrap();
+
+        let trace = store.cursor_trace("official-req").await.unwrap().unwrap();
+        assert_eq!(trace.route, "cursor_official");
+        assert_eq!(trace.status, "completed");
+        assert_eq!(trace.input_tokens, Some(4_000));
+        assert_eq!(trace.output_tokens, Some(120));
     }
 }

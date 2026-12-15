@@ -4,7 +4,13 @@ use super::{
     requirements::RequirementsSource,
     CodexSettings, CodexStatus,
 };
-use crate::{network::NetworkClients, store::Store, Error, Result};
+use crate::{
+    model::{CallClient, CallPurpose, CallRoute, NewLlmCall, ProviderType},
+    network::NetworkClients,
+    provider::{CallRecorder, CancelOnDrop},
+    store::Store,
+    Error, Result,
+};
 use axum::{
     body::{to_bytes, Body},
     extract::{Request, State},
@@ -675,63 +681,6 @@ async fn responses(State(gateway): State<CodexGateway>, request: Request<Body>) 
         .map(|r| r.shutdown.clone())
         .unwrap_or_default();
     drop(operation);
-    if official {
-        let client = match gateway
-            .inner
-            .clients
-            .provider_client(gateway.inner.request_timeout)
-            .await
-        {
-            Ok(client) => client,
-            Err(error) => {
-                return protocol_error(StatusCode::BAD_GATEWAY, error.to_string());
-            }
-        };
-        let mut official_headers = headers.clone();
-        if !official_headers.contains_key(header::AUTHORIZATION) {
-            let Some(token) = super::official::chatgpt_access_token(&home) else {
-                return protocol_error(
-                    StatusCode::UNAUTHORIZED,
-                    "sign in to ChatGPT before using Codex hybrid mode",
-                );
-            };
-            let Ok(value) = HeaderValue::from_str(&format!("Bearer {token}")) else {
-                return protocol_error(
-                    StatusCode::UNAUTHORIZED,
-                    "the stored ChatGPT credential is not a valid bearer token",
-                );
-            };
-            official_headers.insert(header::AUTHORIZATION, value);
-        }
-        if !official_headers.contains_key("chatgpt-account-id") {
-            if let Some(account_id) = super::official::chatgpt_account_id(&home) {
-                if let Ok(value) = HeaderValue::from_str(&account_id) {
-                    official_headers.insert(
-                        axum::http::HeaderName::from_static("chatgpt-account-id"),
-                        value,
-                    );
-                }
-            }
-        }
-        let response = match super::official::forward(
-            &client,
-            &gateway.inner.official_base_url,
-            &official_headers,
-            bytes,
-        )
-        .await
-        {
-            Ok(response) => response,
-            Err(error) => {
-                tracing::warn!(
-                    error = %crate::diagnostics::error_chain(&error),
-                    "official Codex request failed"
-                );
-                return protocol_error(StatusCode::BAD_GATEWAY, "official Codex request failed");
-            }
-        };
-        return official_response(response, active, cancellation);
-    }
     let thread_id = header_value(
         &headers,
         &[
@@ -742,6 +691,21 @@ async fn responses(State(gateway): State<CodexGateway>, request: Request<Body>) 
         ],
     );
     let subagent = header_value(&headers, &["x-openai-subagent"]);
+    if official {
+        return forward_official(
+            &gateway,
+            &home,
+            &headers,
+            &body,
+            bytes,
+            id,
+            thread_id.as_deref(),
+            subagent.as_deref(),
+            active,
+            cancellation,
+        )
+        .await;
+    }
     let model = model.expect("local model was resolved above");
     super::upstream::respond(
         gateway.inner.store.clone(),
@@ -807,11 +771,173 @@ fn decode_request_body(encoding: &str, bytes: Bytes) -> Result<Bytes> {
     Ok(decoded)
 }
 
-/// 官方响应：保留状态码和端到端响应头，正文逐块流回客户端；活动计数跟着流一起释放。
-fn official_response(
+#[allow(clippy::too_many_arguments)]
+async fn forward_official(
+    gateway: &CodexGateway,
+    home: &std::path::Path,
+    headers: &axum::http::HeaderMap,
+    body: &serde_json::Value,
+    bytes: Bytes,
+    model_id: &str,
+    thread_id: Option<&str>,
+    subagent: Option<&str>,
+    active: ActiveRequest,
+    cancellation: CancellationToken,
+) -> Response {
+    let recorder_pair =
+        start_official_recorder(gateway, headers, body, model_id, thread_id, subagent).await;
+    let client = match gateway
+        .inner
+        .clients
+        .provider_client(gateway.inner.request_timeout)
+        .await
+    {
+        Ok(client) => client,
+        Err(error) => {
+            record_official_failure(&recorder_pair, &error).await;
+            return protocol_error(StatusCode::BAD_GATEWAY, error.to_string());
+        }
+    };
+    let mut official_headers = headers.clone();
+    if !official_headers.contains_key(header::AUTHORIZATION) {
+        let Some(token) = super::official::chatgpt_access_token(home) else {
+            let error = Error::Config("sign in to ChatGPT before using Codex hybrid mode".into());
+            record_official_failure(&recorder_pair, &error).await;
+            return protocol_error(
+                StatusCode::UNAUTHORIZED,
+                "sign in to ChatGPT before using Codex hybrid mode",
+            );
+        };
+        let Ok(value) = HeaderValue::from_str(&format!("Bearer {token}")) else {
+            let error =
+                Error::Config("the stored ChatGPT credential is not a valid bearer token".into());
+            record_official_failure(&recorder_pair, &error).await;
+            return protocol_error(
+                StatusCode::UNAUTHORIZED,
+                "the stored ChatGPT credential is not a valid bearer token",
+            );
+        };
+        official_headers.insert(header::AUTHORIZATION, value);
+    }
+    if !official_headers.contains_key("chatgpt-account-id") {
+        if let Some(account_id) = super::official::chatgpt_account_id(home) {
+            if let Ok(value) = HeaderValue::from_str(&account_id) {
+                official_headers.insert(
+                    axum::http::HeaderName::from_static("chatgpt-account-id"),
+                    value,
+                );
+            }
+        }
+    }
+    let response = match super::official::forward(
+        &client,
+        &gateway.inner.official_base_url,
+        &official_headers,
+        bytes,
+    )
+    .await
+    {
+        Ok(response) => response,
+        Err(error) => {
+            tracing::warn!(
+                error = %crate::diagnostics::error_chain(&error),
+                "official Codex request failed"
+            );
+            record_official_failure(&recorder_pair, &error).await;
+            return protocol_error(StatusCode::BAD_GATEWAY, "official Codex request failed");
+        }
+    };
+    official_response(response, active, cancellation, recorder_pair).await
+}
+
+async fn start_official_recorder(
+    gateway: &CodexGateway,
+    headers: &axum::http::HeaderMap,
+    body: &serde_json::Value,
+    model_id: &str,
+    thread_id: Option<&str>,
+    subagent: Option<&str>,
+) -> Option<(CallRecorder, CancelOnDrop)> {
+    let call_id = format!("codex-official:{}", uuid::Uuid::new_v4());
+    let conversation_id = super::upstream::extract_conversation_id(thread_id, body, &call_id);
+    let display_name = super::catalog::official_model_display_name(model_id)
+        .unwrap_or(model_id)
+        .to_owned();
+    let purpose = if super::is_auxiliary_subagent(subagent) {
+        CallPurpose::CompactionSummary
+    } else {
+        CallPurpose::Chat
+    };
+    let request_url = super::official::target_url(&gateway.inner.official_base_url);
+    let recorder = match CallRecorder::start(
+        gateway.inner.store.clone(),
+        NewLlmCall {
+            purpose,
+            client_source: CallClient::Codex,
+            route: CallRoute::Official,
+            call_id: call_id.clone(),
+            run_id: call_id,
+            conversation_id,
+            provider_call_index: 0,
+            model_hash: None,
+            provider_type: ProviderType::OpenAiResponses,
+            provider_url: gateway.inner.official_base_url.clone(),
+            request_type: ProviderType::OpenAiResponses,
+            request_url,
+            model_id: model_id.to_owned(),
+            display_name,
+            reasoning_effort: body
+                .pointer("/reasoning/effort")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+            fast: body
+                .get("service_tier")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|s| matches!(s, "fast" | "priority")),
+            message_count: body
+                .get("input")
+                .and_then(serde_json::Value::as_array)
+                .map_or(1, Vec::len),
+            tool_count: body
+                .get("tools")
+                .and_then(serde_json::Value::as_array)
+                .map_or(0, Vec::len),
+            detailed: false,
+        },
+    )
+    .await
+    {
+        Ok(recorder) => recorder,
+        Err(error) => {
+            tracing::warn!(%error, "failed to start recorder for official Codex call");
+            return None;
+        }
+    };
+    let guard = recorder.cancel_on_drop();
+    let safe_headers = super::official::sanitize_headers(headers);
+    if let Err(error) = recorder.request(safe_headers, body).await {
+        tracing::warn!(call_id = recorder.call_id(), %error, "failed to record official Codex request payload");
+    }
+    Some((recorder, guard))
+}
+
+async fn record_official_failure(
+    recorder_pair: &Option<(CallRecorder, CancelOnDrop)>,
+    error: &Error,
+) {
+    if let Some((recorder, _)) = recorder_pair {
+        if let Err(record_error) = recorder.failed(error).await {
+            tracing::warn!(call_id = recorder.call_id(), %record_error, "failed to record official Codex failure");
+        }
+    }
+}
+
+/// 官方响应：保留状态码和端到端响应头，正文逐块流回客户端；同时旁路只读观测用量与耗时。
+async fn official_response(
     upstream: reqwest::Response,
     active: ActiveRequest,
     cancellation: CancellationToken,
+    recorder_pair: Option<(CallRecorder, CancelOnDrop)>,
 ) -> Response {
     let status = upstream.status();
     let headers = upstream.headers().clone();
@@ -822,22 +948,53 @@ fn official_response(
         }
         builder = builder.header(name, value);
     }
+    let observer = match recorder_pair {
+        Some((recorder, guard)) => {
+            if let Err(error) = recorder.response_headers(status.as_u16()).await {
+                tracing::warn!(call_id = recorder.call_id(), %error, "failed to record official Codex response headers");
+            }
+            Some((
+                super::official::OfficialResponseObserver::new(recorder, status, &headers),
+                guard,
+            ))
+        }
+        None => None,
+    };
     let mut stream = upstream.bytes_stream();
     let body = async_stream::stream! {
         let _active = active;
+        let mut observer = observer;
         loop {
             let next = tokio::select! {
-                _ = cancellation.cancelled() => break,
+                _ = cancellation.cancelled() => {
+                    if let Some((obs, _)) = observer.as_mut() {
+                        obs.on_cancelled().await;
+                    }
+                    break;
+                }
                 next = stream.next() => next,
             };
             match next {
-                Some(Ok(bytes)) => yield Ok::<Bytes, std::io::Error>(bytes),
+                Some(Ok(bytes)) => {
+                    if let Some((obs, _)) = observer.as_mut() {
+                        obs.on_chunk(&bytes).await;
+                    }
+                    yield Ok::<Bytes, std::io::Error>(bytes);
+                }
                 Some(Err(error)) => {
                     tracing::warn!(%error, "official Codex response stream ended with an error");
+                    if let Some((obs, _)) = observer.as_mut() {
+                        obs.on_stream_error(&error).await;
+                    }
                     yield Err(std::io::Error::other(error.to_string()));
                     break;
                 }
-                None => break,
+                None => {
+                    if let Some((obs, _)) = observer.as_mut() {
+                        obs.on_eof().await;
+                    }
+                    break;
+                }
             }
         }
     };

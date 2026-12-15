@@ -975,11 +975,12 @@ mod tests {
             NewLlmCall {
                 purpose: crate::model::CallPurpose::Chat,
                 client_source: crate::model::CallClient::Internal,
+                route: crate::model::CallRoute::LocalByok,
                 call_id: call_id.into(),
                 run_id: "run".into(),
                 conversation_id: "conversation".into(),
                 provider_call_index: 0,
-                model_hash: "plugin:test/provider/model".into(),
+                model_hash: Some("plugin:test/provider/model".into()),
                 provider_type: ProviderType::Plugin,
                 provider_url: "plugin://test/provider".into(),
                 request_type: ProviderType::Plugin,

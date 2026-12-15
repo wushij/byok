@@ -641,11 +641,12 @@ mod tests {
             .start_llm_call(&NewLlmCall {
                 purpose: crate::model::CallPurpose::Chat,
                 client_source: crate::model::CallClient::Internal,
+                route: crate::model::CallRoute::LocalByok,
                 call_id: "call-1".into(),
                 run_id: "run-1".into(),
                 conversation_id: "conversation-1".into(),
                 provider_call_index: 0,
-                model_hash: created.model_hash.clone(),
+                model_hash: Some(created.model_hash.clone()),
                 provider_type: ProviderType::OpenAiChat,
                 provider_url: "https://example.com".into(),
                 request_type: ProviderType::OpenAiChat,

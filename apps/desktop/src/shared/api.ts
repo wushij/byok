@@ -784,7 +784,7 @@ export interface Overview {
 export interface LlmCall {
   client_source: "cursor" | "codex" | "claude" | "external_api" | "internal";
   call_kind: "provider_llm" | "cursor_official";
-  route: "local_byok" | "cursor_official";
+  route: "local_byok" | "official" | "cursor_official";
   call_id: string;
   run_id: string;
   conversation_id: string;

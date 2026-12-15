@@ -1,7 +1,7 @@
 //! 调用来源是显式数据，不通过 ID 前缀猜测新调用。
 #[path = "support/fixtures.rs"]
 mod fixtures;
-use cursor_server::model::{CallClient, CallPurpose, NewLlmCall, ProviderType};
+use cursor_server::model::{CallClient, CallPurpose, CallRoute, NewLlmCall, ProviderType};
 
 #[tokio::test]
 async fn call_source_round_trips_even_when_its_id_looks_like_another_client() {
@@ -10,11 +10,12 @@ async fn call_source_round_trips_even_when_its_id_looks_like_another_client() {
         .start_llm_call(&NewLlmCall {
             purpose: CallPurpose::Chat,
             client_source: CallClient::Codex,
+            route: CallRoute::LocalByok,
             call_id: "claude:misleading-id".into(),
             run_id: "r".into(),
             conversation_id: "c".into(),
             provider_call_index: 0,
-            model_hash: "m".into(),
+            model_hash: Some("m".into()),
             provider_type: ProviderType::OpenAiChat,
             provider_url: "https://example.com".into(),
             request_type: ProviderType::OpenAiChat,

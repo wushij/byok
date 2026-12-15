@@ -2311,8 +2311,255 @@ async fn hybrid_mode_forwards_official_models_with_chatgpt_auth() {
     );
     let request: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(request["model"], "gpt-6.2-sol");
+
+    let astra_raw =
+        br#"{"model":"gpt-6.3-astra","input":"hello","reasoning":{"effort":"persistent"}}"#;
+    let astra_response = gateway
+        .router()
+        .oneshot(
+            Request::post("/v1/responses")
+                .header("content-type", "application/json")
+                .header("x-byok-gateway", store.codex_token().await.unwrap())
+                .body(Body::from(astra_raw.as_slice()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(astra_response.status(), StatusCode::OK);
+    let _ = to_bytes(astra_response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    let (_headers, astra_body) = captured
+        .lock()
+        .unwrap()
+        .take()
+        .expect("gpt-6.3-astra official request should be captured");
+    let astra_request: serde_json::Value = serde_json::from_slice(&astra_body).unwrap();
+    assert_eq!(astra_request["model"], "gpt-6.3-astra");
+    assert_eq!(astra_request["reasoning"]["effort"], "persistent");
 }
-/// Real 0.171 engine: hybrid config must list official and local models and send
+
+#[tokio::test]
+async fn hybrid_mode_records_official_call_usage_and_sanitizes_headers() {
+    let (_directory, store, gateway, _id) =
+        configured_gateway("responses", "http://127.0.0.1:1".into()).await;
+    store.set_detailed_logging(true).await.unwrap();
+    let mut settings = store.codex_settings().await.unwrap();
+    settings.mode = cursor_server::codex::CodexMode::Hybrid;
+    store.set_codex_settings(settings).await.unwrap();
+
+    let sse = concat!(
+        "event: response.created\n",
+        "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_official_1\"}}\n\n",
+        "event: response.output_text.delta\n",
+        "data: {\"type\":\"response.output_text.delta\",\"delta\":\"我是 GPT-6 Luna。\"}\n\n",
+        "event: response.completed\n",
+        "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_official_1\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":17481,\"input_tokens_details\":{\"cached_tokens\":1000},\"output_tokens\":34,\"output_tokens_details\":{\"reasoning_tokens\":22},\"total_tokens\":17515}}}\n\n",
+    );
+    let app = Router::new().route(
+        "/backend-api/codex/responses",
+        post(move || async move { (StatusCode::OK, [("content-type", "text/event-stream")], sse) }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let gateway = gateway.with_official_base_url(format!("http://{address}/backend-api/codex"));
+    let token = store.codex_token().await.unwrap();
+    let home = store.codex_settings().await.unwrap().home;
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        std::path::Path::new(&home).join("auth.json"),
+        r#"{"auth_mode":"chatgpt","tokens":{"access_token":"secret-chatgpt-token","account_id":"acct-secret-id"}}"#,
+    )
+    .unwrap();
+
+    let raw = r#"{"model":"gpt-6-luna","input":[{"role":"user","content":"你好"}],"reasoning":{"effort":"high"},"tools":[]}"#.as_bytes();
+    let response = gateway
+        .router()
+        .oneshot(
+            Request::post("/v1/responses")
+                .header("content-type", "application/json")
+                .header("x-byok-gateway", token)
+                .header("x-codex-thread-id", "thread-official-1")
+                .body(Body::from(raw))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let relayed = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+    assert_eq!(relayed.as_ref(), sse.as_bytes());
+
+    let calls = store.llm_calls(10).await.unwrap();
+    assert_eq!(calls.len(), 1);
+    let call = &calls[0];
+    assert_eq!(call.client_source, "codex");
+    assert_eq!(call.route, "official");
+    assert_eq!(call.model_hash, None);
+    assert_eq!(call.model_id, "gpt-6-luna");
+    assert_eq!(call.display_name, "GPT-6-Luna");
+    assert_eq!(call.conversation_id, "thread-official-1");
+    assert_eq!(call.reasoning_effort.as_deref(), Some("high"));
+    assert_eq!(call.status, "completed");
+    assert_eq!(call.http_status, Some(200));
+    assert_eq!(call.input_tokens, Some(17481));
+    assert_eq!(call.cache_read_tokens, Some(1000));
+    assert_eq!(call.output_tokens, Some(34));
+    assert_eq!(call.reasoning_tokens, Some(22));
+    assert_eq!(call.total_tokens, Some(17515));
+
+    let byok_only = store
+        .llm_calls_per_client(&[cursor_server::model::CallClient::Codex], 10)
+        .await
+        .unwrap();
+    assert!(byok_only.is_empty());
+
+    let overview = store.overview(None, None, None, None).await.unwrap();
+    assert_eq!(overview.metrics.llm_calls, 1);
+    assert_eq!(overview.metrics.input_tokens, 16481);
+    assert_eq!(overview.metrics.cache_read_tokens, 1000);
+    assert_eq!(overview.metrics.output_tokens, 34);
+
+    let recorded_req = store
+        .llm_call_request(&call.call_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let req_headers = recorded_req.headers.as_object().unwrap();
+    assert!(!req_headers.contains_key("authorization"));
+    assert!(!req_headers.contains_key("chatgpt-account-id"));
+    assert!(!req_headers.contains_key("x-byok-gateway"));
+}
+
+/// Codex 的 `x-openai-subagent` 取值是 `compact` / `memory_consolidation`，
+/// 不是 `compaction`。官方透传路径必须与本地路由共用判定，否则压缩调用的
+/// usage 会被记成普通对话并进入 `latest_context_usage` 的 `chat` 候选。
+#[tokio::test]
+async fn official_auxiliary_subagent_calls_are_recorded_as_compaction_summaries() {
+    let (_directory, store, gateway, _id) =
+        configured_gateway("responses", "http://127.0.0.1:1".into()).await;
+    let mut settings = store.codex_settings().await.unwrap();
+    settings.mode = cursor_server::codex::CodexMode::Hybrid;
+    store.set_codex_settings(settings).await.unwrap();
+
+    let sse = concat!(
+        "event: response.completed\n",
+        "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_aux\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1200,\"output_tokens\":30,\"total_tokens\":1230}}}\n\n",
+    );
+    let app = Router::new().route(
+        "/backend-api/codex/responses",
+        post(move || async move { (StatusCode::OK, [("content-type", "text/event-stream")], sse) }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let gateway = gateway.with_official_base_url(format!("http://{address}/backend-api/codex"));
+    let token = store.codex_token().await.unwrap();
+    let home = store.codex_settings().await.unwrap().home;
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        std::path::Path::new(&home).join("auth.json"),
+        r#"{"auth_mode":"chatgpt","tokens":{"access_token":"secret-chatgpt-token"}}"#,
+    )
+    .unwrap();
+
+    let raw = r#"{"model":"gpt-6-luna","input":[{"role":"user","content":"hi"}],"tools":[]}"#;
+    for (subagent, thread, expected) in [
+        (Some("compact"), "thread-compact", "compaction-summary"),
+        (
+            Some("memory_consolidation"),
+            "thread-memory",
+            "compaction-summary",
+        ),
+        (None, "thread-chat", "chat"),
+    ] {
+        let mut request = Request::post("/v1/responses")
+            .header("content-type", "application/json")
+            .header("x-byok-gateway", token.as_str())
+            .header("x-codex-thread-id", thread);
+        if let Some(subagent) = subagent {
+            request = request.header("x-openai-subagent", subagent);
+        }
+        let response = gateway
+            .router()
+            .oneshot(request.body(Body::from(raw)).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let _ = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+
+        let calls = store.llm_calls(10).await.unwrap();
+        let call = calls
+            .iter()
+            .find(|call| call.conversation_id == thread)
+            .unwrap_or_else(|| panic!("no recorded call for {thread}"));
+        assert_eq!(call.purpose, expected, "{thread}");
+    }
+}
+
+#[tokio::test]
+async fn hybrid_mode_records_failed_official_http_error() {
+    let (_directory, store, gateway, _id) =
+        configured_gateway("responses", "http://127.0.0.1:1".into()).await;
+    let mut settings = store.codex_settings().await.unwrap();
+    settings.mode = cursor_server::codex::CodexMode::Hybrid;
+    store.set_codex_settings(settings).await.unwrap();
+
+    let app = Router::new().route(
+        "/backend-api/codex/responses",
+        post(|| async move {
+            (
+                StatusCode::TOO_MANY_REQUESTS,
+                [("content-type", "application/json")],
+                r#"{"error":{"message":"rate limit reached"}}"#,
+            )
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let gateway = gateway.with_official_base_url(format!("http://{address}/backend-api/codex"));
+    let token = store.codex_token().await.unwrap();
+    let home = store.codex_settings().await.unwrap().home;
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        std::path::Path::new(&home).join("auth.json"),
+        r#"{"auth_mode":"chatgpt","tokens":{"access_token":"secret-chatgpt-token"}}"#,
+    )
+    .unwrap();
+
+    let response = gateway
+        .router()
+        .oneshot(
+            Request::post("/v1/responses")
+                .header("content-type", "application/json")
+                .header("x-byok-gateway", token)
+                .body(Body::from(r#"{"model":"gpt-6-luna","input":"hello"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    let relayed = to_bytes(response.into_body(), 16 * 1024).await.unwrap();
+    assert!(String::from_utf8_lossy(&relayed).contains("rate limit reached"));
+
+    let calls = store.llm_calls(10).await.unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].route, "official");
+    assert_eq!(calls[0].status, "error");
+    assert_eq!(calls[0].http_status, Some(429));
+    assert!(calls[0]
+        .error_message
+        .as_deref()
+        .is_some_and(|msg| msg.contains("429") && msg.contains("rate limit reached")));
+}
+/// Real official engine: hybrid config must list official and local models and send
 /// the ChatGPT credential to the local gateway for an official model request.
 #[tokio::test]
 #[ignore = "requires BYOK_CODEX_TEST_BINARY"]
@@ -2468,6 +2715,10 @@ async fn installed_engine_lists_official_models_and_sends_chatgpt_auth_in_hybrid
         .filter_map(|entry| entry["id"].as_str().or_else(|| entry["model"].as_str()))
         .collect::<Vec<_>>();
     assert!(
+        listed.contains(&"gpt-6.3-astra"),
+        "official 6.3 model missing: {models}"
+    );
+    assert!(
         listed.contains(&"gpt-6.2-sol"),
         "official model missing: {models}"
     );
@@ -2479,7 +2730,7 @@ async fn installed_engine_lists_official_models_and_sends_chatgpt_auth_in_hybrid
     let thread = request(
         &mut stdin,
         &mut stdout,
-        json!({"id":3,"method":"thread/start","params":{"cwd":workspace,"model":"gpt-6.2-sol","approvalPolicy":"never","sandbox":"workspace-write","ephemeral":true}}),
+        json!({"id":3,"method":"thread/start","params":{"cwd":workspace,"model":"gpt-6.3-astra","approvalPolicy":"never","sandbox":"workspace-write","ephemeral":true}}),
     )
     .await;
     let thread_id = thread
@@ -2522,7 +2773,7 @@ async fn installed_engine_lists_official_models_and_sends_chatgpt_auth_in_hybrid
     );
     assert!(headers.get("x-byok-gateway").is_none());
     let request: Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(request["model"], "gpt-6.2-sol");
+    assert_eq!(request["model"], "gpt-6.3-astra");
 
     let _ = child.kill().await;
     server.abort();

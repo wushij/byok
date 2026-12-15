@@ -22,7 +22,7 @@ mod writer;
 
 pub use cas::*;
 pub use compactions::{CompactionEvent, NewCompactionEvent};
-pub(crate) use cursor_traces::BufferedCursorTraceChunk;
+pub(crate) use cursor_traces::{BufferedCursorTraceChunk, CursorTraceRecording};
 pub(crate) use llm_calls::{BufferedLlmChunk, ContextUsageAnchor};
 pub use runs::*;
 pub use settings::*;

@@ -37,7 +37,6 @@ impl ControlService {
             .map(|call| CallSummary {
                 call,
                 call_kind: "provider_llm",
-                route: "local_byok",
             })
             .collect::<Vec<_>>();
         calls.extend(
@@ -62,7 +61,6 @@ impl ControlService {
             .map(|call| CallSummary {
                 call,
                 call_kind: "provider_llm",
-                route: "local_byok",
             })
             .collect())
     }
@@ -92,7 +90,6 @@ impl ControlService {
                 call: CallSummary {
                     call,
                     call_kind: "provider_llm",
-                    route: "local_byok",
                 },
                 cursor_trace,
                 compaction,
@@ -175,6 +172,7 @@ fn official_call(trace: CursorRunTraceSummary) -> CallSummary {
     CallSummary {
         call: LlmCallSummary {
             client_source: "cursor".into(),
+            route: "cursor_official".into(),
             call_id: format!("cursor:{}", trace.request_id),
             run_id: trace.request_id.clone(),
             conversation_id: trace
@@ -221,11 +219,10 @@ fn official_call(trace: CursorRunTraceSummary) -> CallSummary {
             http_status: trace.http_status,
             error_kind: error.as_ref().map(|_| "cursor_official".into()),
             error_message: error,
-            detailed: true,
+            detailed: trace.request_bytes > 0 || trace.response_bytes > 0,
             purpose: "chat".into(),
         },
         call_kind: "cursor_official",
-        route: "cursor_official",
     }
 }
 
@@ -380,7 +377,7 @@ mod tests {
             reasoning_tokens: Some(50),
             error_message: None,
         });
-        assert_eq!(summary.route, "cursor_official");
+        assert_eq!(summary.call.route, "cursor_official");
         assert_eq!(summary.call.ttfb_ms, Some(250));
         assert_eq!(summary.call.duration_ms, Some(1_250));
         assert_eq!(summary.call.input_tokens, Some(10_000));

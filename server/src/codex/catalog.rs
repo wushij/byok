@@ -25,7 +25,7 @@ pub(crate) const MAX_CONTEXT_WINDOW: u64 = 10_000_000;
 /// 末尾那句 OpenAI 内部的任务截止时间。
 const MODEL_MESSAGES: &str = include_str!("../../prompt/codex/model_messages.json");
 
-/// 官方 Codex 0.171 模型目录中的一部分条目（Apache-2.0，署名与许可见
+/// 官方 Codex 0.177.4 模型目录中的条目（Apache-2.0，署名与许可见
 /// `server/prompt/codex/LICENSE`）。混合模式只发布这里列出的官方模型；它们是
 /// 官方账号的模型，不参与本地路由指纹。
 const OFFICIAL_MODELS: &str = include_str!("../../prompt/codex/official_models.json");
@@ -51,6 +51,21 @@ pub(crate) fn is_official_model(slug: &str) -> bool {
     official_models()
         .iter()
         .any(|model| model.get("slug").and_then(Value::as_str) == Some(slug))
+}
+
+/// 查找官方目录里模型 slug 对应的展示名称。
+pub(crate) fn official_model_display_name(slug: &str) -> Option<&'static str> {
+    official_models().iter().find_map(|model| {
+        if model.get("slug").and_then(Value::as_str) == Some(slug) {
+            model
+                .get("display_name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+        } else {
+            None
+        }
+    })
 }
 
 /// 解析一次就够：目录每次发布都要组装全部模型。
@@ -517,6 +532,10 @@ mod tests {
             .iter()
             .filter_map(|model| model["slug"].as_str())
             .collect::<Vec<_>>();
+        assert!(
+            slugs.contains(&"gpt-6.3-astra"),
+            "官方 6.3 模型必须出现在混合目录"
+        );
         assert!(slugs.contains(&"gpt-6.2-sol"), "官方模型必须出现在混合目录");
         assert!(
             slugs.contains(&"gpt-6.2-astra"),
@@ -524,6 +543,18 @@ mod tests {
         );
         assert!(slugs.contains(&"gpt-5.5"), "官方模型必须出现在混合目录");
         assert!(slugs.contains(&"hash"), "本地模型必须出现在混合目录");
+        let astra63 = models
+            .iter()
+            .find(|model| model["slug"] == "gpt-6.3-astra")
+            .unwrap();
+        assert_eq!(astra63["tool_mode"], "code_mode_only");
+        assert_eq!(astra63["use_responses_lite"], true);
+        assert!(
+            astra63["supported_reasoning_levels"]
+                .as_array()
+                .is_some_and(|levels| levels.iter().any(|level| level["effort"] == "persistent")),
+            "gpt-6.3-astra 应保留官方 persistent 思考档位"
+        );
         let official = models
             .iter()
             .find(|model| model["slug"] == "gpt-6.2-sol")
@@ -541,19 +572,20 @@ mod tests {
     #[test]
     fn the_vendored_official_catalog_matches_the_current_official_set() {
         let models = official_models();
-        assert_eq!(models.len(), 14);
+        assert_eq!(models.len(), 15);
         assert_eq!(
             models
                 .iter()
                 .filter(|model| model["visibility"] == "list")
                 .count(),
-            11
+            12
         );
         let slugs = models
             .iter()
             .map(|model| model["slug"].as_str().unwrap())
             .collect::<Vec<_>>();
         for slug in [
+            "gpt-6.3-astra",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
             "gpt-6.1-terra",

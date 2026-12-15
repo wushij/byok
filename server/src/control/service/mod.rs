@@ -54,7 +54,6 @@ pub struct CallSummary {
     #[serde(flatten)]
     pub call: LlmCallSummary,
     pub call_kind: &'static str,
-    pub route: &'static str,
 }
 
 #[derive(Clone, Debug, Serialize)]

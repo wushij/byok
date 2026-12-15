@@ -623,14 +623,31 @@ export function PricingSettingsCard() {
   const pricing = useAppStoreSelector(state => state.pricing);
   const models = useAppStoreSelector(state => state.models);
   const plugins = useAppStoreSelector(state => state.plugins);
+  const calls = useAppStoreSelector(state => state.calls);
+  const overviewSeries = useAppStoreSelector(state => state.overview.token_usage_series);
   const { locale } = useI18n();
   const currency = currencyOf(locale);
   const unit = currencySymbol(currency);
   const message = useMessage();
 
+  const observedModels = useMemo(() => {
+    const names = new Set<string>();
+    for (const call of calls) {
+      const id = call.model_id.trim();
+      if (id) names.add(id);
+    }
+    for (const bucket of overviewSeries) {
+      for (const model of bucket.models) {
+        const id = model.model_id.trim();
+        if (id) names.add(id);
+      }
+    }
+    return [...names];
+  }, [calls, overviewSeries]);
+
   const catalog = useMemo(
-    () => buildPricingCatalog(models, plugins, pricing.models, locale),
-    [models, plugins, pricing.models, locale],
+    () => buildPricingCatalog(models, plugins, pricing.models, locale, observedModels),
+    [models, plugins, pricing.models, locale, observedModels],
   );
 
   const [query, setQuery] = useState("");

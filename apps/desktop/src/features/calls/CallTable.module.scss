@@ -235,6 +235,7 @@ $columns: 24px 78px minmax(148px, 1.35fr) 76px 78px 86px 64px 68px 82px minmax(1
   font-size: type.$font-size-4xs;
   font-weight: type.$font-weight-medium;
 
+  &[data-route="official"],
   &[data-route="cursor_official"] {
     color: var(--vscode-descriptionForeground);
     background: var(--oa-surface-well);

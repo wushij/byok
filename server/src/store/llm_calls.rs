@@ -8,7 +8,7 @@ use crate::{
 
 use super::{now_ms, Store};
 
-const CALL_COLUMNS: &str = "client_source, call_id, run_id, conversation_id, provider_call_index, model_hash, provider_type, provider_url, request_type, request_url, model_id, display_name, reasoning_effort, fast, status, finish_reason, created_at_ms, request_started_at_ms, response_headers_at_ms, first_event_at_ms, first_text_at_ms, first_valid_response_at_ms, finished_at_ms, queue_ms, ttfb_ms, ttft_ms, ttfr_ms, duration_ms, input_tokens, output_tokens, total_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, usage_json, message_count, tool_count, request_bytes, response_bytes, stream_event_count, http_status, error_kind, error_message, detailed, purpose";
+const CALL_COLUMNS: &str = "client_source, route, call_id, run_id, conversation_id, provider_call_index, model_hash, provider_type, provider_url, request_type, request_url, model_id, display_name, reasoning_effort, fast, status, finish_reason, created_at_ms, request_started_at_ms, response_headers_at_ms, first_event_at_ms, first_text_at_ms, first_valid_response_at_ms, finished_at_ms, queue_ms, ttfb_ms, ttft_ms, ttfr_ms, duration_ms, input_tokens, output_tokens, total_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, usage_json, message_count, tool_count, request_bytes, response_bytes, stream_event_count, http_status, error_kind, error_message, detailed, purpose";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContextUsageAnchor {
@@ -75,14 +75,14 @@ impl Store {
                 provider_type, provider_url, request_type, request_url, model_id, display_name,
                 reasoning_effort, fast, status,
                 created_at_ms, request_started_at_ms, queue_ms, message_count, tool_count, detailed, client_source,
-                purpose
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, 0, ?, ?, ?, ?, ?)"#,
+                route, purpose
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, 0, ?, ?, ?, ?, ?, ?)"#,
         )
         .bind(&call.call_id)
         .bind(&call.run_id)
         .bind(&call.conversation_id)
         .bind(call.provider_call_index)
-        .bind(&call.model_hash)
+        .bind(call.model_hash.as_deref())
         .bind(call.provider_type.as_str())
         .bind(&call.provider_url)
         .bind(call.request_type.as_str())
@@ -97,6 +97,7 @@ impl Store {
         .bind(call.tool_count as i64)
         .bind(call.detailed)
         .bind(call.client_source.as_str())
+        .bind(call.route.as_str())
         .bind(call.purpose.as_str())
         .execute(&self.pool)
         .await?;
@@ -379,7 +380,7 @@ impl Store {
     ) -> Result<Vec<LlmCallSummary>> {
         let per_client = limit_per_client.clamp(1, 500);
         let sql = format!(
-            "SELECT {CALL_COLUMNS} FROM llm_calls WHERE client_source = ? ORDER BY created_at_ms DESC LIMIT ?"
+            "SELECT {CALL_COLUMNS} FROM llm_calls WHERE client_source = ? AND route = 'local_byok' ORDER BY created_at_ms DESC LIMIT ?"
         );
         let mut calls = Vec::new();
         for &client in clients {
@@ -457,6 +458,7 @@ fn summary_from_row(row: sqlx::sqlite::SqliteRow) -> Result<LlmCallSummary> {
         .and_then(serde_json::Value::as_i64);
     Ok(LlmCallSummary {
         client_source: row.try_get("client_source")?,
+        route: row.try_get("route")?,
         call_id: row.try_get("call_id")?,
         run_id: row.try_get("run_id")?,
         conversation_id: row.try_get("conversation_id")?,
@@ -514,11 +516,12 @@ mod tests {
         NewLlmCall {
             purpose: crate::model::CallPurpose::Chat,
             client_source: crate::model::CallClient::Internal,
+            route: crate::model::CallRoute::LocalByok,
             call_id: call_id.into(),
             run_id: format!("run-{call_id}"),
             conversation_id: "conversation".into(),
             provider_call_index: 0,
-            model_hash: "requested-model".into(),
+            model_hash: Some("requested-model".into()),
             provider_type: ProviderType::Plugin,
             provider_url: "plugin://test".into(),
             request_type: ProviderType::Plugin,
@@ -548,11 +551,12 @@ mod tests {
             .start_llm_call(&NewLlmCall {
                 purpose: crate::model::CallPurpose::Chat,
                 client_source: crate::model::CallClient::Internal,
+                route: crate::model::CallRoute::LocalByok,
                 call_id: "plugin-call".into(),
                 run_id: "run".into(),
                 conversation_id: "conversation".into(),
                 provider_call_index: 0,
-                model_hash: plugin_model.into(),
+                model_hash: Some(plugin_model.into()),
                 provider_type: ProviderType::Plugin,
                 provider_url: "plugin://dev.example/codex".into(),
                 request_type: ProviderType::Plugin,
@@ -598,11 +602,12 @@ mod tests {
                 .start_llm_call(&NewLlmCall {
                     purpose: crate::model::CallPurpose::Chat,
                     client_source: crate::model::CallClient::Internal,
+                    route: crate::model::CallRoute::LocalByok,
                     call_id: call_id.into(),
                     run_id: format!("run-{call_id}"),
                     conversation_id: "conversation".into(),
                     provider_call_index: 0,
-                    model_hash: model_id.into(),
+                    model_hash: Some(model_id.into()),
                     provider_type: ProviderType::Plugin,
                     provider_url: "plugin://test".into(),
                     request_type: ProviderType::Plugin,
@@ -789,11 +794,12 @@ mod tests {
                 .start_llm_call(&NewLlmCall {
                     purpose,
                     client_source: crate::model::CallClient::Internal,
+                    route: crate::model::CallRoute::LocalByok,
                     call_id: call_id.into(),
                     run_id: format!("run-{call_id}"),
                     conversation_id: "conversation".into(),
                     provider_call_index: 0,
-                    model_hash: "model".into(),
+                    model_hash: Some("model".into()),
                     provider_type: ProviderType::Plugin,
                     provider_url: "plugin://test".into(),
                     request_type: ProviderType::Plugin,

@@ -169,6 +169,28 @@ test("model pricing catalog deduplicates identical model names across providers 
   assert.equal(catalog.items.some(item => item.name === "mimo-v2.6-pro"), true);
   assert.equal(catalog.items.some(item => item.name === "qwen4-max"), true);
 
+  const gpt63Astra = catalog.items.find(item => item.name === "gpt-6.3-astra");
+  const gpt62Astra = catalog.items.find(item => item.name === "gpt-6.2-astra");
+  const gpt62Sol = catalog.items.find(item => item.name === "gpt-6.2-sol");
+  const gpt61Terra = catalog.items.find(item => item.name === "gpt-6.1-terra");
+  const gpt61Sol = catalog.items.find(item => item.name === "gpt-6.1-sol");
+  const gpt6Astra = catalog.items.find(item => item.name === "gpt-6-astra");
+  const gpt6Sol = catalog.items.find(item => item.name === "gpt-6-sol");
+  const gpt6Luna = catalog.items.find(item => item.name === "gpt-6-luna");
+  assert.deepEqual(gpt63Astra?.presetRule?.cny?.fixed, { input_per_million: 56, output_per_million: 280, cache_read_per_million: 2.8 });
+  assert.deepEqual(gpt63Astra?.presetRule?.usd?.fixed, { input_per_million: 8, output_per_million: 40, cache_read_per_million: 0.4 });
+  assert.deepEqual(gpt62Astra?.presetRule?.cny?.fixed, { input_per_million: 56, output_per_million: 280, cache_read_per_million: 2.8 });
+  assert.deepEqual(gpt62Sol?.presetRule?.cny?.fixed, { input_per_million: 14, output_per_million: 70, cache_read_per_million: 0.7 });
+  assert.deepEqual(gpt61Terra?.presetRule?.cny?.fixed, { input_per_million: 7, output_per_million: 35, cache_read_per_million: 0.35 });
+  assert.deepEqual(gpt61Terra?.presetRule?.usd?.fixed, { input_per_million: 1, output_per_million: 5, cache_read_per_million: 0.05 });
+  assert.deepEqual(gpt61Sol?.presetRule?.cny?.fixed, { input_per_million: 14, output_per_million: 70, cache_read_per_million: 0.7 });
+  assert.deepEqual(gpt6Astra?.presetRule?.cny?.fixed, { input_per_million: 70, output_per_million: 350, cache_read_per_million: 7 });
+  assert.deepEqual(gpt6Astra?.presetRule?.usd?.fixed, { input_per_million: 10, output_per_million: 50, cache_read_per_million: 1 });
+  assert.deepEqual(gpt6Sol?.presetRule?.cny?.fixed, { input_per_million: 14, output_per_million: 70, cache_read_per_million: 1.4 });
+  assert.deepEqual(gpt6Sol?.presetRule?.usd?.fixed, { input_per_million: 2, output_per_million: 10, cache_read_per_million: 0.2 });
+  assert.deepEqual(gpt6Luna?.presetRule?.cny?.fixed, { input_per_million: 0.7, output_per_million: 3.5, cache_read_per_million: 0.07 });
+  assert.deepEqual(gpt6Luna?.presetRule?.usd?.fixed, { input_per_million: 0.1, output_per_million: 0.5, cache_read_per_million: 0.01 });
+
   const gemini4h = catalog.items.find(item => item.name === "gemini-4-hydrogen");
   const gemini4n = catalog.items.find(item => item.name === "gemini-4-neon");
   const gemini4c = catalog.items.find(item => item.name === "gemini-4-carbon");
@@ -178,7 +200,7 @@ test("model pricing catalog deduplicates identical model names across providers 
   assert.deepEqual(gemini4c?.presetRule?.cny?.fixed, { input_per_million: 26, output_per_million: 133, cache_read_per_million: 1.33 });
   assert.deepEqual(qwen38?.presetRule?.cny?.fixed, { input_per_million: 0.8, output_per_million: 2.7, cache_read_per_million: 0.1 });
 
-  // 列表应当按供应商聚类排列：DeepSeek 排最前，其所有模型紧邻；随后是 Gemini 等。
+  // 列表应当按供应商聚类排列：DeepSeek 排最前，其所有模型紧邻；随后是 Gemini 等，OpenAI 位于 MiniMax 与 MiMo 之间。
   const names = catalog.items.map(item => item.name);
   assert.equal(names.includes("global:deepseek-v4.1-flash-sg"), false);
   assert.equal(names.includes("global:deepseek-v4.1-flash"), false);
@@ -188,6 +210,8 @@ test("model pricing catalog deduplicates identical model names across providers 
   );
   const firstGeminiIdx = names.indexOf("gemini-4-neon");
   assert.equal(lastDeepseekIdx < firstGeminiIdx, true);
+  assert.equal(names.indexOf("minimax-m3.1-flash") < names.indexOf("gpt-6.3-astra"), true);
+  assert.equal(names.indexOf("gpt-6-luna") < names.indexOf("mimo-v2.6-pro"), true);
 });
 
 test("sub-hour cost bins preserve minute trends instead of spreading an hourly total", async () => {
@@ -303,4 +327,24 @@ test("hasPeakOffPeakPricing detects whether any model uses time-of-day pricing",
   assert.equal(hasPeakOffPeakPricing({ models: {} }), false);
   assert.equal(hasPeakOffPeakPricing({ models: { gpt } }), false);
   assert.equal(hasPeakOffPeakPricing({ models: { gpt, deepseek } }), true);
+});
+
+test("buildPricingCatalog includes recently observed unconfigured models such as Codex official models", () => {
+  const catalog = buildPricingCatalog(
+    [],
+    [],
+    {},
+    "zh-CN",
+    ["gpt-5.5", "gpt-6-luna", "unknown", "091f23f88fe2dd77", "deepseek-v4-pro"],
+  );
+  const gpt55 = catalog.items.find((item) => item.name === "gpt-5.5");
+  assert.ok(gpt55, "observed official model without preset should be listed in pricing catalog");
+  assert.equal(gpt55.vendorGroup, "openai");
+  assert.deepEqual(gpt55.sources, ["observed"]);
+  const luna = catalog.items.find((item) => item.name === "gpt-6-luna");
+  assert.ok(luna, "observed preset model should remain listed with both sources");
+  assert.equal(luna.vendorGroup, "openai");
+  assert.deepEqual(luna.sources, ["observed", "preset"]);
+  assert.equal(catalog.items.some((item) => item.name === "unknown"), false);
+  assert.equal(catalog.items.some((item) => item.name === "091f23f88fe2dd77"), false);
 });

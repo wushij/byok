@@ -892,11 +892,12 @@ mod tests {
             crate::model::NewLlmCall {
                 purpose: crate::model::CallPurpose::Chat,
                 client_source: crate::model::CallClient::Internal,
+                route: crate::model::CallRoute::LocalByok,
                 call_id: call_id.clone(),
                 run_id: call_id.clone(),
                 conversation_id: call_id.clone(),
                 provider_call_index: 0,
-                model_hash: "test-model".into(),
+                model_hash: Some("test-model".into()),
                 provider_type: ProviderType::OpenAiChat,
                 provider_url: "http://127.0.0.1:1".into(),
                 request_type: ProviderType::OpenAiChat,

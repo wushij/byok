@@ -6,7 +6,7 @@ use std::{
 
 use tokio::sync::mpsc;
 
-use crate::store::{BufferedCursorTraceChunk, Store};
+use crate::store::{BufferedCursorTraceChunk, CursorTraceRecording, Store};
 
 use super::event::{TraceEvent, TRACE_ACTIVE, TRACE_DISABLED};
 
@@ -24,10 +24,21 @@ const MAX_PENDING_REQUESTS: usize = 100;
 const MAX_PENDING_BYTES: usize = 8 * 1024 * 1024;
 const FLUSH_INTERVAL: Duration = Duration::from_millis(50);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum TraceState {
     Active,
+    SummaryOnly,
     Disabled,
+}
+
+impl From<CursorTraceRecording> for TraceState {
+    fn from(mode: CursorTraceRecording) -> Self {
+        match mode {
+            CursorTraceRecording::Active => Self::Active,
+            CursorTraceRecording::SummaryOnly => Self::SummaryOnly,
+            CursorTraceRecording::Disabled => Self::Disabled,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -167,7 +178,7 @@ async fn process(
             model_id,
         } => {
             let state = match store
-                .start_cursor_trace_if_detailed(
+                .ensure_cursor_trace(
                     &request_id,
                     conversation_id.as_deref(),
                     &route,
@@ -175,8 +186,7 @@ async fn process(
                 )
                 .await
             {
-                Ok(true) => TraceState::Active,
-                Ok(false) => TraceState::Disabled,
+                Ok(mode) => TraceState::from(mode),
                 Err(error) => {
                     tracing::warn!(%request_id, %error, "failed to start Cursor trace");
                     TraceState::Disabled
@@ -184,7 +194,7 @@ async fn process(
             };
             activation.store(
                 match state {
-                    TraceState::Active => TRACE_ACTIVE,
+                    TraceState::Active | TraceState::SummaryOnly => TRACE_ACTIVE,
                     TraceState::Disabled => TRACE_DISABLED,
                 },
                 Ordering::Release,
@@ -199,7 +209,7 @@ async fn process(
             let state = ensure_state(store, states, &request_id).await;
             activation.store(
                 match state {
-                    TraceState::Active => TRACE_ACTIVE,
+                    TraceState::Active | TraceState::SummaryOnly => TRACE_ACTIVE,
                     TraceState::Disabled => TRACE_DISABLED,
                 },
                 Ordering::Release,
@@ -209,15 +219,24 @@ async fn process(
         _ => {}
     }
 
-    if !matches!(
-        ensure_state(store, states, &request_id).await,
-        TraceState::Active
-    ) {
+    let state = ensure_state(store, states, &request_id).await;
+    if state == TraceState::Disabled {
         if finishes_trace {
             states.remove(&request_id);
             buffers.remove(&request_id);
             request_orders.remove(&request_id);
         }
+        return;
+    }
+    if state == TraceState::SummaryOnly
+        && matches!(
+            &event,
+            TraceEvent::Request { .. }
+                | TraceEvent::Artifact { .. }
+                | TraceEvent::LinkedBlob { .. }
+                | TraceEvent::ResponseChunk { .. }
+        )
+    {
         return;
     }
 
@@ -411,7 +430,14 @@ async fn ensure_state(
         return state;
     }
     let state = match store.cursor_trace_exists(request_id).await {
-        Ok(true) => TraceState::Active,
+        Ok(true) => match store.detailed_logging().await {
+            Ok(true) => TraceState::Active,
+            Ok(false) => TraceState::SummaryOnly,
+            Err(error) => {
+                tracing::warn!(%request_id, %error, "failed to check detailed logging for Cursor trace");
+                TraceState::SummaryOnly
+            }
+        },
         Ok(false) => TraceState::Disabled,
         Err(error) => {
             tracing::warn!(%request_id, %error, "failed to resume Cursor trace");
@@ -668,5 +694,106 @@ mod tests {
             !buffers.contains_key("request"),
             "连续失败到上限要放弃，不能每条分片再试一次写库"
         );
+    }
+
+    #[tokio::test]
+    async fn official_summary_only_records_usage_without_persisting_payload_artifacts() {
+        let (_directory, store) = trace_store().await;
+        store.set_detailed_logging(false).await.unwrap();
+        let mut states = HashMap::new();
+        let mut buffers = HashMap::new();
+        let mut request_orders = HashMap::new();
+        let activation = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0));
+
+        process(
+            &store,
+            &mut states,
+            &mut buffers,
+            &mut request_orders,
+            TraceEvent::Begin {
+                request_id: "official-summary".into(),
+                activation: activation.clone(),
+                conversation_id: Some("conv-1".into()),
+                route: "cursor_official".into(),
+                model_id: Some("grok-4.7".into()),
+            },
+        )
+        .await;
+        assert_eq!(activation.load(Ordering::Acquire), TRACE_ACTIVE);
+
+        process(
+            &store,
+            &mut states,
+            &mut buffers,
+            &mut request_orders,
+            TraceEvent::Request {
+                request_id: "official-summary".into(),
+                artifact_type: "bidi_request".into(),
+                data: bytes::Bytes::from_static(b"payload-body"),
+                metadata: serde_json::json!({}),
+            },
+        )
+        .await;
+        process(
+            &store,
+            &mut states,
+            &mut buffers,
+            &mut request_orders,
+            TraceEvent::ResponseStarted {
+                request_id: "official-summary".into(),
+                status: 200,
+            },
+        )
+        .await;
+        process(
+            &store,
+            &mut states,
+            &mut buffers,
+            &mut request_orders,
+            TraceEvent::ResponseChunk {
+                request_id: "official-summary".into(),
+                source: "sse".into(),
+                data: bytes::Bytes::from_static(b"chunk-body"),
+            },
+        )
+        .await;
+        process(
+            &store,
+            &mut states,
+            &mut buffers,
+            &mut request_orders,
+            TraceEvent::Finish {
+                request_id: "official-summary".into(),
+                error: None,
+                usage: Some(crate::model::Usage {
+                    input_tokens: Some(2_500),
+                    context_input_tokens: None,
+                    output_tokens: Some(90),
+                    total_tokens: Some(2_590),
+                    cache_read_tokens: Some(500),
+                    cache_write_tokens: Some(0),
+                    reasoning_tokens: None,
+                }),
+            },
+        )
+        .await;
+
+        let trace = store
+            .cursor_trace("official-summary")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(trace.status, "completed");
+        assert_eq!(trace.http_status, Some(200));
+        assert_eq!(trace.input_tokens, Some(2_500));
+        assert_eq!(trace.output_tokens, Some(90));
+        assert_eq!(trace.cache_read_tokens, Some(500));
+        assert_eq!(trace.request_bytes, 0);
+        assert_eq!(trace.response_bytes, 0);
+        assert!(store
+            .cursor_trace_artifacts("official-summary")
+            .await
+            .unwrap()
+            .is_empty());
     }
 }

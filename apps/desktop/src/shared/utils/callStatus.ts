@@ -58,6 +58,10 @@ export function callClientLabel(source: string): string {
  */
 export const callClientSources = ["cursor", "codex", "claude", "external_api", "internal"] as const;
 
+export function isOfficialRoute(route: string): boolean {
+  return route === "official" || route === "cursor_official";
+}
+
 /**
  * 路由列：客户端来源 + 路由类型。
  *
@@ -65,11 +69,12 @@ export const callClientSources = ["cursor", "codex", "claude", "external_api", "
  * 不同的接入路径在表格里看起来是同一条。
  */
 export function callRouteLabel(call: { client_source: string; route: string }): string {
+  const official = isOfficialRoute(call.route);
   switch (call.client_source) {
-    case "cursor": return call.route === "cursor_official" ? `Grok · ${t("官方")}` : "Grok · BYOK";
-    case "codex": return "Codex · BYOK";
-    case "claude": return "Claude · BYOK";
-    case "external_api": return `${t("外部 API")} · BYOK`;
-    default: return call.route === "cursor_official" ? t("官方") : "BYOK";
+    case "cursor": return official ? `Grok · ${t("官方")}` : "Grok · BYOK";
+    case "codex": return official ? `Codex · ${t("官方")}` : "Codex · BYOK";
+    case "claude": return official ? `Claude · ${t("官方")}` : "Claude · BYOK";
+    case "external_api": return official ? `${t("外部 API")} · ${t("官方")}` : `${t("外部 API")} · BYOK`;
+    default: return official ? t("官方") : "BYOK";
   }
 }

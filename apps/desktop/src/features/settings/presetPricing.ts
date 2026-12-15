@@ -143,6 +143,47 @@ export const PRESET_MODEL_PRICING: readonly PricingPresetEntry[] = [
     vendorLabel: "MiniMax",
     rule: fixedRule(makePrice(1, 4, 0.1), makePrice(0.15, 0.6, 0.015)),
   },
+  // OpenAI（人民币按 1 USD = 7 CNY 折算，USD 为官方标准短上下文单价）
+  {
+    modelId: "gpt-6.3-astra",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(56, 280, 2.8), makePrice(8, 40, 0.4)),
+  },
+  {
+    modelId: "gpt-6.2-astra",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(56, 280, 2.8), makePrice(8, 40, 0.4)),
+  },
+  {
+    modelId: "gpt-6.2-sol",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(14, 70, 0.7), makePrice(2, 10, 0.1)),
+  },
+  {
+    modelId: "gpt-6.1-terra",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(7, 35, 0.35), makePrice(1, 5, 0.05)),
+  },
+  {
+    modelId: "gpt-6.1-sol",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(14, 70, 0.7), makePrice(2, 10, 0.1)),
+  },
+  {
+    modelId: "gpt-6-astra",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(70, 350, 7), makePrice(10, 50, 1)),
+  },
+  {
+    modelId: "gpt-6-sol",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(14, 70, 1.4), makePrice(2, 10, 0.2)),
+  },
+  {
+    modelId: "gpt-6-luna",
+    vendorLabel: "OpenAI",
+    rule: fixedRule(makePrice(0.7, 3.5, 0.07), makePrice(0.1, 0.5, 0.01)),
+  },
   // MiMo
   {
     modelId: "mimo-v2.6-pro",

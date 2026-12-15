@@ -616,15 +616,26 @@ mod tests {
             .await
             .unwrap();
 
+            let llm_call_route_column_exists: i64 = sqlx::query_scalar(
+                "SELECT EXISTS(
+                    SELECT 1 FROM pragma_table_info('llm_calls')
+                    WHERE name = 'route'
+                 )",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
             assert_eq!(checksum_after, checksum_before);
             assert_eq!(
                 versions,
                 vec![
                     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-                    23, 24, 25, 26, 27, 28, 29, 30, 31
+                    23, 24, 25, 26, 27, 28, 29, 30, 31, 32
                 ]
             );
             assert_eq!(cursor_trace_usage_columns_exist, 6);
+            assert_eq!(llm_call_route_column_exists, 1);
             assert_eq!(checkpoint_table_exists, 1);
             assert_eq!(argument_error_column_exists, 1);
             assert_eq!(client_source_column_exists, 1);

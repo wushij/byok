@@ -99,6 +99,22 @@ mod usage {
 }
 pub use usage::*;
 
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CallRoute {
+    #[default]
+    LocalByok,
+    Official,
+}
+impl CallRoute {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LocalByok => "local_byok",
+            Self::Official => "official",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum CallClient {
@@ -131,11 +147,12 @@ mod llm_call {
     #[derive(Clone, Debug)]
     pub struct NewLlmCall {
         pub client_source: super::CallClient,
+        pub route: super::CallRoute,
         pub call_id: String,
         pub run_id: String,
         pub conversation_id: String,
         pub provider_call_index: i64,
-        pub model_hash: String,
+        pub model_hash: Option<String>,
         pub provider_type: ProviderType,
         pub provider_url: String,
         pub request_type: ProviderType,
@@ -154,6 +171,7 @@ mod llm_call {
     #[derive(Clone, Debug, Serialize)]
     pub struct LlmCallSummary {
         pub client_source: String,
+        pub route: String,
         pub call_id: String,
         pub run_id: String,
         pub conversation_id: String,

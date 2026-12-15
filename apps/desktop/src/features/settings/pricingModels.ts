@@ -19,7 +19,7 @@ export type PricingTargetInfo = {
   legacyKeys: string[];
 };
 
-export type PricingItemSource = "configured" | "plugin" | "saved" | "preset";
+export type PricingItemSource = "configured" | "plugin" | "saved" | "observed" | "preset";
 
 export type PricingListItem = {
   name: string;
@@ -122,12 +122,15 @@ export function buildPricingCatalog(
   plugins: PluginDescriptor[],
   pricingModels: Record<string, ModelTokenPricing>,
   locale: Locale,
+  observedModels: readonly string[] = [],
 ): PricingCatalog {
   const targets = new Map<string, PricingTargetInfo>();
   const customOptions = new Map<string, ModelSelectOption>();
   const pluginOptions = new Map<string, ModelSelectOption>();
+  const observedOptions = new Map<string, ModelSelectOption>();
   const configuredNames = new Set<string>();
   const pluginNames = new Set<string>();
+  const observedNames = new Set<string>();
   const modelMetaByName = new Map<string, { family?: ModelFamily | null; baseUrl?: string }>();
 
   for (const model of models) {
@@ -186,6 +189,23 @@ export function buildPricingCatalog(
     for (const key of info.legacyKeys) knownLegacyKeys.add(key);
   }
 
+  const observedSkip = new Set(["unknown", "cursor"]);
+  for (const rawName of observedModels) {
+    const name = rawName.trim();
+    if (!name || observedSkip.has(name.toLowerCase()) || isLegacyHashKey(name)) continue;
+    observedNames.add(name);
+    if (targets.has(name) || knownLegacyKeys.has(name) || PRESET_PRICING_MAP.has(name)) continue;
+    targets.set(name, { name, providers: [], instanceCount: 0, legacyKeys: [] });
+    const vendor = resolveModelVendorIcon({ model_id: name });
+    observedOptions.set(name, {
+      value: name,
+      label: name,
+      group: t("近期调用模型"),
+      icon: vendor.icon,
+      iconSrc: vendor.src,
+    });
+  }
+
   const standaloneOptions: ModelSelectOption[] = [];
   const standaloneNames = new Set<string>();
   for (const key of Object.keys(pricingModels)) {
@@ -204,7 +224,12 @@ export function buildPricingCatalog(
     });
   }
 
-  const options = [...customOptions.values(), ...pluginOptions.values(), ...standaloneOptions];
+  const options = [
+    ...customOptions.values(),
+    ...pluginOptions.values(),
+    ...observedOptions.values(),
+    ...standaloneOptions,
+  ];
   const optionByName = new Map(options.map((option) => [option.value, option]));
 
   // 构建统一的列表模型清单：优先呈现已入库/已配置模型，随后按序补充尚未落库的内置参考预设
@@ -233,6 +258,7 @@ export function buildPricingCatalog(
     if (configuredNames.has(name)) sources.push("configured");
     if (pluginNames.has(name)) sources.push("plugin");
     if (standaloneNames.has(name) || resolved.rule) sources.push("saved");
+    if (observedNames.has(name)) sources.push("observed");
     if (preset) sources.push("preset");
 
     return {

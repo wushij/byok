@@ -55,6 +55,7 @@
   font-size: type.$font-size-4xs;
   font-weight: type.$font-weight-medium;
 
+  &[data-route="official"],
   &[data-route="cursor_official"] {
     color: var(--vscode-descriptionForeground);
     background: var(--oa-surface-well);

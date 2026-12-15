@@ -286,11 +286,12 @@ async fn start_recorder(store: &Store, call: RecordedCall<'_>) -> Result<CallRec
             // 但只有普通对话能当上下文用量锚点（见 `CallPurpose`）。
             purpose: invocation.purpose,
             client_source: invocation.client_source,
+            route: crate::model::CallRoute::LocalByok,
             call_id: invocation.call_id.clone(),
             run_id: invocation.run_id.clone(),
             conversation_id: invocation.conversation_id.clone(),
             provider_call_index: invocation.provider_call_index.min(i64::MAX as u64) as i64,
-            model_hash: model_hash.into(),
+            model_hash: Some(model_hash.into()),
             provider_type,
             provider_url: redact_url(request_url),
             request_type: provider_type,

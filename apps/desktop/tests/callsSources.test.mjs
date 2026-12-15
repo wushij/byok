@@ -24,10 +24,14 @@ test("the calls page source filter lists Claude exactly once", async () => {
 });
 
 test("每一路接入都有自己的路由标签，没有谁落进通用 BYOK", async () => {
-  const { callRouteLabel } = await loader.load("/src/shared/utils/callStatus.ts");
+  const { callRouteLabel, isOfficialRoute } = await loader.load("/src/shared/utils/callStatus.ts");
 
   assert.equal(callRouteLabel({ client_source: "claude", route: "local_byok" }), "Claude · BYOK");
   assert.equal(callRouteLabel({ client_source: "codex", route: "local_byok" }), "Codex · BYOK");
+  assert.equal(callRouteLabel({ client_source: "codex", route: "official" }), "Codex · 官方");
   assert.equal(callRouteLabel({ client_source: "cursor", route: "local_byok" }), "Grok · BYOK");
   assert.equal(callRouteLabel({ client_source: "cursor", route: "cursor_official" }), "Grok · 官方");
+  assert.equal(isOfficialRoute("local_byok"), false);
+  assert.equal(isOfficialRoute("official"), true);
+  assert.equal(isOfficialRoute("cursor_official"), true);
 });
