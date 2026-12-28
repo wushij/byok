@@ -83,6 +83,8 @@ impl Provider for OpenAiResponsesProvider {
             apply_model(&mut body, &request.model, config.max_output_tokens)?;
             apply_client_options(&mut body, &request.model.client);
             merge_extra_params(&mut body, &request.model.extra_params)?;
+            super::persistent::apply_public_persistent_params(&mut body, &config.request_url);
+            let background_enabled = super::persistent::is_background_enabled(&body);
             apply_service_tier(&mut body, &request.model);
             apply_openai_prompt_cache_key(&mut body, &conversation_id, &config.request_url)?;
             let request_headers = recorded_headers(&config, &[("content-type", "application/json")]);
@@ -99,19 +101,6 @@ impl Provider for OpenAiResponsesProvider {
                 recorder.as_ref(),
             ).await? else { return };
             yield ModelEvent::Start { model_call_id: call_id };
-            let chunk_recorder = recorder.clone();
-            let chunks = response.bytes_stream()
-                .map(|chunk| chunk.map_err(Error::from))
-                .then(move |chunk| {
-                    let recorder = chunk_recorder.clone();
-                    async move {
-                        let chunk = chunk?;
-                        if let Some(recorder) = recorder { recorder.response_chunk(&chunk).await?; }
-                        Ok::<_, Error>(chunk)
-                    }
-                });
-            let source = chunks.eventsource();
-            futures_util::pin_mut!(source);
             let mut text_open = false;
             let mut text = String::new();
             let mut thinking_open = false;
@@ -120,19 +109,200 @@ impl Provider for OpenAiResponsesProvider {
             let mut saw_tool = false;
             let mut saw_completed_item = false;
             let mut terminal = false;
+            let mut active_response_id: Option<String> = None;
+            let mut last_seq: Option<u64> = None;
+            let mut reconnect_attempts = 0_u32;
+            const MAX_STREAM_RECONNECTS: u32 = 3;
+            let initial_is_sse = response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.contains("text/event-stream"));
+            let mut pending_synthetic_events: std::collections::VecDeque<Value> = std::collections::VecDeque::new();
+            type SseSource = std::pin::Pin<
+                Box<
+                    dyn futures_util::Stream<
+                            Item = std::result::Result<
+                                eventsource_stream::Event,
+                                eventsource_stream::EventStreamError<Error>,
+                            >,
+                        > + Send,
+                >,
+            >;
+            let mut source: Option<SseSource> = if !initial_is_sse && background_enabled {
+                let bytes = response.bytes().await.map_err(Error::Http)?;
+                let mut value: Value = serde_json::from_slice(&bytes)?;
+                if super::persistent::response_status_is_pending(&value) {
+                    value = super::persistent::poll_background_response(
+                        &outbound,
+                        &config.request_url,
+                        &config.api_key,
+                        &config.custom_headers,
+                        value,
+                        config.request_timeout,
+                        &cancellation,
+                    )
+                    .await?;
+                }
+                if let Some(recorder) = &recorder {
+                    if let Ok(raw) = serde_json::to_vec(&value) {
+                        recorder.response_chunk(&raw).await?;
+                    }
+                }
+                pending_synthetic_events.extend(events_from_final_response(value));
+                None
+            } else {
+                let chunk_recorder = recorder.clone();
+                let chunks = response.bytes_stream()
+                    .map(|chunk| chunk.map_err(Error::from))
+                    .then(move |chunk| {
+                        let recorder = chunk_recorder.clone();
+                        async move {
+                            let chunk = chunk?;
+                            if let Some(recorder) = recorder { recorder.response_chunk(&chunk).await?; }
+                            Ok::<_, Error>(chunk)
+                        }
+                    });
+                Some(Box::pin(chunks.eventsource()))
+            };
             loop {
-                let event = tokio::select! {
-                    _ = cancellation.cancelled() => { return; }
-                    event = source.next() => event,
+                let (event_name, value): (String, Value) = if let Some(synthetic) = pending_synthetic_events.pop_front() {
+                    (String::new(), synthetic)
+                } else {
+                    let Some(stream) = source.as_mut() else { break };
+                    let event = tokio::select! {
+                        _ = cancellation.cancelled() => {
+                            if background_enabled {
+                                if let Some(id) = active_response_id.as_deref() {
+                                    super::persistent::cancel_background_response(
+                                        &outbound,
+                                        &config.request_url,
+                                        &config.api_key,
+                                        &config.custom_headers,
+                                        id,
+                                    )
+                                    .await;
+                                }
+                            }
+                            return;
+                        }
+                        event = stream.next() => event,
+                    };
+                    let mut should_reconnect = false;
+                    let mut stream_err: Option<Error> = None;
+                    let parsed = match event {
+                        Some(Ok(event)) if event.data == "[DONE]" => {
+                            if background_enabled && !terminal && active_response_id.is_some() {
+                                should_reconnect = true;
+                                None
+                            } else {
+                                break;
+                            }
+                        }
+                        Some(Ok(event)) => Some((event.event, serde_json::from_str::<Value>(&event.data)?)),
+                        Some(Err(error)) => {
+                            let error = map_sse_error("OpenAI Responses", error);
+                            if background_enabled && !terminal && active_response_id.is_some() {
+                                stream_err = Some(error);
+                                should_reconnect = true;
+                                None
+                            } else {
+                                Err(error)?;
+                                unreachable!();
+                            }
+                        }
+                        None => {
+                            if background_enabled && !terminal && active_response_id.is_some() {
+                                should_reconnect = true;
+                                None
+                            } else {
+                                break;
+                            }
+                        }
+                    };
+                    if should_reconnect {
+                        let Some(id) = active_response_id.clone() else { break };
+                        if reconnect_attempts >= MAX_STREAM_RECONNECTS {
+                            if let Some(error) = stream_err {
+                                Err(error)?;
+                            }
+                            break;
+                        }
+                        reconnect_attempts += 1;
+                        let Some(reconnected) = super::persistent::open_background_stream(
+                            super::persistent::BackgroundStreamRequest {
+                                outbound: &outbound,
+                                base_url: &config.request_url,
+                                api_key: &config.api_key,
+                                custom_headers: &config.custom_headers,
+                                response_id: &id,
+                                starting_after: last_seq,
+                                timeout: config.request_timeout,
+                            },
+                            &cancellation,
+                        )
+                        .await? else { return };
+                        let reconnected_is_sse = reconnected
+                            .headers()
+                            .get(reqwest::header::CONTENT_TYPE)
+                            .and_then(|value| value.to_str().ok())
+                            .is_some_and(|value| value.contains("text/event-stream"));
+                        if reconnected_is_sse {
+                            let chunk_recorder = recorder.clone();
+                            let chunks = reconnected.bytes_stream()
+                                .map(|chunk| chunk.map_err(Error::from))
+                                .then(move |chunk| {
+                                    let recorder = chunk_recorder.clone();
+                                    async move {
+                                        let chunk = chunk?;
+                                        if let Some(recorder) = recorder { recorder.response_chunk(&chunk).await?; }
+                                        Ok::<_, Error>(chunk)
+                                    }
+                                });
+                            source = Some(Box::pin(chunks.eventsource()));
+                        } else {
+                            let bytes = reconnected.bytes().await.map_err(Error::Http)?;
+                            let mut value: Value = serde_json::from_slice(&bytes)?;
+                            if super::persistent::response_status_is_pending(&value) {
+                                value = super::persistent::poll_background_response(
+                                    &outbound,
+                                    &config.request_url,
+                                    &config.api_key,
+                                    &config.custom_headers,
+                                    value,
+                                    config.request_timeout,
+                                    &cancellation,
+                                )
+                                .await?;
+                            }
+                            if let Some(recorder) = &recorder {
+                                if let Ok(raw) = serde_json::to_vec(&value) {
+                                    recorder.response_chunk(&raw).await?;
+                                }
+                            }
+                            pending_synthetic_events.extend(events_from_final_response(value));
+                            source = None;
+                        }
+                        continue;
+                    }
+                    let Some(pair) = parsed else { continue };
+                    pair
                 };
-                let Some(event) = event else { break };
-                let event = event.map_err(|error| map_sse_error("OpenAI Responses", error))?;
-                if event.data == "[DONE]" { break; }
-                let value: Value = serde_json::from_str(&event.data)?;
+                if let Some(id) = value.pointer("/response/id").and_then(Value::as_str)
+                    .map(str::trim).filter(|id| !id.is_empty())
+                {
+                    active_response_id = Some(id.to_owned());
+                }
+                if let Some(seq) = value.get("sequence_number").and_then(Value::as_u64) {
+                    if last_seq.is_none_or(|prev| seq > prev) {
+                        reconnect_attempts = 0;
+                    }
+                    last_seq = Some(seq);
+                }
                 if let Some(error) = provider_event_error("OpenAI Responses", &value) {
                     Err(error)?;
                 }
-                let kind = value.get("type").and_then(Value::as_str).unwrap_or(&event.event);
+                let kind = value.get("type").and_then(Value::as_str).unwrap_or(&event_name);
                 match kind {
                     "response.output_text.delta" => {
                         if thinking_open { thinking_open = false; yield ModelEvent::ThinkingEnd; }
@@ -275,6 +445,9 @@ impl Provider for OpenAiResponsesProvider {
                         }
                         yield ModelEvent::Done(FinishReason::Length);
                     }
+                    "response.cancelled" => {
+                        Err(Error::Cancelled)?;
+                    }
                     _ => {}
                 }
             }
@@ -301,6 +474,30 @@ impl Provider for OpenAiResponsesProvider {
             }
         })
     }
+}
+
+fn events_from_final_response(response: Value) -> Vec<Value> {
+    let mut events = Vec::new();
+    if let Some(items) = response.get("output").and_then(Value::as_array) {
+        for (index, item) in items.iter().enumerate() {
+            events.push(json!({
+                "type": "response.output_item.done",
+                "output_index": index,
+                "item": item,
+            }));
+        }
+    }
+    let event_type = match response.get("status").and_then(Value::as_str) {
+        Some("incomplete") => "response.incomplete",
+        Some("failed") => "response.failed",
+        Some("cancelled") => "response.cancelled",
+        _ => "response.completed",
+    };
+    events.push(json!({
+        "type": event_type,
+        "response": response,
+    }));
+    events
 }
 
 fn response_item_text(item: &Value) -> Option<String> {
@@ -1142,5 +1339,91 @@ mod tests {
         let mut body = json!({});
         apply_model(&mut body, &model, None).unwrap();
         assert!(body.get("reasoning").is_none());
+    }
+
+    #[tokio::test]
+    async fn background_responses_stream_reconnects_after_early_disconnect() {
+        use axum::{
+            body::Body,
+            extract::{Path, Query},
+            http::{header, StatusCode},
+            response::Response,
+            routing::{get, post},
+            Router,
+        };
+        use std::{
+            collections::HashMap,
+            sync::{Arc, Mutex},
+        };
+
+        let captured_after = Arc::new(Mutex::new(None::<String>));
+        let captured_after_srv = captured_after.clone();
+        let app = Router::new()
+            .route(
+                "/v1/responses",
+                post(|| async move {
+                    let sse = concat!(
+                        "event: response.created\n",
+                        "data: {\"type\":\"response.created\",\"sequence_number\":1,\"response\":{\"id\":\"resp_bg_1\",\"status\":\"in_progress\"}}\n\n",
+                    );
+                    Response::builder()
+                        .status(StatusCode::OK)
+                        .header(header::CONTENT_TYPE, "text/event-stream")
+                        .body(Body::from(sse))
+                        .unwrap()
+                }),
+            )
+            .route(
+                "/v1/responses/{id}",
+                get(
+                    move |Path(id): Path<String>, Query(query): Query<HashMap<String, String>>| {
+                        let captured_after_srv = captured_after_srv.clone();
+                        async move {
+                            assert_eq!(id, "resp_bg_1");
+                            assert_eq!(query.get("stream").map(String::as_str), Some("true"));
+                            *captured_after_srv.lock().unwrap() =
+                                query.get("starting_after").cloned();
+                            let sse = concat!(
+                                "event: response.output_text.delta\n",
+                                "data: {\"type\":\"response.output_text.delta\",\"sequence_number\":2,\"delta\":\"resumed\"}\n\n",
+                                "event: response.output_text.done\n",
+                                "data: {\"type\":\"response.output_text.done\",\"sequence_number\":3,\"text\":\"resumed\"}\n\n",
+                                "event: response.completed\n",
+                                "data: {\"type\":\"response.completed\",\"sequence_number\":4,\"response\":{\"id\":\"resp_bg_1\",\"status\":\"completed\",\"output\":[]}}\n\n",
+                            );
+                            Response::builder()
+                                .status(StatusCode::OK)
+                                .header(header::CONTENT_TYPE, "text/event-stream")
+                                .body(Body::from(sse))
+                                .unwrap()
+                        }
+                    },
+                ),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let provider = OpenAiResponsesProvider::new(
+            crate::network::OutboundClient::fixed(reqwest::Client::new()),
+            testing::provider_config(
+                crate::config::ProviderKind::OpenAiResponses,
+                format!("http://{addr}/v1/responses"),
+            ),
+        );
+        let mut invocation = testing::invocation("gpt-6.3-astra");
+        invocation.request.model.extra_params = json!({"background": true});
+
+        let events =
+            testing::drain(provider.stream(invocation, tokio_util::sync::CancellationToken::new()))
+                .await
+                .expect("background stream should resume after early disconnect");
+
+        assert_eq!(captured_after.lock().unwrap().as_deref(), Some("1"));
+        assert!(events
+            .iter()
+            .any(|event| matches!(event, ModelEvent::TextDelta(text) if text == "resumed")));
+        assert_eq!(testing::finish_of(&events), Some(FinishReason::Stop));
+
+        server.abort();
     }
 }

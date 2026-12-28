@@ -615,7 +615,7 @@ fn configured_default_effort(model: &ModelConfig) -> &'static str {
         Some("medium") => "medium",
         Some("high") => "high",
         Some("xhigh") => "xhigh",
-        Some("max") => "max",
+        Some("max" | "ultra" | "persistent") => "max",
         _ => "high",
     }
 }

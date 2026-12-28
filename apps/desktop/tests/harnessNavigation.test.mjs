@@ -111,6 +111,10 @@ test("server errors are shown as readable text, never as the raw service sentenc
   assert.match(clientErrorText(new Error("configuration error: Codex configuration restored, but the restore receipt could not be removed: Access is denied")), /最终收据.*清理/);
   assert.match(clientErrorText(new Error("configuration error: configure the actual context window for GPT")), /上下文窗口/);
   assert.match(clientErrorText(new Error("configuration error: configure a context window between 4096 and 10000000 tokens for gpt-6-luna")), /上下文窗口/);
+  assert.match(clientErrorText(new Error("configuration error: quit Codex before applying the local route, then reopen it")), /退出 Codex.*应用接管/);
+  assert.match(clientErrorText(new Error("configuration error: quit Codex before restoring its configuration, then reopen it")), /退出 Codex.*撤销接管/);
+  assert.match(clientErrorText(new Error("configuration error: quit Claude Desktop before applying the gateway profile")), /退出 Claude Desktop.*应用接管/);
+  assert.match(clientErrorText(new Error("configuration error: enable the Claude gateway before applying the takeover")), /先启用 Claude 网关/);
 
   // 认不出的原因保留原句（去掉前缀），否则排查时什么都看不到。
   assert.equal(clientErrorText(new Error("configuration error: something new happened")), "something new happened");

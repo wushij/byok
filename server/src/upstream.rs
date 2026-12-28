@@ -173,12 +173,20 @@ where
     let mut budget = RetryBudget::new(outbound);
     let mut efforts =
         crate::provider::effort_fallback::EffortFallback::new(request.body, request.effort);
+    let mut gzip_body = maybe_gzip_json(request.body, call.url);
     loop {
+        let gzip_attempt = gzip_body.clone();
         let attempt = tokio::select! {
             _ = cancellation.cancelled() => return Ok(None),
             result = tokio::time::timeout_at(deadline, attempt_with_budget(
                 call, outbound,
-                |client| build(client, request.body).timeout(deadline.saturating_duration_since(tokio::time::Instant::now())),
+                |client| {
+                    let builder = build(client, request.body).timeout(deadline.saturating_duration_since(tokio::time::Instant::now()));
+                    match &gzip_attempt {
+                        Some(encoded) => apply_gzip_body(client, builder, encoded),
+                        None => builder,
+                    }
+                },
                 cancellation, recorder, &mut budget,
             )) => match result {
                 Ok(result) => result?,
@@ -199,6 +207,16 @@ where
                     },
                 };
                 let message = String::from_utf8_lossy(&body);
+                if gzip_body.is_some() && rejects_gzip_body(status, &message) {
+                    remember_gzip_unsupported(call.url);
+                    gzip_body = None;
+                    tracing::warn!(
+                        model = call.model,
+                        status,
+                        "upstream rejected gzip request body; retrying uncompressed and disabling gzip for this host"
+                    );
+                    continue;
+                }
                 let cache_rejected = request.body.get("prompt_cache_key").is_some()
                     && rejects_prompt_cache_key(status, &message);
                 let change = if cache_rejected {
@@ -230,6 +248,7 @@ where
                             tracing::warn!("failed to record the adjusted request: {error}");
                         }
                     }
+                    gzip_body = maybe_gzip_json(request.body, call.url);
                     continue;
                 }
                 return Err(Error::UpstreamRejected {
@@ -249,6 +268,105 @@ where
             }
         }
     }
+}
+
+/// 请求体超过 64 KB 且压缩后更小时尝试 gzip 上传；上游拒绝时自动回退并按 host 记住。
+const GZIP_REQUEST_THRESHOLD: usize = 64 * 1024;
+const GZIP_UNSUPPORTED_HOSTS_LIMIT: usize = 256;
+
+fn gzip_unsupported_hosts() -> &'static parking_lot::Mutex<std::collections::HashSet<String>> {
+    static HOSTS: std::sync::OnceLock<parking_lot::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    HOSTS.get_or_init(|| parking_lot::Mutex::new(std::collections::HashSet::new()))
+}
+
+fn gzip_host_key(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    let host = parsed.host_str()?;
+    let port = parsed.port_or_known_default();
+    Some(match port {
+        Some(port) => format!("{}://{host}:{port}", parsed.scheme()),
+        None => format!("{}://{host}", parsed.scheme()),
+    })
+}
+
+fn remember_gzip_unsupported(url: &str) {
+    let Some(key) = gzip_host_key(url) else {
+        return;
+    };
+    let mut hosts = gzip_unsupported_hosts().lock();
+    if hosts.len() >= GZIP_UNSUPPORTED_HOSTS_LIMIT {
+        hosts.clear();
+    }
+    hosts.insert(key);
+}
+
+fn gzip_is_unsupported(url: &str) -> bool {
+    gzip_host_key(url).is_some_and(|key| gzip_unsupported_hosts().lock().contains(&key))
+}
+
+fn maybe_gzip_json(body: &serde_json::Value, url: &str) -> Option<Vec<u8>> {
+    if gzip_is_unsupported(url) {
+        return None;
+    }
+    let raw = serde_json::to_vec(body).ok()?;
+    if raw.len() < GZIP_REQUEST_THRESHOLD {
+        return None;
+    }
+    use std::io::Write;
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(&raw).ok()?;
+    let encoded = encoder.finish().ok()?;
+    (encoded.len() < raw.len()).then_some(encoded)
+}
+
+fn apply_gzip_body(
+    client: &reqwest::Client,
+    builder: reqwest::RequestBuilder,
+    encoded: &[u8],
+) -> reqwest::RequestBuilder {
+    let Some(cloned) = builder.try_clone() else {
+        return builder;
+    };
+    let Ok(mut req) = cloned.build() else {
+        return builder;
+    };
+    *req.body_mut() = Some(reqwest::Body::from(encoded.to_vec()));
+    let headers = req.headers_mut();
+    headers.insert(
+        reqwest::header::CONTENT_TYPE,
+        reqwest::header::HeaderValue::from_static("application/json"),
+    );
+    headers.insert(
+        reqwest::header::CONTENT_ENCODING,
+        reqwest::header::HeaderValue::from_static("gzip"),
+    );
+    headers.remove(reqwest::header::CONTENT_LENGTH);
+    reqwest::RequestBuilder::from_parts(client.clone(), req)
+}
+
+fn rejects_gzip_body(status: u16, body: &str) -> bool {
+    if status == 415 {
+        return true;
+    }
+    if status != 400 {
+        return false;
+    }
+    let lower = body.to_ascii_lowercase();
+    [
+        "content-encoding",
+        "content encoding",
+        "gzip",
+        "unmarshal chat params failed",
+        "invalid character",
+        "cannot unmarshal",
+        "unexpected end of json",
+        "invalid json",
+        "failed to decode",
+        "unsupported_encoding",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
 }
 
 fn parse_retry_after_header(headers: &reqwest::header::HeaderMap) -> Option<u64> {
@@ -1601,5 +1719,116 @@ mod tests {
             events.push(event.unwrap());
         }
         events
+    }
+
+    #[test]
+    fn gzip_threshold_and_rejection_classifier_are_strict() {
+        let small = json!({"messages": [{"role": "user", "content": "hi"}]});
+        assert!(maybe_gzip_json(&small, "http://127.0.0.1:1/v1/chat").is_none());
+
+        let large = json!({"messages": [{"role": "user", "content": "x".repeat(80 * 1024)}]});
+        let encoded = maybe_gzip_json(&large, "http://127.0.0.1:2/v1/chat").unwrap();
+        assert!(encoded.len() < 8 * 1024);
+
+        assert!(rejects_gzip_body(415, ""));
+        assert!(rejects_gzip_body(400, "invalid json: unexpected byte"));
+        assert!(rejects_gzip_body(400, "unsupported Content-Encoding"));
+        assert!(!rejects_gzip_body(
+            400,
+            r#"{"code":11133,"msg":"Invalid request parameters"}"#
+        ));
+    }
+
+    #[tokio::test]
+    async fn send_json_gzips_large_bodies_falls_back_on_415_and_remembers_host() {
+        use crate::provider::effort_fallback::EffortField;
+        use axum::{
+            body::Bytes,
+            extract::State,
+            http::{HeaderMap, StatusCode},
+            response::IntoResponse,
+            routing::post,
+            Router,
+        };
+        type SeenRequests = Arc<tokio::sync::Mutex<Vec<(Option<String>, usize)>>>;
+        let seen: SeenRequests = Arc::new(tokio::sync::Mutex::new(Vec::new()));
+        let app = Router::new()
+            .route(
+                "/v1/chat",
+                post(
+                    |State(seen): State<SeenRequests>, headers: HeaderMap, body: Bytes| async move {
+                        let enc = headers
+                            .get(reqwest::header::CONTENT_ENCODING)
+                            .and_then(|v| v.to_str().ok())
+                            .map(str::to_owned);
+                        seen.lock().await.push((enc.clone(), body.len()));
+                        if enc.as_deref() == Some("gzip") {
+                            (StatusCode::UNSUPPORTED_MEDIA_TYPE, "no gzip").into_response()
+                        } else {
+                            (StatusCode::OK, "ok").into_response()
+                        }
+                    },
+                ),
+            )
+            .with_state(seen.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let url = format!("http://{addr}/v1/chat");
+        let task = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let mut body = json!({"messages": [{"role": "user", "content": "a".repeat(80 * 1024)}]});
+        let first = send_json(
+            &UpstreamCall {
+                label: "test",
+                model: "m",
+                url: &url,
+            },
+            &fixed_outbound(),
+            JsonRequest {
+                body: &mut body,
+                effort: EffortField::Chat,
+                timeout: Duration::from_secs(5),
+            },
+            |client, body| client.post(&url).json(body),
+            &CancellationToken::new(),
+            None,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(first.status(), StatusCode::OK);
+
+        // 第二次请求应直接走未压缩，不再撞 415。
+        let second = send_json(
+            &UpstreamCall {
+                label: "test",
+                model: "m",
+                url: &url,
+            },
+            &fixed_outbound(),
+            JsonRequest {
+                body: &mut body,
+                effort: EffortField::Chat,
+                timeout: Duration::from_secs(5),
+            },
+            |client, body| client.post(&url).json(body),
+            &CancellationToken::new(),
+            None,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(second.status(), StatusCode::OK);
+
+        let recorded = seen.lock().await.clone();
+        assert_eq!(recorded.len(), 3);
+        assert_eq!(recorded[0].0.as_deref(), Some("gzip"));
+        assert!(recorded[0].1 < 8 * 1024);
+        assert_eq!(recorded[1].0, None);
+        assert!(recorded[1].1 > 80 * 1024);
+        assert_eq!(recorded[2].0, None);
+        task.abort();
     }
 }

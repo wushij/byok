@@ -188,8 +188,8 @@ function ModelListRow({ model, disabled, testing, result, onTest, onEdit, onDupl
   const distinctId = model.model_id && model.model_id !== title ? model.model_id : null;
   return <div className={styles.modelRow}>
     <div className={styles.modelRowIdentity}>
-      <span className={styles.modelRowBrandBadge}>
-        <Icon icon={vendor.icon} src={vendor.src} size="1.15em" />
+      <span className={styles.modelRowBrandBadge} data-tile={vendor.tile || undefined}>
+        <Icon icon={vendor.icon} src={vendor.src} size={vendor.tile ? "100%" : "1.15em"} />
       </span>
       <div className={styles.modelRowName}>
         <span className={styles.modelRowNameText}>{title}</span>
@@ -329,8 +329,8 @@ function ModelGrid({
       return <Card className={styles.modelCard} data-model-hash={model.model_hash} key={model.model_hash}>
         <div className={styles.modelCardContent}>
           <div className={styles.modelCardTop}>
-            <span className={styles.modelBrandBadge}>
-              <Icon icon={vendor.icon} src={vendor.src} size="1.25em" />
+            <span className={styles.modelBrandBadge} data-tile={vendor.tile || undefined}>
+              <Icon icon={vendor.icon} src={vendor.src} size={vendor.tile ? "100%" : "1.25em"} />
             </span>
             <div className={styles.modelCardName}>
               <span className={styles.modelCardNameText} title={title}>{title}</span>

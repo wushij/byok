@@ -366,6 +366,94 @@ impl CodexGateway {
 
     pub async fn apply_with_force(&self, force: bool) -> Result<CodexStatus> {
         let _operation = self.inner.operations.lock().await;
+        self.apply_locked(force, true).await
+    }
+
+    /// 启动后按持久化意图自动恢复 Codex 接管。
+    ///
+    /// 隔离数据目录下跳过真实用户目录；只在网关已启用、未产生外部/受管冲突且 Codex
+    /// 未运行时写回 `config.toml`，绝不强制覆盖配置或结束客户端进程。
+    pub async fn reapply_if_desired(&self, shutdown: CancellationToken) {
+        if std::env::var_os("BYOK_DATA_DIR").is_some() {
+            return;
+        }
+        self.reapply_if_desired_with(shutdown, super::ui_cache::codex_running)
+            .await;
+    }
+
+    async fn reapply_if_desired_with(
+        &self,
+        shutdown: CancellationToken,
+        is_running: impl FnOnce() -> bool + Send + 'static,
+    ) {
+        if shutdown.is_cancelled() {
+            return;
+        }
+        let _operation = self.inner.operations.lock().await;
+        if shutdown.is_cancelled() {
+            return;
+        }
+        let desired = match self.inner.store.codex_takeover_desired().await {
+            Ok(desired) => desired,
+            Err(error) => {
+                tracing::warn!(%error, "cannot read Codex takeover intent at startup");
+                return;
+            }
+        };
+        if !desired {
+            return;
+        }
+        let settings = match self.inner.store.codex_settings().await {
+            Ok(settings) => settings,
+            Err(error) => {
+                tracing::warn!(%error, "cannot read Codex settings for startup reapply");
+                return;
+            }
+        };
+        if !settings.enabled {
+            return;
+        }
+        let home = match settings.resolved_home() {
+            Ok(home) => home,
+            Err(error) => {
+                tracing::warn!(%error, "cannot resolve Codex home for startup reapply");
+                return;
+            }
+        };
+        match config::inspect(&home, &self.inner.requirements) {
+            Ok(status) if status.applied => return,
+            Ok(status) if status.conflict => {
+                tracing::warn!(
+                    kind = status.conflict_kind,
+                    "Codex configuration has conflicts; skipped automatic takeover reapply"
+                );
+                return;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(%error, "cannot inspect Codex configuration for startup reapply");
+                return;
+            }
+        }
+        let running = tokio::task::spawn_blocking(is_running)
+            .await
+            .unwrap_or(true);
+        if running {
+            tracing::info!("Codex is running; skipped automatic takeover reapply");
+            return;
+        }
+        if shutdown.is_cancelled() {
+            return;
+        }
+        match self.apply_locked(false, false).await {
+            Ok(_) => tracing::info!("reapplied Codex takeover after startup"),
+            Err(error) => {
+                tracing::warn!(%error, "failed to reapply Codex takeover after startup");
+            }
+        }
+    }
+
+    async fn apply_locked(&self, force: bool, persist_desired: bool) -> Result<CodexStatus> {
         let settings = self.inner.store.codex_settings().await?;
         if !settings.enabled {
             return Err(Error::Config(
@@ -437,6 +525,9 @@ impl CodexGateway {
             &self.inner.requirements,
             force,
         )?;
+        if persist_desired {
+            self.inner.store.set_codex_takeover_desired(true).await?;
+        }
         self.status().await
     }
 
@@ -514,6 +605,7 @@ impl CodexGateway {
         }
         let settings = self.inner.store.codex_settings().await?;
         let restored = config::restore(&settings.resolved_home()?, &self.inner.requirements)?;
+        self.inner.store.set_codex_takeover_desired(false).await?;
         self.status_with_restore(restored.restore_preserved).await
     }
 
@@ -886,10 +978,25 @@ async fn start_official_recorder(
             request_url,
             model_id: model_id.to_owned(),
             display_name,
-            reasoning_effort: body
-                .pointer("/reasoning/effort")
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned),
+            reasoning_effort: {
+                let raw = body
+                    .pointer("/reasoning/effort")
+                    .and_then(serde_json::Value::as_str);
+                let is_placeholder = raw.is_none_or(|effort| {
+                    matches!(
+                        effort.trim().to_ascii_lowercase().as_str(),
+                        "" | "none" | "off" | "disabled"
+                    )
+                });
+                if !super::is_auxiliary_subagent(subagent)
+                    && is_placeholder
+                    && crate::provider::persistent::has_active_codex_persistent_mode(body)
+                {
+                    Some("persistent".to_owned())
+                } else {
+                    raw.map(str::to_owned)
+                }
+            },
             fast: body
                 .get("service_tier")
                 .and_then(serde_json::Value::as_str)
@@ -1357,5 +1464,71 @@ mod tests {
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert!(value["error"].get("code").is_none());
         assert_eq!(value["error"]["type"], "invalid_request_error");
+    }
+
+    #[tokio::test]
+    async fn reapply_restores_codex_after_shutdown_but_respects_restore() {
+        let (_directory, store, gateway, _token) = enabled_gateway().await;
+        assert!(!store.codex_takeover_desired().await.unwrap());
+
+        let applied = gateway.apply().await.unwrap();
+        assert!(applied.configured);
+        assert!(store.codex_takeover_desired().await.unwrap());
+
+        gateway.shutdown().await.unwrap();
+        let after_shutdown = gateway.status().await.unwrap();
+        assert!(!after_shutdown.configured);
+        assert!(store.codex_takeover_desired().await.unwrap());
+
+        gateway.start().await.unwrap();
+        gateway
+            .reapply_if_desired_with(CancellationToken::new(), || false)
+            .await;
+        assert!(gateway.status().await.unwrap().configured);
+
+        let restored = gateway.restore().await.unwrap();
+        assert!(!restored.configured);
+        assert!(!store.codex_takeover_desired().await.unwrap());
+
+        gateway
+            .reapply_if_desired_with(CancellationToken::new(), || false)
+            .await;
+        assert!(!gateway.status().await.unwrap().configured);
+        gateway.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn reapply_skips_when_codex_running_conflicting_or_cancelled() {
+        let (directory, store, gateway, _token) = enabled_gateway().await;
+        gateway.apply().await.unwrap();
+        gateway.shutdown().await.unwrap();
+        gateway.start().await.unwrap();
+
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        gateway.reapply_if_desired_with(cancelled, || false).await;
+        assert!(!gateway.status().await.unwrap().configured);
+
+        gateway
+            .reapply_if_desired_with(CancellationToken::new(), || true)
+            .await;
+        assert!(!gateway.status().await.unwrap().configured);
+
+        let config_path = directory.path().join("codex-home").join("config.toml");
+        let external = "model_provider = \"external\"\n\n[model_providers.external]\nbase_url = \"https://example.invalid/v1\"\n";
+        std::fs::write(&config_path, external).unwrap();
+        gateway
+            .reapply_if_desired_with(CancellationToken::new(), || false)
+            .await;
+        assert_eq!(std::fs::read_to_string(&config_path).unwrap(), external);
+        assert!(!gateway.status().await.unwrap().configured);
+        assert!(store.codex_takeover_desired().await.unwrap());
+
+        std::fs::remove_file(&config_path).unwrap();
+        gateway
+            .reapply_if_desired_with(CancellationToken::new(), || false)
+            .await;
+        assert!(gateway.status().await.unwrap().configured);
+        gateway.shutdown().await.unwrap();
     }
 }

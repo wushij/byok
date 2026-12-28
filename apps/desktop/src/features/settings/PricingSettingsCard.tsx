@@ -501,8 +501,8 @@ function PricingTableRow({
   return (
     <div className={styles.row} data-unconfigured={!isSavedInCurrency || undefined}>
       <div className={styles.modelCell}>
-        <span className={styles.vendorBadge} aria-hidden="true">
-          <Icon icon={item.icon} src={item.iconSrc} size="1.15em" />
+        <span className={styles.vendorBadge} data-tile={item.iconTile || undefined} aria-hidden="true">
+          <Icon icon={item.icon} src={item.iconSrc} size={item.iconTile ? "100%" : "1.15em"} />
         </span>
         <span className={styles.modelName} title={item.name}>{item.name}</span>
       </div>
@@ -952,8 +952,8 @@ export function PricingSettingsCard() {
               </>
             ) : (
               <div className={styles.editingTarget}>
-                <span className={styles.vendorBadge} aria-hidden="true">
-                  <Icon icon={editorVendor?.icon} src={editorVendor?.src} size="1.2em" />
+                <span className={styles.vendorBadge} data-tile={editorVendor?.tile || undefined} aria-hidden="true">
+                  <Icon icon={editorVendor?.icon} src={editorVendor?.src} size={editorVendor?.tile ? "100%" : "1.2em"} />
                 </span>
                 <div className={styles.modelInfo}>
                   <strong className={styles.modelName}>{editor.modelName}</strong>

@@ -114,6 +114,13 @@ async fn prepare(
         return Err(Error::Protocol("Codex request must be an object".into()));
     }
     let is_auxiliary_subagent = super::is_auxiliary_subagent(subagent.as_deref());
+    if !is_auxiliary_subagent
+        && crate::provider::persistent::restore_codex_persistent_effort(&mut source)
+    {
+        tracing::debug!(
+            "restored Codex persistent reasoning effort from <persistent_mode> instructions"
+        );
+    }
     normalize_reasoning(
         &mut source,
         if is_auxiliary_subagent {
@@ -213,7 +220,14 @@ async fn prepare(
     }
     if format.is_some() {
         body["stream"] = json!(true);
+    } else {
+        crate::provider::persistent::apply_public_persistent_params(&mut body, &url);
     }
+    let background_enabled =
+        format.is_none() && crate::provider::persistent::is_background_enabled(&body);
+    // 非官方出站前确定性压缩大 PNG 截图：同时省去本机上传带宽与 byok.db 落盘体积，
+    // 且保持字节确定性以保护上游前缀缓存；官方 ChatGPT 透传路径（official.rs）不受影响。
+    crate::provider::image_compress::compress_request_images(&mut body).await;
     let conversation_id = extract_conversation_id(thread_id.as_deref(), &source, &call_id);
     let purpose = if is_auxiliary_subagent {
         crate::model::CallPurpose::CompactionSummary
@@ -333,7 +347,7 @@ async fn prepare(
         .and_then(|h| h.to_str().ok())
         .is_some_and(|h| h.contains("text/event-stream"));
     if bridge.is_none() && !is_sse {
-        if streaming {
+        if streaming && !background_enabled {
             let error = Error::Provider(
                 "upstream ignored the streaming request and returned a non-SSE response".into(),
             );
@@ -345,7 +359,6 @@ async fn prepare(
             &recorder,
         )
         .await?;
-        recorder.response_chunk(&bytes).await?;
         let mut value: Value = record_result(
             serde_json::from_slice(&bytes).map_err(|error| {
                 Error::Provider(format!("invalid JSON in upstream response: {error}"))
@@ -353,7 +366,45 @@ async fn prepare(
             &recorder,
         )
         .await?;
-        if !normalize_failure_event(&mut value, &recorder, &model.api_key).await {
+        if background_enabled && crate::provider::persistent::response_status_is_pending(&value) {
+            if streaming {
+                // 某些代理在 background + stream 下先回 200 JSON：轮询到终态后合成单事件 SSE 返回。
+                value = record_result(
+                    crate::provider::persistent::poll_background_response(
+                        &outbound,
+                        &url,
+                        &model.api_key,
+                        &custom_headers,
+                        value,
+                        timeout,
+                        &cancellation,
+                    )
+                    .await,
+                    &recorder,
+                )
+                .await?;
+            } else {
+                value = record_result(
+                    crate::provider::persistent::poll_background_response(
+                        &outbound,
+                        &url,
+                        &model.api_key,
+                        &custom_headers,
+                        value,
+                        timeout,
+                        &cancellation,
+                    )
+                    .await,
+                    &recorder,
+                )
+                .await?;
+            }
+        }
+        if let Ok(raw) = serde_json::to_vec(&value) {
+            recorder.response_chunk(&raw).await?;
+        }
+        let failed_event = normalize_failure_event(&mut value, &recorder, &model.api_key).await;
+        if !failed_event {
             if let Some(adapter) = &mut responses_adapter {
                 record_result(adapter.rewrite_response(&mut value), &recorder).await?;
             }
@@ -361,6 +412,24 @@ async fn prepare(
         }
         drop(active);
         drop(guard);
+        if streaming {
+            let event_type = match value.get("status").and_then(Value::as_str) {
+                Some("incomplete") => "response.incomplete",
+                Some("failed") => "response.failed",
+                Some("cancelled") => "response.cancelled",
+                _ => "response.completed",
+            };
+            let event = json!({"type": event_type, "sequence_number": 0, "response": value});
+            let body = Body::from(sse_bytes(&event));
+            return Ok((
+                [
+                    (header::CONTENT_TYPE, "text/event-stream"),
+                    (header::CACHE_CONTROL, "no-cache"),
+                ],
+                body,
+            )
+                .into_response());
+        }
         return Ok(Json(value).into_response());
     }
     if !is_sse {
@@ -379,10 +448,18 @@ async fn prepare(
         .unwrap_or_else(|| format!("resp_{}", uuid::Uuid::new_v4().simple()));
     let mut bridge = bridge;
     let mut events = upstream.bytes_stream().eventsource();
+    let resume_outbound = outbound.clone();
+    let resume_url = url.clone();
+    let resume_api_key = model.api_key.clone();
+    let resume_headers = custom_headers.clone();
     let recorder_on_error = recorder.clone();
     let output = async_stream::try_stream! {
         let _active = active;
         let mut terminal = false;
+        let mut active_response_id: Option<String> = None;
+        let mut last_seq: Option<u64> = None;
+        let mut reconnect_attempts = 0_u32;
+        const MAX_STREAM_RECONNECTS: u32 = 3;
         loop {
             let waited = tokio::select! {
                 _ = cancellation.cancelled() => None,
@@ -390,44 +467,189 @@ async fn prepare(
             };
             let waited = match waited {
                 Some(waited) => waited,
-                None => { recorder.cancelled().await?; Err(Error::Cancelled)?; unreachable!(); }
-            };
-            let next = match waited {
-                Ok(next) => next,
-                Err(_) => { let error = Error::Timeout("Codex upstream stream idle timeout".into()); recorder.failed(&error).await?; Err(error)?; unreachable!(); }
-            };
-            let Some(event) = next else { break; };
-            let event = match event {
-                Ok(event) => event,
-                Err(error) => { let error = Error::Provider(format!("Codex upstream SSE error: {error}")); recorder.failed(&error).await?; Err(error)?; unreachable!(); }
-            };
-            if event.data == "[DONE]" { break; }
-            let mut value: Value = serde_json::from_str(&event.data)
-                .map_err(|error| Error::Provider(format!("invalid JSON in upstream event: {error}")))?;
-            let failed_event = normalize_failure_event(&mut value, &recorder, &model.api_key).await;
-            let raw = format!("event: {}\ndata: {}\n\n", event.event, value);
-            recorder.response_chunk(raw.as_bytes()).await?;
-            let generated = if let Some(bridge) = &mut bridge {
-                bridge.push(&value)?
-            } else if let Some(adapter) = &mut responses_adapter {
-                if failed_event {
-                    vec![value]
-                } else {
-                    adapter.rewrite_event(value)?
+                None => {
+                    if background_enabled {
+                        if let Some(id) = active_response_id.as_deref() {
+                            crate::provider::persistent::cancel_background_response(
+                                &resume_outbound,
+                                &resume_url,
+                                &resume_api_key,
+                                &resume_headers,
+                                id,
+                            )
+                            .await;
+                        }
+                    }
+                    recorder.cancelled().await?;
+                    Err(Error::Cancelled)?;
+                    unreachable!();
                 }
-            } else {
-                vec![value]
             };
-            for value in generated {
-                if !failed_event { record_event(&recorder, &value).await?; }
-                if let Some(response) = terminal_response(&value) {
-                    if !failed_event { record_response(&recorder, response, provider_type).await?; }
-                    terminal = true;
+            let mut should_reconnect = false;
+            let mut stream_err: Option<Error> = None;
+            match waited {
+                Ok(Some(Ok(event))) => {
+                    if event.data == "[DONE]" {
+                        if background_enabled && !terminal && active_response_id.is_some() {
+                            should_reconnect = true;
+                        } else {
+                            break;
+                        }
+                    } else {
+                        let mut value: Value = serde_json::from_str(&event.data)
+                            .map_err(|error| Error::Provider(format!("invalid JSON in upstream event: {error}")))?;
+                        if let Some(id) = value.pointer("/response/id").and_then(Value::as_str)
+                            .map(str::trim).filter(|id| !id.is_empty())
+                        {
+                            active_response_id = Some(id.to_owned());
+                        }
+                        if let Some(seq) = value.get("sequence_number").and_then(Value::as_u64) {
+                            if last_seq.is_none_or(|prev| seq > prev) {
+                                reconnect_attempts = 0;
+                            }
+                            last_seq = Some(seq);
+                        }
+                        let failed_event = normalize_failure_event(&mut value, &recorder, &model.api_key).await;
+                        let raw = format!("event: {}\ndata: {}\n\n", event.event, value);
+                        recorder.response_chunk(raw.as_bytes()).await?;
+                        let generated = if let Some(bridge) = &mut bridge {
+                            bridge.push(&value)?
+                        } else if let Some(adapter) = &mut responses_adapter {
+                            if failed_event {
+                                vec![value]
+                            } else {
+                                adapter.rewrite_event(value)?
+                            }
+                        } else {
+                            vec![value]
+                        };
+                        for value in generated {
+                            if !failed_event { record_event(&recorder, &value).await?; }
+                            if let Some(response) = terminal_response(&value) {
+                                if !failed_event { record_response(&recorder, response, provider_type).await?; }
+                                terminal = true;
+                            }
+                            if failed_event { terminal = true; }
+                            yield sse_bytes(&value);
+                        }
+                        if terminal { break; }
+                    }
                 }
-                if failed_event { terminal = true; }
-                yield sse_bytes(&value);
+                Ok(Some(Err(error))) => {
+                    let error = Error::Provider(format!("Codex upstream SSE error: {error}"));
+                    if background_enabled && bridge.is_none() && !terminal && active_response_id.is_some() {
+                        stream_err = Some(error);
+                        should_reconnect = true;
+                    } else {
+                        recorder.failed(&error).await?;
+                        Err(error)?;
+                        unreachable!();
+                    }
+                }
+                Ok(None) => {
+                    if background_enabled && bridge.is_none() && !terminal && active_response_id.is_some() {
+                        should_reconnect = true;
+                    } else {
+                        break;
+                    }
+                }
+                Err(_) => {
+                    let error = Error::Timeout("Codex upstream stream idle timeout".into());
+                    if background_enabled && bridge.is_none() && !terminal && active_response_id.is_some() {
+                        stream_err = Some(error);
+                        should_reconnect = true;
+                    } else {
+                        recorder.failed(&error).await?;
+                        Err(error)?;
+                        unreachable!();
+                    }
+                }
             }
-            if terminal { break; }
+            if should_reconnect {
+                let Some(id) = active_response_id.clone() else {
+                    break;
+                };
+                if reconnect_attempts >= MAX_STREAM_RECONNECTS {
+                    if let Some(error) = stream_err {
+                        recorder.failed(&error).await?;
+                        Err(error)?;
+                    }
+                    break;
+                }
+                reconnect_attempts += 1;
+                tracing::warn!(
+                    response_id = %id,
+                    starting_after = ?last_seq,
+                    attempt = reconnect_attempts,
+                    "background Codex Responses SSE stream interrupted before terminal event; reconnecting"
+                );
+                let Some(reconnected) = crate::provider::persistent::open_background_stream(
+                    crate::provider::persistent::BackgroundStreamRequest {
+                        outbound: &resume_outbound,
+                        base_url: &resume_url,
+                        api_key: &resume_api_key,
+                        custom_headers: &resume_headers,
+                        response_id: &id,
+                        starting_after: last_seq,
+                        timeout,
+                    },
+                    &cancellation,
+                )
+                .await? else {
+                    recorder.cancelled().await?;
+                    Err(Error::Cancelled)?;
+                    unreachable!();
+                };
+                let reconnected_is_sse = reconnected
+                    .headers()
+                    .get(header::CONTENT_TYPE)
+                    .and_then(|h| h.to_str().ok())
+                    .is_some_and(|h| h.contains("text/event-stream"));
+                if reconnected_is_sse {
+                    events = reconnected.bytes_stream().eventsource();
+                    continue;
+                }
+                // 服务端在任务已完成时可能直接回 JSON：兜底读取并收口为终态事件。
+                let bytes = read_body(reconnected, idle, &cancellation, SUCCESS_BODY_LIMIT).await?;
+                let mut value: Value = serde_json::from_slice(&bytes)
+                    .map_err(|error| Error::Provider(format!("invalid JSON in background resume response: {error}")))?;
+                if crate::provider::persistent::response_status_is_pending(&value) {
+                    value = crate::provider::persistent::poll_background_response(
+                        &resume_outbound,
+                        &resume_url,
+                        &resume_api_key,
+                        &resume_headers,
+                        value,
+                        timeout,
+                        &cancellation,
+                    )
+                    .await?;
+                }
+                let failed_event = normalize_failure_event(&mut value, &recorder, &model.api_key).await;
+                if !failed_event {
+                    if let Some(adapter) = &mut responses_adapter {
+                        adapter.rewrite_response(&mut value)?;
+                    }
+                    record_response(&recorder, &value, provider_type).await?;
+                }
+                let event_type = match value.get("status").and_then(Value::as_str) {
+                    Some("incomplete") => "response.incomplete",
+                    Some("failed") => "response.failed",
+                    Some("cancelled") => "response.cancelled",
+                    _ => "response.completed",
+                };
+                let event = json!({
+                    "type": event_type,
+                    "sequence_number": last_seq.map_or(0, |s| s.saturating_add(1)),
+                    "response": value,
+                });
+                if let Ok(raw) = serde_json::to_vec(&value) {
+                    recorder.response_chunk(&raw).await?;
+                }
+                terminal = true;
+                yield sse_bytes(&event);
+                break;
+            }
         }
         if !terminal {
             if let Some(bridge) = &mut bridge {
@@ -967,15 +1189,40 @@ fn prepare_responses_request(
         if let Some(Value::Array(include)) = object.get_mut("include") {
             include.retain(|value| value.as_str() != Some("output.encrypted_content"));
         }
-        let tools = ToolMap::parse(object.get("tools"))?;
+        let mut tools = ToolMap::parse(object.get("tools"))?;
+        let had_additional_tools =
+            object
+                .get("input")
+                .and_then(Value::as_array)
+                .is_some_and(|items| {
+                    items.iter().any(|item| {
+                        item.get("type").and_then(Value::as_str) == Some("additional_tools")
+                    })
+                });
+        if had_additional_tools {
+            if let Some(items) = object.get("input").and_then(Value::as_array) {
+                tools.merge_additional_tools(items)?;
+            }
+            if let Some(Value::Array(items)) = object.get_mut("input") {
+                items.retain(|item| {
+                    item.get("type").and_then(Value::as_str) != Some("additional_tools")
+                });
+            }
+        }
         if !tools.declares("update_plan") {
             if let Some(instructions) = object.get("instructions").and_then(Value::as_str) {
                 let stripped = strip_update_plan_instructions(instructions);
                 object.insert("instructions".into(), json!(stripped));
             }
         }
-        if tools.has_custom_or_namespaced_tools() {
-            object.insert("tools".into(), json!(tools.responses_definitions()));
+        let needs_tool_rewrite = tools.has_custom_or_namespaced_tools();
+        if needs_tool_rewrite || had_additional_tools {
+            let definitions = tools.responses_definitions();
+            if !definitions.is_empty() {
+                object.insert("tools".into(), json!(definitions));
+            }
+        }
+        if needs_tool_rewrite {
             if let Some(choice) = object.get("tool_choice").and_then(Value::as_object) {
                 if matches!(
                     choice.get("type").and_then(Value::as_str),
@@ -1240,7 +1487,9 @@ pub(super) fn extract_conversation_id(
 pub(super) fn terminal_response(event: &Value) -> Option<&Value> {
     if matches!(
         event.get("type").and_then(Value::as_str),
-        Some("response.completed" | "response.incomplete" | "response.failed")
+        Some(
+            "response.completed" | "response.incomplete" | "response.failed" | "response.cancelled"
+        )
     ) {
         event.get("response")
     } else {
@@ -1367,6 +1616,7 @@ pub(super) async fn record_response(
                 .await
         }
         Some("incomplete") => recorder.completed(FinishReason::Length).await,
+        Some("cancelled") => recorder.cancelled().await,
         _ => {
             let error = Error::Provider(format!(
                 "Codex upstream returned no completed response: {response}"
@@ -1757,5 +2007,64 @@ mod tests {
             .unwrap();
         assert_eq!(raw.len(), 1);
         assert_eq!(raw[0]["type"], "response.reasoning_text.delta");
+    }
+
+    #[test]
+    fn terminal_response_recognizes_cancelled_event() {
+        let event = json!({
+            "type": "response.cancelled",
+            "response": {"id": "resp_cancel_1", "status": "cancelled"}
+        });
+        assert_eq!(terminal_response(&event).unwrap()["status"], "cancelled");
+    }
+
+    #[test]
+    fn third_party_responses_hoists_additional_tools_and_keeps_official_unchanged() {
+        let source = json!({
+            "input": [
+                {
+                    "type": "additional_tools",
+                    "id": "at_1",
+                    "role": "developer",
+                    "tools": [{
+                        "type": "namespace",
+                        "name": "functions",
+                        "tools": [
+                            {"type": "custom", "name": "exec", "description": "run js"},
+                            {"type": "function", "name": "wait", "parameters": {"type": "object"}}
+                        ]
+                    }]
+                },
+                {"type": "message", "role": "user", "content": "hello"}
+            ]
+        });
+
+        let (third_party, _adapter) = prepare_responses_request(
+            &source,
+            "https://api.deepseek.com/v1/responses",
+            "deepseek-chat",
+            "owner-ds".into(),
+        )
+        .unwrap();
+        let tp_input = third_party["input"].as_array().unwrap();
+        assert_eq!(tp_input.len(), 1);
+        assert_eq!(tp_input[0]["type"], "message");
+        let tp_tools: Vec<&str> = third_party["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["name"].as_str())
+            .collect();
+        assert_eq!(tp_tools, vec!["functions__exec", "functions__wait"]);
+
+        let (official, _adapter) = prepare_responses_request(
+            &source,
+            "https://api.openai.com/v1/responses",
+            "gpt-6-luna",
+            "owner-official".into(),
+        )
+        .unwrap();
+        assert_eq!(official["input"][0]["type"], "additional_tools");
+        assert!(official.get("tools").is_none());
     }
 }

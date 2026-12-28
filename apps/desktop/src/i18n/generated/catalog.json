@@ -901,7 +901,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 90,
+          "line": 109,
           "column": 12
         }
       ]
@@ -1051,6 +1051,18 @@
         }
       ]
     },
+    "0c1e547f16a8f25b": {
+      "source": "Claude Desktop 所选模型存在重复。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 70,
+          "column": 58
+        }
+      ]
+    },
     "0c3b4cf7aa259edb": {
       "source": "操作失败",
       "kind": "text",
@@ -1058,7 +1070,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 74,
+          "line": 93,
           "column": 21
         }
       ]
@@ -1469,12 +1481,12 @@
         },
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 49,
+          "line": 55,
           "column": 55
         },
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 52,
+          "line": 71,
           "column": 56
         }
       ]
@@ -2042,6 +2054,18 @@
         }
       ]
     },
+    "18ab91838bb62c9e": {
+      "source": "请先完全退出 Codex，再应用接管配置，完成后重新打开 Codex。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 32,
+          "column": 86
+        }
+      ]
+    },
     "1940119f05716460": {
       "source": "多",
       "kind": "text",
@@ -2357,7 +2381,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 54,
+          "line": 73,
           "column": 54
         }
       ]
@@ -2899,7 +2923,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 37,
+          "line": 43,
           "column": 94
         }
       ]
@@ -2992,7 +3016,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 35,
+          "line": 41,
           "column": 86
         }
       ]
@@ -3349,7 +3373,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 41,
+          "line": 47,
           "column": 63
         }
       ]
@@ -3846,6 +3870,18 @@
           "file": "features/settings/SettingsPage.tsx",
           "line": 92,
           "column": 36
+        }
+      ]
+    },
+    "2f271a5bf673013e": {
+      "source": "先启用 Claude 网关，再应用接管。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 63,
+          "column": 82
         }
       ]
     },
@@ -4707,6 +4743,18 @@
         }
       ]
     },
+    "34fc59fe17c0e94b": {
+      "source": "请至少为 Claude Desktop 选择一个模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 68,
+          "column": 72
+        }
+      ]
+    },
     "355a08345166fd1b": {
       "source": "点击右上角「应用到 Codex」",
       "kind": "text",
@@ -5022,6 +5070,18 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 180,
           "column": 16
+        }
+      ]
+    },
+    "3875e4b79d0fa544": {
+      "source": "Claude 网关监听端口与已保存设置不一致，请重新保存设置后再应用接管。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 67,
+          "column": 67
         }
       ]
     },
@@ -6861,8 +6921,8 @@
       "refs": [
         {
           "file": "features/settings/pricingModels.ts",
-          "line": 153,
-          "column": 18
+          "line": 155,
+          "column": 16
         }
       ]
     },
@@ -7416,6 +7476,18 @@
         }
       ]
     },
+    "522fcbe5610f2784": {
+      "source": "Claude 网关未在监听，请先保存设置并检查端口后再应用接管。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 66,
+          "column": 63
+        }
+      ]
+    },
     "52b6e39a90138c62": {
       "source": "让 Claude 用上它",
       "kind": "text",
@@ -7872,6 +7944,18 @@
         }
       ]
     },
+    "57fb4d6770518339": {
+      "source": "先选择默认 Claude 模型，再应用接管。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 64,
+          "column": 86
+        }
+      ]
+    },
     "58abe5d4bbb89695": {
       "source": "在 Grok Build、Claude 或 Codex 发起本地模型请求后，点击刷新即可生成诊断。",
       "kind": "text",
@@ -7958,6 +8042,18 @@
         }
       ]
     },
+    "5a9304b0b6a3ec46": {
+      "source": "请先完全退出 Claude Desktop，再撤销接管配置。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 61,
+          "column": 89
+        }
+      ]
+    },
     "5acb7d61688e3c4f": {
       "source": "确认使用",
       "kind": "text",
@@ -7977,7 +8073,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 36,
+          "line": 42,
           "column": 83
         }
       ]
@@ -8234,7 +8330,7 @@
       "refs": [
         {
           "file": "features/settings/pricingModels.ts",
-          "line": 221,
+          "line": 227,
           "column": 14
         }
       ]
@@ -8815,7 +8911,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 56,
+          "line": 75,
           "column": 51
         }
       ]
@@ -9174,7 +9270,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 43,
+          "line": 49,
           "column": 62
         }
       ]
@@ -10123,6 +10219,18 @@
         }
       ]
     },
+    "738ceb4be9e0d336": {
+      "source": "本地保存的 ChatGPT 登录凭据无效，请在 Codex 重新登录。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 35,
+          "column": 85
+        }
+      ]
+    },
     "73a64e1f15ee84b9": {
       "source": "如需统计费用，请前往设置配置单价",
       "kind": "text",
@@ -10170,6 +10278,18 @@
           "file": "features/harness/harnessErrorText.ts",
           "line": 29,
           "column": 80
+        }
+      ]
+    },
+    "7482168debf1e591": {
+      "source": "Claude Desktop 模型标识不能为空。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 69,
+          "column": 71
         }
       ]
     },
@@ -10288,7 +10408,7 @@
       "refs": [
         {
           "file": "features/settings/pricingModels.ts",
-          "line": 203,
+          "line": 208,
           "column": 14
         }
       ]
@@ -10379,7 +10499,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 57,
+          "line": 76,
           "column": 78
         }
       ]
@@ -10889,7 +11009,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 53,
+          "line": 72,
           "column": 85
         }
       ]
@@ -11977,7 +12097,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 38,
+          "line": 44,
           "column": 109
         }
       ]
@@ -12083,7 +12203,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 44,
+          "line": 50,
           "column": 56
         }
       ]
@@ -12462,6 +12582,18 @@
         }
       ]
     },
+    "940aef90c3b80f2d": {
+      "source": "Ultra 与 Persistent 仅适用于支持扩展档位的模型；Chat / Anthropic 上游会自动兜底为 max。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorModelEditor.tsx",
+          "line": 279,
+          "column": 48
+        }
+      ]
+    },
     "941ebca3ed746160": {
       "source": "搜模型名称或厂商…",
       "kind": "text",
@@ -12682,7 +12814,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 42,
+          "line": 48,
           "column": 62
         }
       ]
@@ -12776,7 +12908,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 47,
+          "line": 53,
           "column": 99
         }
       ]
@@ -12971,6 +13103,18 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 61,
           "column": 46
+        }
+      ]
+    },
+    "9a00b7fdcfe19e87": {
+      "source": "检查 Codex 界面缓存失败。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 36,
+          "column": 55
         }
       ]
     },
@@ -13209,7 +13353,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 34,
+          "line": 40,
           "column": 79
         }
       ]
@@ -14081,6 +14225,18 @@
         }
       ]
     },
+    "a652d5bd68ac8682": {
+      "source": "请先完全退出 Claude Desktop，再撤销接管或轮换网关令牌。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 58,
+          "column": 110
+        }
+      ]
+    },
     "a66c2f331f655073": {
       "source": "显示最新 {loaded} 条（共 {total} 条），每 2 秒刷新",
       "kind": "template",
@@ -14357,6 +14513,18 @@
           "file": "features/claude/ClaudeDesktopTab.tsx",
           "line": 81,
           "column": 72
+        }
+      ]
+    },
+    "a8db53b6c96b500c": {
+      "source": "默认 Claude 模型已不存在，请在 Claude 设置中重新选择。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 65,
+          "column": 69
         }
       ]
     },
@@ -14788,7 +14956,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 40,
+          "line": 46,
           "column": 102
         }
       ]
@@ -14800,7 +14968,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 33,
+          "line": 39,
           "column": 83
         }
       ]
@@ -15096,7 +15264,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 48,
+          "line": 54,
           "column": 79
         }
       ]
@@ -16186,6 +16354,18 @@
         }
       ]
     },
+    "bd8dc0a5a509c582": {
+      "source": "使用 Codex 混合模式前，请先在 Codex 登录 ChatGPT。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 34,
+          "column": 77
+        }
+      ]
+    },
     "bda233d2522239cb": {
       "source": "还没有配置任何模型",
       "kind": "text",
@@ -16841,7 +17021,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 59,
+          "line": 78,
           "column": 64
         }
       ]
@@ -17191,7 +17371,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 46,
+          "line": 52,
           "column": 53
         }
       ]
@@ -17902,7 +18082,7 @@
       "refs": [
         {
           "file": "features/settings/pricingModels.ts",
-          "line": 178,
+          "line": 182,
           "column": 20
         }
       ]
@@ -18201,12 +18381,12 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 45,
+          "line": 51,
           "column": 47
         },
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 55,
+          "line": 74,
           "column": 42
         }
       ]
@@ -18769,6 +18949,18 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 115,
           "column": 18
+        }
+      ]
+    },
+    "dc20fc51feb27ece": {
+      "source": "请先完全退出 Claude Desktop，再应用接管配置。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 60,
+          "column": 83
         }
       ]
     },
@@ -19469,7 +19661,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 50,
+          "line": 56,
           "column": 63
         }
       ]
@@ -20596,7 +20788,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 39,
+          "line": 45,
           "column": 102
         }
       ]
@@ -20644,6 +20836,18 @@
         }
       ]
     },
+    "f20ebff87b2ff497": {
+      "source": "先撤销 Claude Desktop 接管，再轮换网关令牌。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 59,
+          "column": 94
+        }
+      ]
+    },
     "f23c12486caae74b": {
       "source": "启用图片描述兜底",
       "kind": "text",
@@ -20670,6 +20874,18 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 133,
           "column": 74
+        }
+      ]
+    },
+    "f29f95c01d0b6b97": {
+      "source": "请先完全退出 Claude Desktop，再修改它的配置。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 62,
+          "column": 81
         }
       ]
     },
@@ -21076,7 +21292,7 @@
       "refs": [
         {
           "file": "features/harness/harnessErrorText.ts",
-          "line": 32,
+          "line": 38,
           "column": 82
         }
       ]
@@ -21126,6 +21342,18 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 143,
           "column": 43
+        }
+      ]
+    },
+    "f88ad961b5f63b1a": {
+      "source": "修复 Codex 界面缓存失败。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 37,
+          "column": 56
         }
       ]
     },
@@ -21381,6 +21609,18 @@
           "file": "features/models/CursorModelEditor.tsx",
           "line": 238,
           "column": 22
+        }
+      ]
+    },
+    "fb88351dcae226fa": {
+      "source": "请先完全退出 Codex，再撤销接管配置，完成后重新打开 Codex。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/harness/harnessErrorText.ts",
+          "line": 33,
+          "column": 89
         }
       ]
     },

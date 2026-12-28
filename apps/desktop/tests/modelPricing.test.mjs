@@ -335,12 +335,17 @@ test("buildPricingCatalog includes recently observed unconfigured models such as
     [],
     {},
     "zh-CN",
-    ["gpt-5.5", "gpt-6-luna", "unknown", "091f23f88fe2dd77", "deepseek-v4-pro"],
+    ["gpt-5.5", "gpt-6-luna", "grok-4.7", "unknown", "091f23f88fe2dd77", "deepseek-v4-pro"],
   );
   const gpt55 = catalog.items.find((item) => item.name === "gpt-5.5");
   assert.ok(gpt55, "observed official model without preset should be listed in pricing catalog");
   assert.equal(gpt55.vendorGroup, "openai");
   assert.deepEqual(gpt55.sources, ["observed"]);
+  const grok47 = catalog.items.find((item) => item.name === "grok-4.7");
+  assert.ok(grok47, "observed grok model should be listed in pricing catalog");
+  assert.equal(grok47.vendorGroup, "grok");
+  assert.equal(grok47.iconTile, true);
+  assert.match(String(grok47.iconSrc ?? ""), /grok\.svg|data:image\/svg\+xml/);
   const luna = catalog.items.find((item) => item.name === "gpt-6-luna");
   assert.ok(luna, "observed preset model should remain listed with both sources");
   assert.equal(luna.vendorGroup, "openai");

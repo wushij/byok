@@ -211,6 +211,12 @@
   background: var(--oa-brand-badge-bg, var(--oa-surface-well));
   border: 1px solid var(--oa-brand-badge-border, var(--oa-border));
   color: var(--vscode-foreground);
+
+  &[data-tile] {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
 }
 
 .modelRowName {
@@ -292,6 +298,12 @@
   background: var(--oa-brand-badge-bg, var(--oa-surface-well));
   border: 1px solid var(--oa-brand-badge-border, var(--oa-border));
   color: var(--vscode-foreground);
+
+  &[data-tile] {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
 }
 
 .modelCardName {

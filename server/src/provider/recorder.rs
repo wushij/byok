@@ -84,6 +84,8 @@ struct AttemptState {
     first_valid_response_recorded: AtomicBool,
     /// 最近一次实际发送的请求头：换挡重发要沿用同一份头（鉴权、自定义头都不变）。
     headers: Option<serde_json::Value>,
+    /// 后台写入 `llm_call_requests` 的任务句柄：不阻塞首包发送，并在换挡重发与终态前收敛。
+    pending_request: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl AttemptState {
@@ -96,6 +98,7 @@ impl AttemptState {
             first_text_recorded: AtomicBool::new(false),
             first_valid_response_recorded: AtomicBool::new(false),
             headers: None,
+            pending_request: None,
         }
     }
 }
@@ -147,14 +150,31 @@ impl CallRecorder {
         headers: serde_json::Value,
         body: &serde_json::Value,
     ) -> Result<()> {
+        // 请求体序列化与 SQLite 写盘移到后台并发执行，避免大请求在发包前阻塞并污染 TTFB。
+        // clone 在锁外完成，持锁时间保持微秒级。
+        let body = body.clone();
+        let store = self.inner.store.clone();
+        let detailed = self.inner.detailed;
         let mut attempt = self.inner.attempt.lock().await;
         // 无论 detailed 开关如何都缓存头：换挡重发时调用方只给新正文，头必须沿用
         // 第一次真正发送的那一份（鉴权头、自定义头、内容类型都在里面）。
         attempt.headers = Some(headers.clone());
-        self.inner
-            .store
-            .record_llm_request(&attempt.call_id, &headers, body, self.inner.detailed)
-            .await?;
+        let call_id = attempt.call_id.clone();
+        let previous = attempt.pending_request.take();
+        let handle = tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
+            if let Err(error) = store
+                .record_llm_request(&call_id, &headers, &body, detailed)
+                .await
+            {
+                tracing::warn!(call_id = %call_id, %error, "failed to record LLM request payload");
+            }
+        });
+        attempt.pending_request = Some(handle);
+        // 计时起点对齐真实发包前刻，排除请求日志准备时间。
+        attempt.started = Instant::now();
         Ok(())
     }
 
@@ -167,16 +187,20 @@ impl CallRecorder {
         body: &serde_json::Value,
         effort: Option<&str>,
     ) -> Result<()> {
-        let (call_id, headers) = {
-            let attempt = self.inner.attempt.lock().await;
+        let (call_id, headers, previous) = {
+            let mut attempt = self.inner.attempt.lock().await;
             (
                 attempt.call_id.clone(),
                 attempt
                     .headers
                     .clone()
                     .unwrap_or_else(|| serde_json::json!({})),
+                attempt.pending_request.take(),
             )
         };
+        if let Some(previous) = previous {
+            let _ = previous.await;
+        }
         self.inner
             .store
             .record_llm_request(&call_id, &headers, body, self.inner.detailed)
@@ -341,6 +365,10 @@ impl CallRecorder {
         let mut attempt = self.inner.attempt.lock().await;
         if self.is_finished() {
             return Ok(());
+        }
+        // 后台请求体任务不持有 attempt 锁，这里先等待其落盘再标记终态，保证调用记录完整。
+        if let Some(pending) = attempt.pending_request.take() {
+            let _ = pending.await;
         }
         self.flush_locked(&mut attempt).await?;
         self.inner
@@ -625,5 +653,24 @@ mod tests {
         assert!(message.contains("BYOK-UPSTREAM_HTTP"), "{message}");
         assert!(!message.contains("sk-live-secret-999"), "{message}");
         assert!(!message.contains("pass"), "{message}");
+    }
+
+    /// 异步写入请求体必须在终态返回前收敛，确保 `llm_call_requests` 与 `request_bytes` 完整。
+    #[tokio::test]
+    async fn async_request_logging_flushes_before_finish() {
+        let (_directory, store, recorder) = recorder_with_store("async-req", true).await;
+        let headers = serde_json::json!({"content-type": "application/json"});
+        let body = serde_json::json!({"messages": [{"role": "user", "content": "hello"}]});
+
+        recorder.request(headers.clone(), &body).await.unwrap();
+        recorder.response_headers(200).await.unwrap();
+        recorder.completed(FinishReason::Stop).await.unwrap();
+
+        let call = store.llm_call("async-req").await.unwrap().unwrap();
+        assert_eq!(call.status, "completed");
+        assert!(call.request_bytes.unwrap_or(0) > 0);
+        let request = store.llm_call_request("async-req").await.unwrap().unwrap();
+        assert_eq!(request.body, body);
+        assert_eq!(request.headers, headers);
     }
 }

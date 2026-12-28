@@ -124,12 +124,15 @@ test("model cards and grouped rows render inferred vendor icons without protocol
   const models = [
     model({ model_hash: "h-ds", display_name: "deepseek-v4.1-flash", model_id: "deepseek-v4.1-flash", base_url: "https://api.wushij.com/v1" }),
     model({ model_hash: "h-gm", display_name: "gemini-4-neon", model_id: "gemini-4-neon", base_url: "https://api.wushij.com/v1" }),
+    model({ model_hash: "h-gk", display_name: "grok-4.7", model_id: "grok-4.7", base_url: "https://api.x.ai/v1" }),
   ];
 
   const gridMarkup = await renderCards(new Map(), { models, grouping: "flat" });
   assert.match(gridMarkup, /modelBrandBadge/, "grid card should render vendor icon badge");
+  assert.match(gridMarkup, /data-tile="true"/, "grok tile badge should mark data-tile");
   assert.match(gridMarkup, /(DeepSeek|deepseek\.svg)/, "deepseek model should resolve deepseek svg icon");
   assert.match(gridMarkup, /(Gemini|gemini\.svg)/, "gemini model should resolve gemini svg icon");
+  assert.match(gridMarkup, /(Grok|grok\.svg)/, "grok model should resolve grok svg icon");
   assert.match(gridMarkup, /sourceChip[^>]*>api\.wushij\.com/, "provider host should sit inside meta bar sourceChip");
   assert.doesNotMatch(gridMarkup, /OpenAI · (Chat|Responses|URL)/, "protocol pill should not clutter the card");
 
@@ -137,6 +140,7 @@ test("model cards and grouped rows render inferred vendor icons without protocol
   assert.match(listMarkup, /modelRowBrandBadge/, "grouped list row should render vendor icon badge");
   assert.match(listMarkup, /(DeepSeek|deepseek\.svg)/, "grouped list row should render deepseek svg icon");
   assert.match(listMarkup, /(Gemini|gemini\.svg)/, "grouped list row should render gemini svg icon");
+  assert.match(listMarkup, /(Grok|grok\.svg)/, "grouped list row should render grok svg icon");
 });
 
 test("model library does not flash empty state before initial models finish loading", async () => {

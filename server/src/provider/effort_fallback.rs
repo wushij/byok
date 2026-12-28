@@ -54,6 +54,8 @@ impl EffortFallback {
                 let index = LEVELS.iter().position(|v| v == candidate).unwrap();
                 (index.abs_diff(rank), std::cmp::Reverse(index))
             });
+        } else if matches!(original.as_str(), "ultra" | "persistent") {
+            candidates = vec!["max", "xhigh", "high", "medium", "low"];
         } else {
             candidates = vec!["high", "xhigh", "max", "medium", "low"];
         }
@@ -272,5 +274,33 @@ mod tests {
         let mut body = json!({"reasoning_effort":"medium"});
         let mut state = EffortFallback::new(&body, EffortField::Chat);
         assert_eq!(state.adjust(&mut body, 400, r#"{"error":{"code":"1210","message":"该模型始终思考，不支持关闭思考；请使用 low、high 或 max。"}}"#).unwrap().adjusted, Some("high"));
+    }
+
+    #[test]
+    fn extended_efforts_fall_back_from_max_downward() {
+        for initial in ["ultra", "persistent"] {
+            let mut body = json!({"reasoning":{"effort":initial,"summary":"auto"}});
+            let mut state = EffortFallback::new(&body, EffortField::Responses);
+            let mut seen = Vec::new();
+            while let Some(change) = state.adjust(
+                &mut body,
+                400,
+                r#"{"error":{"param":"reasoning.effort","code":"unsupported_value","message":"invalid"}}"#,
+            ) {
+                seen.push(change.adjusted);
+            }
+            assert_eq!(
+                seen,
+                vec![
+                    Some("max"),
+                    Some("xhigh"),
+                    Some("high"),
+                    Some("medium"),
+                    Some("low"),
+                    None
+                ],
+                "{initial}"
+            );
+        }
     }
 }

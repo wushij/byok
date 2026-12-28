@@ -21,6 +21,7 @@ mod tool_rounds;
 mod writer;
 
 pub use cas::*;
+pub use claude::{DesiredClaudeModel, DesiredClaudeTakeover};
 pub use compactions::{CompactionEvent, NewCompactionEvent};
 pub(crate) use cursor_traces::{BufferedCursorTraceChunk, CursorTraceRecording};
 pub(crate) use llm_calls::{BufferedLlmChunk, ContextUsageAnchor};

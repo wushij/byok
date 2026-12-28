@@ -71,15 +71,6 @@ struct Receipt {
     applied_hash: String,
 }
 
-pub(crate) fn apply(
-    state_dir: &Path,
-    models: &[DesktopModel],
-    gateway: &CodeGateway<'_>,
-) -> Result<()> {
-    let path = settings_path()?;
-    apply_at(state_dir, &path, models, gateway)
-}
-
 pub(crate) fn undo(state_dir: &Path) -> Result<()> {
     let path = settings_path()?;
     undo_at(state_dir, &path)
@@ -90,10 +81,9 @@ pub(crate) fn settings_file_path() -> Result<PathBuf> {
     settings_path()
 }
 
-/// 读 `settings.json` 判断 Claude Code 是否已经指向当前网关。
-pub(crate) fn inspect(gateway: &CodeGateway<'_>) -> Result<CodeTakeoverState> {
-    let path = settings_path()?;
-    let Some(raw) = read_optional(&path)? else {
+/// 读指定 `settings.json` 判断 Claude Code 是否已经指向当前网关。
+pub(crate) fn inspect_at(path: &Path, gateway: &CodeGateway<'_>) -> Result<CodeTakeoverState> {
+    let Some(raw) = read_optional(path)? else {
         return Ok(CodeTakeoverState::Missing);
     };
     let document = parse_json(&raw)
@@ -236,7 +226,7 @@ fn model_picker(models: &[DesktopModel]) -> Value {
     })
 }
 
-fn apply_at(
+pub(crate) fn apply_at(
     state_dir: &Path,
     path: &Path,
     models: &[DesktopModel],
@@ -402,7 +392,7 @@ fn apply_at(
     write_receipt(state_dir, &receipt)
 }
 
-fn undo_at(state_dir: &Path, path: &Path) -> Result<()> {
+pub(crate) fn undo_at(state_dir: &Path, path: &Path) -> Result<()> {
     let Some(receipt) = read_receipt(state_dir)? else {
         return Ok(());
     };

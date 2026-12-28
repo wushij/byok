@@ -868,10 +868,38 @@ fn chat_preserves_missing_reasoning_instead_of_fabricating_it() {
 fn chat_reasoning_effort_is_forwarded_only_when_meaningful() {
     let mapped = chat(json!({"input": "x", "reasoning": {"effort": "high"}}));
     assert_eq!(mapped.body["reasoning_effort"], "high");
+    let mapped = chat(json!({"input": "x", "reasoning": {"effort": "ultra"}}));
+    assert_eq!(mapped.body["reasoning_effort"], "max");
+    let mapped = chat(json!({"input": "x", "reasoning": {"effort": "persistent"}}));
+    assert_eq!(mapped.body["reasoning_effort"], "max");
+    let mapped = chat(json!({"input": "x", "reasoning": {"effort": "minimal"}}));
+    assert_eq!(mapped.body["reasoning_effort"], "low");
     let mapped = chat(json!({"input": "x", "reasoning": {"effort": "none"}}));
     assert!(
         mapped.body.get("reasoning_effort").is_none(),
         "none/off 不是合法的 OpenAI effort"
+    );
+    let anthropic_persistent = translate_request(
+        &json!({"input": "x", "reasoning": {"effort": "persistent"}}),
+        UpstreamFormat::Anthropic,
+        "claude-vendor",
+        65_536,
+    )
+    .unwrap();
+    assert_eq!(
+        anthropic_persistent.body["output_config"],
+        json!({"effort": "max"})
+    );
+    let anthropic_ultra = translate_request(
+        &json!({"input": "x", "reasoning": {"effort": "ultra"}}),
+        UpstreamFormat::Anthropic,
+        "claude-vendor",
+        65_536,
+    )
+    .unwrap();
+    assert_eq!(
+        anthropic_ultra.body["output_config"],
+        json!({"effort": "max"})
     );
 }
 
@@ -1719,4 +1747,194 @@ fn anthropic_requests_carry_prompt_cache_breakpoints() {
     let messages = mapped.body["messages"].as_array().unwrap();
     let last = messages.last().unwrap()["content"].as_array().unwrap();
     assert_eq!(last.last().unwrap()["cache_control"], ephemeral);
+}
+
+#[test]
+fn additional_tools_hoists_leading_developer_and_merges_tools_for_both_formats() {
+    let source = json!({
+        "instructions": "base instructions",
+        "input": [
+            {
+                "type": "additional_tools",
+                "id": "at_1",
+                "role": "developer",
+                "tools": [
+                    {
+                        "type": "namespace",
+                        "name": "functions",
+                        "description": "",
+                        "tools": [
+                            {"type": "custom", "name": "exec", "description": "run js"},
+                            {"type": "function", "name": "wait", "parameters": {"type": "object", "properties": {}}}
+                        ]
+                    },
+                    {
+                        "type": "namespace",
+                        "name": "clock",
+                        "description": "",
+                        "tools": [
+                            {"type": "function", "name": "sleep", "parameters": {"type": "object", "properties": {}}}
+                        ]
+                    }
+                ]
+            },
+            {"type": "message", "role": "developer", "content": "dev rules"},
+            {"type": "message", "role": "user", "content": "hello"}
+        ]
+    });
+
+    let mapped_chat = chat(source.clone());
+    assert_eq!(
+        mapped_chat.body["messages"][0],
+        json!({"role": "system", "content": "base instructions\n\ndev rules"})
+    );
+    assert_eq!(
+        mapped_chat.body["messages"][1],
+        json!({"role": "user", "content": "hello"})
+    );
+    assert_eq!(mapped_chat.body["messages"].as_array().unwrap().len(), 2);
+    let chat_names: Vec<&str> = mapped_chat.body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["function"]["name"].as_str())
+        .collect();
+    assert_eq!(
+        chat_names,
+        vec!["functions__exec", "functions__wait", "clock__sleep"]
+    );
+
+    // 确认合并自 additional_tools 的 custom 工具在响应侧经 BridgeStream 能正确还原回 namespace + custom_tool_call。
+    let mut bridge = stream(mapped_chat, UpstreamFormat::Chat, "vendor-model");
+    let events = drain(
+        &mut bridge,
+        &[chat_chunk(
+            json!({"tool_calls": [{"index": 0, "id": "call_exec_1",
+            "function": {"name": "functions__exec", "arguments": "{\"input\":\"text(1)\"}"}}]}),
+            json!("tool_calls"),
+        )],
+    );
+    let restored = item_of_type(&terminal(&events), "custom_tool_call");
+    assert_eq!(restored["name"], "exec");
+    assert_eq!(restored["namespace"], "functions");
+    assert_eq!(restored["input"], "text(1)");
+
+    let mapped_anthropic = anthropic(source);
+    assert_eq!(
+        mapped_anthropic.body["system"][0]["text"],
+        "base instructions\n\ndev rules"
+    );
+    assert_eq!(
+        mapped_anthropic.body["messages"].as_array().unwrap().len(),
+        1
+    );
+    let anth_names: Vec<&str> = mapped_anthropic.body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(
+        anth_names,
+        vec!["functions__exec", "functions__wait", "clock__sleep"]
+    );
+}
+
+#[test]
+fn additional_tools_dedups_with_top_level_tools_and_keeps_custom_history() {
+    let source = json!({
+        "tools": [
+            {
+                "type": "namespace",
+                "name": "functions",
+                "tools": [
+                    {"type": "custom", "name": "exec", "description": "top-level exec"}
+                ]
+            }
+        ],
+        "input": [
+            {"type": "message", "role": "user", "content": "check"},
+            {
+                "type": "custom_tool_call",
+                "call_id": "call_1",
+                "name": "exec",
+                "namespace": "functions",
+                "input": "text('hi')"
+            },
+            {"type": "custom_tool_call_output", "call_id": "call_1", "output": "hi"},
+            {
+                "type": "additional_tools",
+                "id": "at_mid",
+                "role": "developer",
+                "tools": [
+                    {
+                        "type": "namespace",
+                        "name": "functions",
+                        "tools": [
+                            {"type": "custom", "name": "exec", "description": "dup exec"},
+                            {"type": "function", "name": "wait", "parameters": {"type": "object", "properties": {}}}
+                        ]
+                    }
+                ]
+            },
+            {"type": "message", "role": "developer", "content": "mid dev"},
+            {"type": "message", "role": "user", "content": "next"}
+        ]
+    });
+
+    let mapped = chat(source);
+    let tool_names: Vec<&str> = mapped.body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["function"]["name"].as_str())
+        .collect();
+    assert_eq!(tool_names, vec!["functions__exec", "functions__wait"]);
+    assert_eq!(
+        mapped.body["tools"][0]["function"]["description"],
+        "top-level exec"
+    );
+    // 顶层与中段 additional_tools 的去重不会把中段 developer 吸进顶层 system。
+    assert_eq!(mapped.body["messages"][0]["role"], "user");
+    assert!(mapped.body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|msg| msg["role"] == "user" && msg["content"] == "mid dev"));
+}
+
+#[test]
+fn duplicate_top_level_tools_and_malformed_additional_tools_are_rejected() {
+    let dup = translate_request(
+        &json!({
+            "tools": [
+                {"type": "function", "name": "shell"},
+                {"type": "function", "name": "shell"}
+            ],
+            "input": "hi"
+        }),
+        UpstreamFormat::Chat,
+        "vendor-model",
+        4096,
+    );
+    assert!(dup
+        .unwrap_err()
+        .to_string()
+        .contains("duplicate Codex tool name"));
+
+    let bad = translate_request(
+        &json!({
+            "input": [
+                {"type": "additional_tools", "role": "developer", "tools": "oops"},
+                {"type": "message", "role": "user", "content": "hi"}
+            ]
+        }),
+        UpstreamFormat::Chat,
+        "vendor-model",
+        4096,
+    );
+    assert!(bad
+        .unwrap_err()
+        .to_string()
+        .contains("additional_tools.tools must be an array"));
 }

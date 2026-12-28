@@ -29,6 +29,7 @@ export type PricingListItem = {
   sources: PricingItemSource[];
   icon?: IconifyIcon;
   iconSrc?: string;
+  iconTile?: boolean;
   vendorLabel?: string;
   vendorGroup: string;
   /** 若按模型名直接命中或继承旧版 hash 规则而生效，返回已落库规则 */
@@ -131,6 +132,7 @@ export function buildPricingCatalog(
   const configuredNames = new Set<string>();
   const pluginNames = new Set<string>();
   const observedNames = new Set<string>();
+  const tileNames = new Set<string>();
   const modelMetaByName = new Map<string, { family?: ModelFamily | null; baseUrl?: string }>();
 
   for (const model of models) {
@@ -139,22 +141,21 @@ export function buildPricingCatalog(
     if (!modelMetaByName.has(name)) {
       modelMetaByName.set(name, { family: model.model_family, baseUrl: model.base_url });
     }
+    const vendor = resolveModelVendorIcon(model);
+    if (vendor.tile) tileNames.add(name);
     appendTarget(
       targets,
       name,
       modelProviderName(model),
       model.model_hash,
       customOptions,
-      () => {
-        const vendor = resolveModelVendorIcon(model);
-        return {
-          value: name,
-          label: name,
-          group: t("已配置模型"),
-          icon: vendor.icon,
-          iconSrc: vendor.src,
-        };
-      },
+      () => ({
+        value: name,
+        label: name,
+        group: t("已配置模型"),
+        icon: vendor.icon,
+        iconSrc: vendor.src,
+      }),
     );
   }
 
@@ -166,6 +167,9 @@ export function buildPricingCatalog(
         if (!model.enabled) continue;
         const name = model.modelId.trim() || model.id;
         pluginNames.add(name);
+        if (model.icon && (plugin.id.endsWith("grok-auth") || plugin.id.endsWith("codex-auth"))) {
+          tileNames.add(name);
+        }
         appendTarget(
           targets,
           name,
@@ -197,6 +201,7 @@ export function buildPricingCatalog(
     if (targets.has(name) || knownLegacyKeys.has(name) || PRESET_PRICING_MAP.has(name)) continue;
     targets.set(name, { name, providers: [], instanceCount: 0, legacyKeys: [] });
     const vendor = resolveModelVendorIcon({ model_id: name });
+    if (vendor.tile) tileNames.add(name);
     observedOptions.set(name, {
       value: name,
       label: name,
@@ -215,6 +220,7 @@ export function buildPricingCatalog(
     targets.set(key, { name: key, providers: [], instanceCount: 0, legacyKeys: [] });
     standaloneNames.add(key);
     const vendor = resolveModelVendorIcon({ model_id: key });
+    if (vendor.tile) tileNames.add(key);
     standaloneOptions.push({
       value: key,
       label: key,
@@ -250,8 +256,15 @@ export function buildPricingCatalog(
     const resolved = resolvePricingRule(name, catalogStub, pricingModels);
     const preset = PRESET_PRICING_MAP.get(name);
     const option = optionByName.get(name);
-    const vendor = option ? { icon: option.icon, src: option.iconSrc } : resolveModelVendorIcon({ model_id: name });
     const meta = modelMetaByName.get(name);
+    const fallbackVendor = resolveModelVendorIcon({
+      model_id: name,
+      model_family: meta?.family ?? undefined,
+      base_url: meta?.baseUrl,
+    });
+    const vendor = option
+      ? { icon: option.icon, src: option.iconSrc, tile: tileNames.has(name) }
+      : fallbackVendor;
     const vendorGroup = resolveVendorGroup(name, meta?.family, meta?.baseUrl);
 
     const sources: PricingItemSource[] = [];
@@ -269,6 +282,7 @@ export function buildPricingCatalog(
       sources,
       icon: vendor.icon,
       iconSrc: vendor.src,
+      iconTile: Boolean(vendor.tile),
       vendorLabel: preset?.vendorLabel,
       vendorGroup,
       rule: resolved.rule,

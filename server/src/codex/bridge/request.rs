@@ -37,8 +37,9 @@ pub(crate) fn translate_request_owned(
         .as_object()
         .ok_or_else(|| Error::Protocol("Codex request must be a JSON object".into()))?;
     reject_unsupported(source)?;
-    let tools = ToolMap::parse(source.get("tools"))?;
+    let mut tools = ToolMap::parse(source.get("tools"))?;
     let items = input_items(source)?;
+    tools.merge_additional_tools(&items)?;
     validate_tool_history(&items)?;
     let anthropic_fallback_max = if format == UpstreamFormat::Anthropic
         && thinking_requested(source, thinking_budget_tokens)
@@ -119,14 +120,19 @@ fn is_leading_system_item(item: &Value) -> bool {
             ))
 }
 
+fn is_additional_tools(item: &Value) -> bool {
+    item_type(item) == "additional_tools"
+}
+
 fn leading_system_count(items: &[Value]) -> usize {
     items
         .iter()
-        .take_while(|item| is_leading_system_item(item))
+        .take_while(|item| is_leading_system_item(item) || is_additional_tools(item))
         .count()
 }
 
 /// 顶层模型指令：只合并 `instructions` 与开头的连续 system/developer 消息；
+/// 开头的 `additional_tools`（已并入 `ToolMap`）仅作跨越跳过，不阻断后续 developer 合并；
 /// 中段出现的 developer/internal_context 留在历史相对位置以保持 Prefix Cache 稳定。
 fn system_parts(source: &Map<String, Value>, items: &[Value]) -> Result<(Vec<String>, usize)> {
     let mut parts = Vec::new();
@@ -140,6 +146,9 @@ fn system_parts(source: &Map<String, Value>, items: &[Value]) -> Result<(Vec<Str
     }
     let leading = leading_system_count(items);
     for item in &items[..leading] {
+        if is_additional_tools(item) {
+            continue;
+        }
         let text = message_text(item)?.trim().to_string();
         if !text.is_empty() {
             parts.push(text);
@@ -516,6 +525,9 @@ fn chat_body(
                     turn.incoming.push(text);
                 }
             }
+            "additional_tools" => {
+                // 工具定义已在请求头并入 ToolMap，此处跳过避免作为消息正文输出或报错。
+            }
             "context_compaction" | "world_state" | "configuration_update" => {
                 if let Some(text) = context_item_text(item) {
                     if turn.calls.is_empty() {
@@ -571,9 +583,10 @@ fn chat_body(
         .and_then(|reasoning| reasoning.get("effort"))
         .and_then(Value::as_str)
     {
-        let effort = effort.trim();
-        if !matches!(effort, "" | "none" | "off" | "disabled") {
-            body["reasoning_effort"] = json!(effort);
+        let effort = effort.trim().to_ascii_lowercase();
+        if !matches!(effort.as_str(), "" | "none" | "off" | "disabled") {
+            let mapped = crate::provider::persistent::normalize_extended_effort(&effort);
+            body["reasoning_effort"] = json!(mapped);
         }
     }
     if let Some(key) = source
@@ -883,6 +896,9 @@ fn anthropic_body(
                     turn.incoming.push(text);
                 }
             }
+            "additional_tools" => {
+                // 工具定义已在请求头并入 ToolMap，此处跳过避免作为消息正文输出或报错。
+            }
             "context_compaction" | "world_state" | "configuration_update" => {
                 if let Some(text) = context_item_text(item) {
                     if turn.calls.is_empty() {
@@ -1169,11 +1185,8 @@ fn thinking_and_effort_config(
             ),
         };
     }
-    let effort = requested_effort(source).map(|effort| match effort.as_str() {
-        "minimal" => "low".to_string(),
-        "ultra" => "max".to_string(),
-        _ => effort,
-    });
+    let effort = requested_effort(source)
+        .map(|effort| crate::provider::persistent::normalize_extended_effort(&effort).to_string());
     (
         Some(json!({"type": "adaptive", "display": "summarized"})),
         effort.map(|effort| json!({"effort": effort})),

@@ -190,6 +190,12 @@ $pricing-columns:
   background: var(--oa-surface-well);
   border: 1px solid var(--oa-border);
   border-radius: var(--oa-radius-sm);
+
+  &[data-tile] {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
 }
 
 .modelInfo {

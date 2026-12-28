@@ -39,13 +39,42 @@ impl ToolMap {
                 .as_array()
                 .ok_or_else(|| Error::Protocol("Codex tools must be an array".into()))?;
             for tool in tools {
-                map.add(tool, None)?;
+                map.add_with_mode(tool, None, false)?;
             }
         }
         Ok(map)
     }
 
-    fn add(&mut self, tool: &Value, namespace: Option<&str>) -> Result<()> {
+    /// 合并会话历史 `input[]` 中由 `code_mode_only` 模型写入的 `additional_tools` 工具声明。
+    /// 与顶层 `tools` 或先前条目重名时跳过（保留先声明的定义），避免切换模型后误报重复工具。
+    pub(crate) fn merge_additional_tools(&mut self, items: &[Value]) -> Result<()> {
+        for item in items {
+            if item.get("type").and_then(Value::as_str) != Some("additional_tools") {
+                continue;
+            }
+            match item.get("tools") {
+                None | Some(Value::Null) => continue,
+                Some(Value::Array(tools)) => {
+                    for tool in tools {
+                        self.add_with_mode(tool, None, true)?;
+                    }
+                }
+                Some(_) => {
+                    return Err(Error::Protocol(
+                        "Codex additional_tools.tools must be an array".into(),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn add_with_mode(
+        &mut self,
+        tool: &Value,
+        namespace: Option<&str>,
+        skip_duplicates: bool,
+    ) -> Result<()> {
         let kind = tool
             .get("type")
             .and_then(Value::as_str)
@@ -65,7 +94,7 @@ impl ToolMap {
                     Error::Protocol("Codex namespace tool must declare its tools".into())
                 })?;
             for child in children {
-                self.add(child, Some(&namespace))?;
+                self.add_with_mode(child, Some(&namespace), skip_duplicates)?;
             }
             return Ok(());
         }
@@ -93,6 +122,9 @@ impl ToolMap {
             .iter()
             .any(|existing| existing.name == spec.name && existing.namespace == spec.namespace)
         {
+            if skip_duplicates {
+                return Ok(());
+            }
             return Err(Error::Protocol(
                 "duplicate Codex tool name in namespace".into(),
             ));

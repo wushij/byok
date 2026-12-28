@@ -20,9 +20,10 @@ use crate::{
         CodeTakeoverStatus, DesktopTakeoverStatus, Family, TakeoverState, TakeoverStatus,
     },
     model::ModelConfig,
-    store::Store,
+    store::{DesiredClaudeModel, DesiredClaudeTakeover, Store},
     Error, Result,
 };
+use tokio_util::sync::CancellationToken;
 
 use super::{desktop_cors, reject_cross_site};
 
@@ -60,6 +61,7 @@ enum TakeoverContext {
 struct FixedTakeover {
     desktop: DesktopPaths,
     state_dir: std::path::PathBuf,
+    code_settings_path: Option<std::path::PathBuf>,
     running: bool,
 }
 
@@ -77,6 +79,17 @@ impl TakeoverContext {
             Self::System => claude_client::state_dir(),
             #[cfg(test)]
             Self::Fixed(fixed) => Ok(fixed.state_dir.clone()),
+        }
+    }
+
+    fn code_settings_path(&self) -> Result<std::path::PathBuf> {
+        match self {
+            Self::System => code_settings::settings_file_path(),
+            #[cfg(test)]
+            Self::Fixed(fixed) => match &fixed.code_settings_path {
+                Some(path) => Ok(path.clone()),
+                None => code_settings::settings_file_path(),
+            },
         }
     }
 
@@ -279,6 +292,183 @@ fn take_over(state: &TakeoverState, restorable: bool) -> bool {
     restorable && matches!(state, TakeoverState::Applied | TakeoverState::Stale)
 }
 
+/// 启动后按持久化意图自动恢复 Claude Desktop 与 Claude Code 接管。
+///
+/// 隔离数据目录下跳过真实用户目录；两个客户端分别判定：Desktop 仅在未运行且处于
+/// `Ready` 时写回，Claude Code 仅在处于 `Missing`（无既有外部路由）时写回。
+pub async fn reapply_if_desired(gateway: ClaudeGateway, store: Store, shutdown: CancellationToken) {
+    if std::env::var_os("BYOK_DATA_DIR").is_some() {
+        return;
+    }
+    reapply_if_desired_with(gateway, store, TakeoverContext::System, shutdown).await;
+}
+
+async fn reapply_if_desired_with(
+    gateway: ClaudeGateway,
+    store: Store,
+    takeover: TakeoverContext,
+    shutdown: CancellationToken,
+) {
+    if shutdown.is_cancelled() {
+        return;
+    }
+    let _serial = serial().await;
+    if shutdown.is_cancelled() {
+        return;
+    }
+    let intent = match store.claude_takeover_desired().await {
+        Ok(intent) => intent,
+        Err(error) => {
+            tracing::warn!(%error, "cannot read Claude takeover intent at startup");
+            return;
+        }
+    };
+    if intent.desktop.is_none() && intent.code.is_none() {
+        return;
+    }
+    let facts = match Facts::load_parts(&gateway, &store).await {
+        Ok(facts) => facts,
+        Err(error) => {
+            tracing::warn!(%error, "cannot load Claude gateway state for startup reapply");
+            return;
+        }
+    };
+    if !facts.available {
+        tracing::warn!("Claude gateway is unavailable; skipped automatic takeover reapply");
+        return;
+    }
+    let state_dir = match takeover.state_dir() {
+        Ok(dir) => dir,
+        Err(error) => {
+            tracing::warn!(%error, "cannot resolve Claude takeover state directory for startup reapply");
+            return;
+        }
+    };
+    let gateway_values = facts.gateway_values();
+    if let Some(items) = intent.desktop.as_deref() {
+        match resolve_desired_models(items, &facts) {
+            Ok(models) => {
+                let policy = takeover.desktop_policy();
+                match takeover.desktop_paths() {
+                    Ok(paths) => {
+                        let running = takeover.desktop_running().await;
+                        if shutdown.is_cancelled() {
+                            return;
+                        }
+                        if running {
+                            tracing::info!(
+                                "Claude Desktop is running; skipped automatic takeover reapply"
+                            );
+                        } else {
+                            match claude_desktop::inspect(
+                                &paths,
+                                &state_dir,
+                                &policy,
+                                false,
+                                Some(&gateway_values),
+                            ) {
+                                Ok(status) if status.state == TakeoverState::Applied => {}
+                                Ok(status) if status.state == TakeoverState::Ready => {
+                                    let route = DesktopRoute {
+                                        base_url: facts.status.base_url.clone(),
+                                        token: facts.status.token.clone(),
+                                        models,
+                                    };
+                                    match claude_desktop::apply_with_force(
+                                        &paths, &state_dir, &policy, false, &route, false,
+                                    ) {
+                                        Ok(_) => tracing::info!(
+                                            "reapplied Claude Desktop takeover after startup"
+                                        ),
+                                        Err(error) => tracing::warn!(
+                                            %error,
+                                            "failed to reapply Claude Desktop takeover after startup"
+                                        ),
+                                    }
+                                }
+                                Ok(status) => {
+                                    tracing::warn!(
+                                        state = ?status.state,
+                                        "Claude Desktop state is not ready; skipped automatic takeover reapply"
+                                    );
+                                }
+                                Err(error) => {
+                                    tracing::warn!(
+                                        %error,
+                                        "cannot inspect Claude Desktop state for startup reapply"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        tracing::debug!(%error, "Claude Desktop paths unavailable at startup");
+                    }
+                }
+            }
+            Err(error) => {
+                tracing::warn!(
+                    %error,
+                    "saved Claude Desktop takeover models are invalid; skipped automatic reapply"
+                );
+            }
+        }
+    }
+    if shutdown.is_cancelled() {
+        return;
+    }
+    if let Some(items) = intent.code.as_deref() {
+        match resolve_desired_models(items, &facts) {
+            Ok(models) => match takeover.code_settings_path() {
+                Ok(path) => {
+                    let code_gateway = code_settings::CodeGateway {
+                        base_url: &facts.status.base_url,
+                        token: &facts.status.token,
+                    };
+                    match code_settings::inspect_at(&path, &code_gateway) {
+                        Ok(claude_client::CodeTakeoverState::Applied) => {}
+                        Ok(claude_client::CodeTakeoverState::Missing) => {
+                            match code_settings::apply_at(&state_dir, &path, &models, &code_gateway)
+                            {
+                                Ok(()) => {
+                                    tracing::info!("reapplied Claude Code takeover after startup")
+                                }
+                                Err(error) => tracing::warn!(
+                                    %error,
+                                    "failed to reapply Claude Code takeover after startup"
+                                ),
+                            }
+                        }
+                        Ok(claude_client::CodeTakeoverState::Stale) => {
+                            tracing::warn!(
+                                "Claude Code settings contain an existing endpoint; skipped automatic takeover reapply"
+                            );
+                        }
+                        Err(error) => {
+                            tracing::warn!(
+                                %error,
+                                "cannot inspect Claude Code settings for startup reapply"
+                            );
+                        }
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "cannot resolve Claude Code settings path for startup reapply"
+                    );
+                }
+            },
+            Err(error) => {
+                tracing::warn!(
+                    %error,
+                    "saved Claude Code takeover models are invalid; skipped automatic reapply"
+                );
+            }
+        }
+    }
+}
+
 async fn takeover_status(State(state): State<ClaudeControl>) -> Result<Json<TakeoverStatus>> {
     let _serial = serial().await;
     Ok(Json(build_takeover_status(&state).await?))
@@ -302,6 +492,7 @@ async fn takeover_desktop(
                 token: facts.status.token.clone(),
                 models: models.clone(),
             };
+            let code_path = state.takeover.code_settings_path()?;
             let status = claude_desktop::apply_with_force(
                 &paths,
                 &state_dir,
@@ -310,8 +501,9 @@ async fn takeover_desktop(
                 &route,
                 request.force,
             )?;
-            if let Err(error) = code_settings::apply(
+            if let Err(error) = code_settings::apply_at(
                 &state_dir,
+                &code_path,
                 &models,
                 &code_settings::CodeGateway {
                     base_url: &facts.status.base_url,
@@ -327,9 +519,18 @@ async fn takeover_desktop(
                 );
                 return Err(error);
             }
+            let desired = desired_models(&request.models);
+            state
+                .store
+                .set_claude_takeover_desired(&DesiredClaudeTakeover {
+                    desktop: Some(desired.clone()),
+                    code: Some(desired),
+                })
+                .await?;
             status
         }
         TakeoverAction::Undo => {
+            let code_path = state.takeover.code_settings_path()?;
             let status = claude_desktop::undo(
                 &paths,
                 &state_dir,
@@ -337,7 +538,11 @@ async fn takeover_desktop(
                 state.takeover.desktop_running().await,
                 Some(&facts.gateway_values()),
             )?;
-            code_settings::undo(&state_dir)?;
+            code_settings::undo_at(&state_dir, &code_path)?;
+            state
+                .store
+                .set_claude_takeover_desired(&DesiredClaudeTakeover::default())
+                .await?;
             status
         }
     };
@@ -360,11 +565,12 @@ async fn build_takeover_status(state: &ClaudeControl) -> Result<TakeoverStatus> 
         base_url: &facts.status.base_url,
         token: &facts.status.token,
     };
+    let code_path = state.takeover.code_settings_path()?;
     Ok(TakeoverStatus {
         desktop,
         code: CodeTakeoverStatus {
-            state: code_settings::inspect(&code_gateway)?,
-            settings_path: code_settings::settings_file_path()?.display().to_string(),
+            state: code_settings::inspect_at(&code_path, &code_gateway)?,
+            settings_path: code_path.display().to_string(),
         },
     })
 }
@@ -378,6 +584,7 @@ async fn takeover_code(
     let _serial = serial().await;
     let facts = Facts::load(&state).await?;
     let state_dir = state.takeover.state_dir()?;
+    let code_path = state.takeover.code_settings_path()?;
     let gateway = code_settings::CodeGateway {
         base_url: &facts.status.base_url,
         token: &facts.status.token,
@@ -386,13 +593,21 @@ async fn takeover_code(
         TakeoverAction::Apply => {
             facts.require_gateway()?;
             let models = desktop_models(&request, &facts)?;
-            code_settings::apply(&state_dir, &models, &gateway)?;
+            code_settings::apply_at(&state_dir, &code_path, &models, &gateway)?;
+            let mut intent = state.store.claude_takeover_desired().await?;
+            intent.code = Some(desired_models(&request.models));
+            state.store.set_claude_takeover_desired(&intent).await?;
         }
-        TakeoverAction::Undo => code_settings::undo(&state_dir)?,
+        TakeoverAction::Undo => {
+            code_settings::undo_at(&state_dir, &code_path)?;
+            let mut intent = state.store.claude_takeover_desired().await?;
+            intent.code = None;
+            state.store.set_claude_takeover_desired(&intent).await?;
+        }
     }
     Ok(Json(CodeTakeoverStatus {
-        state: code_settings::inspect(&gateway)?,
-        settings_path: code_settings::settings_file_path()?.display().to_string(),
+        state: code_settings::inspect_at(&code_path, &gateway)?,
+        settings_path: code_path.display().to_string(),
     }))
 }
 
@@ -520,15 +735,37 @@ impl Facts {
     }
 }
 
+fn desired_models(items: &[DesktopModelRequest]) -> Vec<DesiredClaudeModel> {
+    items
+        .iter()
+        .map(|item| DesiredClaudeModel {
+            model_hash: item.model_hash.trim().to_owned(),
+            label: item
+                .label
+                .as_deref()
+                .map(str::trim)
+                .filter(|label| !label.is_empty())
+                .map(str::to_owned),
+        })
+        .collect()
+}
+
 fn desktop_models(request: &DesktopTakeoverRequest, facts: &Facts) -> Result<Vec<DesktopModel>> {
-    if request.models.is_empty() {
+    resolve_desired_models(&desired_models(&request.models), facts)
+}
+
+fn resolve_desired_models(
+    items: &[DesiredClaudeModel],
+    facts: &Facts,
+) -> Result<Vec<DesktopModel>> {
+    if items.is_empty() {
         return Err(Error::Config(
             "select at least one model for Claude Desktop".into(),
         ));
     }
     let mut models = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    for item in &request.models {
+    for item in items {
         let hash = item.model_hash.trim();
         if hash.is_empty() {
             return Err(Error::Config(
@@ -628,9 +865,11 @@ mod tests {
     struct TakeoverFixture {
         _directory: tempfile::TempDir,
         app: Router,
+        gateway: ClaudeGateway,
         store: Store,
         desktop: DesktopPaths,
         state_dir: std::path::PathBuf,
+        code_settings_path: std::path::PathBuf,
         hashes: Vec<String>,
     }
 
@@ -689,21 +928,25 @@ mod tests {
         std::fs::create_dir_all(local.join("Claude")).unwrap();
         let desktop = DesktopPaths::at_local_app_data(local);
         let state_dir = directory.path().join("state");
+        let code_settings_path = directory.path().join("claude-settings.json");
         let app = router_with(
-            gateway,
+            gateway.clone(),
             store.clone(),
             TakeoverContext::Fixed(Box::new(FixedTakeover {
                 desktop: desktop.clone(),
                 state_dir: state_dir.clone(),
+                code_settings_path: Some(code_settings_path.clone()),
                 running,
             })),
         );
         TakeoverFixture {
             _directory: directory,
             app,
+            gateway,
             store,
             desktop,
             state_dir,
+            code_settings_path,
             hashes,
         }
     }
@@ -1268,6 +1511,204 @@ mod tests {
         assert!(
             !state_dir.join("desktop.pending.json").exists(),
             "apply 结束后写前日志必须消失"
+        );
+    }
+
+    #[tokio::test]
+    async fn claude_takeover_intent_survives_shutdown_and_reapplies_safely() {
+        let fixture = takeover_fixture(true).await;
+        sqlx::query(
+            "UPDATE model_configs SET context_window_tokens = 1000000 WHERE model_hash = ?",
+        )
+        .bind(&fixture.hashes[0])
+        .execute(fixture.store.pool())
+        .await
+        .unwrap();
+        let (status, body) = send(
+            &fixture.app,
+            Method::PUT,
+            "/__byok-api__/api/claude/takeover/desktop",
+            Some(json!({
+                "action": "apply",
+                "models": [{"model_hash": fixture.hashes[0], "label": "我的默认模型"}],
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+
+        let intent = fixture.store.claude_takeover_desired().await.unwrap();
+        assert_eq!(
+            intent.desktop.as_ref().unwrap()[0].label.as_deref(),
+            Some("我的默认模型")
+        );
+        assert_eq!(intent.code, intent.desktop);
+
+        // 模拟正常退出：撤回客户端配置但不清除期望接管意图。
+        let facts = Facts::load_parts(&fixture.gateway, &fixture.store)
+            .await
+            .unwrap();
+        claude_desktop::undo(
+            &fixture.desktop,
+            &fixture.state_dir,
+            &DesktopPolicy::default(),
+            false,
+            Some(&facts.gateway_values()),
+        )
+        .unwrap();
+        code_settings::undo_at(&fixture.state_dir, &fixture.code_settings_path).unwrap();
+
+        // Desktop 运行中：跳过 Desktop，仅恢复未冲突的 Claude Code。
+        reapply_if_desired_with(
+            fixture.gateway.clone(),
+            fixture.store.clone(),
+            TakeoverContext::Fixed(Box::new(FixedTakeover {
+                desktop: fixture.desktop.clone(),
+                state_dir: fixture.state_dir.clone(),
+                code_settings_path: Some(fixture.code_settings_path.clone()),
+                running: true,
+            })),
+            CancellationToken::new(),
+        )
+        .await;
+        let (status, body) = send(
+            &fixture.app,
+            Method::GET,
+            "/__byok-api__/api/claude/takeover",
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["desktop"]["state"], "ready");
+        assert_eq!(body["code"]["state"], "applied");
+
+        // Claude Code 被外部配置占用时不得覆盖；Desktop 退出后应自动恢复并保留自定义标签。
+        code_settings::undo_at(&fixture.state_dir, &fixture.code_settings_path).unwrap();
+        let external = r#"{"env":{"ANTHROPIC_BASE_URL":"https://external.invalid"}}"#;
+        std::fs::write(&fixture.code_settings_path, external).unwrap();
+        reapply_if_desired_with(
+            fixture.gateway.clone(),
+            fixture.store.clone(),
+            TakeoverContext::Fixed(Box::new(FixedTakeover {
+                desktop: fixture.desktop.clone(),
+                state_dir: fixture.state_dir.clone(),
+                code_settings_path: Some(fixture.code_settings_path.clone()),
+                running: false,
+            })),
+            CancellationToken::new(),
+        )
+        .await;
+        let (status, body) = send(
+            &fixture.app,
+            Method::GET,
+            "/__byok-api__/api/claude/takeover",
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["desktop"]["state"], "applied");
+        assert_eq!(
+            std::fs::read_to_string(&fixture.code_settings_path).unwrap(),
+            external
+        );
+
+        // 显式撤销后意图清空，再次触发启动恢复不会写回。
+        std::fs::remove_file(&fixture.code_settings_path).unwrap();
+        let (status, body) = send(
+            &fixture.app,
+            Method::PUT,
+            "/__byok-api__/api/claude/takeover/desktop",
+            Some(json!({"action": "undo"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(
+            fixture.store.claude_takeover_desired().await.unwrap(),
+            DesiredClaudeTakeover::default()
+        );
+        reapply_if_desired_with(
+            fixture.gateway.clone(),
+            fixture.store.clone(),
+            TakeoverContext::Fixed(Box::new(FixedTakeover {
+                desktop: fixture.desktop.clone(),
+                state_dir: fixture.state_dir.clone(),
+                code_settings_path: Some(fixture.code_settings_path.clone()),
+                running: false,
+            })),
+            CancellationToken::new(),
+        )
+        .await;
+        let (status, body) = send(
+            &fixture.app,
+            Method::GET,
+            "/__byok-api__/api/claude/takeover",
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["desktop"]["state"], "ready");
+        assert_eq!(body["code"]["state"], "missing");
+    }
+
+    #[tokio::test]
+    async fn claude_code_only_takeover_intent_leaves_desktop_untouched() {
+        let fixture = takeover_fixture(true).await;
+        sqlx::query(
+            "UPDATE model_configs SET context_window_tokens = 1000000 WHERE model_hash = ?",
+        )
+        .bind(&fixture.hashes[1])
+        .execute(fixture.store.pool())
+        .await
+        .unwrap();
+        let (status, body) = send(
+            &fixture.app,
+            Method::PUT,
+            "/__byok-api__/api/claude/takeover/code",
+            Some(json!({
+                "action": "apply",
+                "models": [{"model_hash": fixture.hashes[1]}],
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let intent = fixture.store.claude_takeover_desired().await.unwrap();
+        assert!(intent.desktop.is_none());
+        assert!(intent.code.is_some());
+
+        code_settings::undo_at(&fixture.state_dir, &fixture.code_settings_path).unwrap();
+        reapply_if_desired_with(
+            fixture.gateway.clone(),
+            fixture.store.clone(),
+            TakeoverContext::Fixed(Box::new(FixedTakeover {
+                desktop: fixture.desktop.clone(),
+                state_dir: fixture.state_dir.clone(),
+                code_settings_path: Some(fixture.code_settings_path.clone()),
+                running: false,
+            })),
+            CancellationToken::new(),
+        )
+        .await;
+        let (status, body) = send(
+            &fixture.app,
+            Method::GET,
+            "/__byok-api__/api/claude/takeover",
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["desktop"]["state"], "ready");
+        assert_eq!(body["code"]["state"], "applied");
+
+        let (status, body) = send(
+            &fixture.app,
+            Method::PUT,
+            "/__byok-api__/api/claude/takeover/code",
+            Some(json!({"action": "undo"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(
+            fixture.store.claude_takeover_desired().await.unwrap(),
+            DesiredClaudeTakeover::default()
         );
     }
 }

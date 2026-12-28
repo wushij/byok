@@ -5,9 +5,22 @@ use crate::{
 };
 use serde_json::{json, Value};
 
-/// 客户端思考强度选择器里的档位：与上游转发口径一致，只有这些字面量才会被
-/// `upstream::normalize_reasoning` 原样转给上游。
-const REASONING_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+/// 客户端思考强度选择器里的档位：包含标准档位与 Codex 扩展档位（`ultra` / `persistent`）。
+///
+/// 非 OpenAI Responses 上游在桥接层会把 `ultra` / `persistent` 兜底映射为 `max`；
+/// OpenAI 公开 Responses API 会把 `persistent` 转换为 `reasoning.experimental.persistent`。
+const REASONING_LEVELS: [&str; 7] = [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "ultra",
+    "persistent",
+];
+
+/// Anthropic 自有模型默认档位仅接受标准 `low..=max`（目录仍暴露扩展档位并由桥接层兜底）。
+const ANTHROPIC_DEFAULT_REASONING_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 /// OpenAI 兼容模型没配置思考强度时的默认档位：让新用户开箱就有完整档位可选。
 const DEFAULT_REASONING_LEVEL: &str = "high";
@@ -26,8 +39,9 @@ pub(crate) const MAX_CONTEXT_WINDOW: u64 = 10_000_000;
 const MODEL_MESSAGES: &str = include_str!("../../prompt/codex/model_messages.json");
 
 /// 官方 Codex 0.177.4 模型目录中的条目（Apache-2.0，署名与许可见
-/// `server/prompt/codex/LICENSE`）。混合模式只发布这里列出的官方模型；它们是
-/// 官方账号的模型，不参与本地路由指纹。
+/// `server/prompt/codex/LICENSE`），已按 Codex 0.179.0 官方缓存剔除隐藏或已移除的
+/// 旧条目（`gpt-5.6-sol`、`gpt-5.6-terra`、`gpt-5.5`、`gpt-daybreak-*`）。混合模式只
+/// 发布这里列出的官方模型；它们是官方账号的模型，不参与本地路由指纹。
 const OFFICIAL_MODELS: &str = include_str!("../../prompt/codex/official_models.json");
 
 fn official_models() -> &'static Vec<Value> {
@@ -141,7 +155,12 @@ fn configured_reasoning_level(model: &ModelConfig) -> Option<&str> {
     };
     if let Some(effort) = effort {
         let effort = effort.trim();
-        if REASONING_LEVELS.contains(&effort) {
+        let allowed = if anthropic {
+            ANTHROPIC_DEFAULT_REASONING_LEVELS.contains(&effort)
+        } else {
+            REASONING_LEVELS.contains(&effort)
+        };
+        if allowed {
             return Some(effort);
         }
     }
@@ -166,6 +185,9 @@ fn reasoning_level_description(effort: &str) -> &'static str {
         "medium" => "Balanced reasoning for everyday tasks",
         "high" => "Deeper reasoning for harder tasks",
         "xhigh" => "Extended reasoning for complex tasks",
+        "max" => "Maximum reasoning for the hardest tasks",
+        "ultra" => "Maximum reasoning with automatic task delegation",
+        "persistent" => "Keep working on long-running tasks",
         _ => "Maximum reasoning for the hardest tasks",
     }
 }
@@ -388,9 +410,20 @@ mod tests {
             .unwrap();
         assert_eq!(levels.len(), REASONING_LEVELS.len());
         assert_eq!(levels[0]["effort"], "low");
+        assert!(levels.iter().any(|level| level["effort"] == "ultra"));
+        assert!(levels.iter().any(|level| level["effort"] == "persistent"));
         assert!(levels
             .iter()
             .all(|level| level["description"].as_str().is_some_and(|d| !d.is_empty())));
+
+        for extended in ["ultra", "persistent"] {
+            let extended_catalog =
+                build_catalog(&[model(ModelType::OpenAi, Some(extended), None)]).unwrap();
+            assert_eq!(
+                extended_catalog["models"][0]["default_reasoning_level"],
+                extended
+            );
+        }
     }
 
     /// OpenAI 兼容模型没配强度时默认 high：新用户开箱就有完整档位可选，
@@ -541,7 +574,12 @@ mod tests {
             slugs.contains(&"gpt-6.2-astra"),
             "官方模型必须出现在混合目录"
         );
-        assert!(slugs.contains(&"gpt-5.5"), "官方模型必须出现在混合目录");
+        for removed in ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.5"] {
+            assert!(
+                !slugs.contains(&removed),
+                "已剔除模型不应出现在混合目录: {removed}"
+            );
+        }
         assert!(slugs.contains(&"hash"), "本地模型必须出现在混合目录");
         let astra63 = models
             .iter()
@@ -572,13 +610,13 @@ mod tests {
     #[test]
     fn the_vendored_official_catalog_matches_the_current_official_set() {
         let models = official_models();
-        assert_eq!(models.len(), 15);
+        assert_eq!(models.len(), 10);
         assert_eq!(
             models
                 .iter()
                 .filter(|model| model["visibility"] == "list")
                 .count(),
-            12
+            9
         );
         let slugs = models
             .iter()
@@ -593,12 +631,19 @@ mod tests {
             "gpt-6-astra",
             "gpt-6-sol",
             "gpt-6-luna",
-            "gpt-5.6-sol",
-            "gpt-5.6-terra",
             "gpt-5.6-luna",
-            "gpt-5.5",
+            "codex-auto-review",
         ] {
             assert!(slugs.contains(&slug), "missing official model {slug}");
+        }
+        for removed in [
+            "gpt-5.6-sol",
+            "gpt-5.6-terra",
+            "gpt-5.5",
+            "gpt-daybreak-blue-latest",
+            "gpt-daybreak-red-latest",
+        ] {
+            assert!(!slugs.contains(&removed), "stale official model {removed}");
         }
     }
 

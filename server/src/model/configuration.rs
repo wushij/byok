@@ -567,11 +567,12 @@ pub fn normalize_model_input(input: &ModelConfigInput) -> Result<ModelConfigInpu
     let api_key = required(&input.api_key, "model API key")?;
     let tooltip_data = required(&input.tooltip_data, "model tooltip")?;
     let model_id = required(&input.model_id, "model id")?;
-    let reasoning_effort = normalize_effort(input.reasoning_effort.as_deref(), true)?;
+    let reasoning_effort = normalize_effort(input.reasoning_effort.as_deref(), true, true)?;
     let anthropic_thinking_effort = match input.model_type {
         ModelType::Anthropic => Some(
             normalize_effort(
                 input.anthropic_thinking_effort.as_deref().or(Some("xhigh")),
+                false,
                 false,
             )?
             .expect("Anthropic effort has a default"),
@@ -732,12 +733,18 @@ fn normalize_openai_endpoint(value: &str) -> Result<String> {
     }
 }
 
-fn normalize_effort(value: Option<&str>, allow_empty: bool) -> Result<Option<String>> {
+fn normalize_effort(
+    value: Option<&str>,
+    allow_empty: bool,
+    allow_extended: bool,
+) -> Result<Option<String>> {
     let value = value.unwrap_or_default().trim().to_ascii_lowercase();
     if value.is_empty() && allow_empty {
         return Ok(None);
     }
-    if matches!(value.as_str(), "low" | "medium" | "high" | "xhigh" | "max") {
+    let valid = matches!(value.as_str(), "low" | "medium" | "high" | "xhigh" | "max")
+        || (allow_extended && matches!(value.as_str(), "ultra" | "persistent"));
+    if valid {
         Ok(Some(value))
     } else {
         Err(Error::Config(format!(
@@ -1212,5 +1219,18 @@ mod tests {
             ModelFamily::infer_from_hints("foo3-model", "https://relay.example.com/v1"),
             ModelFamily::Default
         );
+    }
+
+    #[test]
+    fn extended_efforts_are_allowed_only_for_openai_models() {
+        for extended in ["ultra", "persistent", " Persistent "] {
+            assert_eq!(
+                normalize_effort(Some(extended), true, true)
+                    .unwrap()
+                    .as_deref(),
+                Some(extended.trim().to_ascii_lowercase().as_str())
+            );
+            assert!(normalize_effort(Some(extended), false, false).is_err());
+        }
     }
 }

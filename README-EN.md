@@ -74,7 +74,7 @@ Configure either fixed prices or time-of-day **Peak / Off-Peak** rates per model
 
 All gateways are off by default and listen on `127.0.0.1` only. Managed settings, port changes and other details are in the [user guide](./docs/user-guide.md) and [Codex setup](./docs/codex-go-live.md).
 
-> **Grok Build Compatibility**: Supports the latest Grok Build (formerly Cursor), tested and verified on stable `3.32.25` (routed via the local proxy so routine updates generally remain compatible; re-check takeover status after client updates).
+> **Grok Build Compatibility**: Supports the latest Grok Build (formerly Cursor), tested and verified on stable `3.36.4` (routed via the local proxy so routine updates generally remain compatible; re-check takeover status after client updates).
 
 ### Capability boundaries
 

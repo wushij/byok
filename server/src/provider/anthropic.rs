@@ -557,7 +557,9 @@ fn apply_model(body: &mut Value, model: &crate::model::ModelSpec, max_tokens: u6
     // `effort` 只属于 adaptive thinking,两种形态一起发就是两个互相冲突的强度。
     if supports_thinking && model.reasoning.thinking_budget_tokens.is_none() {
         if let Some(effort) = &model.reasoning.effort {
-            object.insert("output_config".into(), json!({"effort":effort}));
+            let normalized = effort.trim().to_ascii_lowercase();
+            let mapped = super::persistent::normalize_extended_effort(&normalized);
+            object.insert("output_config".into(), json!({"effort": mapped}));
         }
     }
     Ok(())

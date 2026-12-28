@@ -204,9 +204,27 @@ impl App {
         let store = self.store.clone();
         if let Err(error) = codex_gateway.start().await {
             tracing::error!(%error, "Codex gateway could not start; other integrations remain active");
+        } else {
+            let codex_gateway = codex_gateway.clone();
+            let codex_shutdown = shutdown.clone();
+            tokio::spawn(async move {
+                codex_gateway.reapply_if_desired(codex_shutdown).await;
+            });
         }
         if let Err(error) = claude_gateway.start().await {
             tracing::error!(%error, "Claude gateway could not start; other integrations remain active");
+        } else {
+            let claude_gateway = claude_gateway.clone();
+            let claude_store = store.clone();
+            let claude_shutdown = shutdown.clone();
+            tokio::spawn(async move {
+                crate::control::claude::reapply_if_desired(
+                    claude_gateway,
+                    claude_store,
+                    claude_shutdown,
+                )
+                .await;
+            });
         }
         let graceful = shutdown.clone();
         let server = axum::serve(
@@ -302,8 +320,8 @@ impl App {
 /// Cursor 的接管最后走。
 ///
 /// Codex 那份是用户**下一次在本应用之外**跑 Codex CLI 时要读的配置，撤回几乎是纯文件
-/// 操作；Claude 接管同理，正常退出时必须撤销，否则客户端会一直指向已经停止的网关。
-/// 崩溃或强杀没有机会运行这里，下次启动网关会重新监听同一端口，客户端继续可用。
+/// 操作；Claude 接管同理，正常退出时必须撤销，否则客户端会一直指向已经停止的网关；
+/// 期望接管意图保留在数据库里，下次启动在客户端未运行且无外部冲突时自动重应用。
 /// 而 `CursorHarness::disable()` 要清客户端的 `state.vscdb`、再停本机代理（最多 5 秒）。
 /// 预算不够时被砍掉的应该是"给客户端撤代理"，不该是"让用户的 Codex/Claude 指向一个
 /// 没人监听的端口"。

@@ -2,9 +2,11 @@
 mod anthropic;
 pub(crate) mod effort_fallback;
 mod event;
+pub(crate) mod image_compress;
 mod normalize;
 mod openai_chat;
 mod openai_responses;
+pub(crate) mod persistent;
 mod recorder;
 mod request_template;
 mod router;

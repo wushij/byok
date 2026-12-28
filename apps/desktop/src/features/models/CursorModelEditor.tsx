@@ -276,15 +276,15 @@ export function CursorModelEditor({ draft, modelOptions, discovering, hasStoredK
             <FormField label={t("最大输出 Token")} hint={t("留空时使用默认值。")}>
               <TextInput type="number" min={1} step={1} placeholder={t("留空使用默认值")} value={draft.model.max_completion_tokens ?? ""} onChange={(event) => setModel({ max_completion_tokens: numberValue(event.target.value) })} />
             </FormField>
-            <FormField label={t("推理强度")}>
-              <Select className={styles.selectTrigger} ariaLabel={t("推理强度")} value={draft.model.reasoning_effort ?? ""} options={effortOptions(true)} onChange={(value) => setModel({ reasoning_effort: value || null })} />
+            <FormField label={t("推理强度")} hint={t("Ultra 与 Persistent 仅适用于支持扩展档位的模型；Chat / Anthropic 上游会自动兜底为 max。")}>
+              <Select className={styles.selectTrigger} ariaLabel={t("推理强度")} value={draft.model.reasoning_effort ?? ""} options={effortOptions(true, true)} onChange={(value) => setModel({ reasoning_effort: value || null })} />
             </FormField>
           </> : <>
             <FormField label={t("最大输出 Token")} hint={t("留空时使用默认值。")}>
               <TextInput type="number" min={1} step={1} placeholder={t("留空使用默认值")} value={draft.model.anthropic_max_tokens ?? ""} onChange={(event) => setModel({ anthropic_max_tokens: numberValue(event.target.value) })} />
             </FormField>
             <FormField label={t("思考强度")}>
-              <Select className={styles.selectTrigger} ariaLabel={t("思考强度")} value={draft.model.anthropic_thinking_effort ?? "xhigh"} options={effortOptions(false)} onChange={(anthropic_thinking_effort) => setModel({ anthropic_thinking_effort })} />
+              <Select className={styles.selectTrigger} ariaLabel={t("思考强度")} value={draft.model.anthropic_thinking_effort ?? "xhigh"} options={effortOptions(false, false)} onChange={(anthropic_thinking_effort) => setModel({ anthropic_thinking_effort })} />
             </FormField>
             <FormField label={t("思考预算 Token")} hint={t("留空时使用 adaptive thinking。")}>
               <TextInput type="number" min={1} step={1} placeholder={t("留空使用 adaptive thinking")} value={draft.model.thinking_budget_tokens ?? ""} onChange={(event) => setModel({ thinking_budget_tokens: numberValue(event.target.value) })} />
@@ -364,7 +364,7 @@ function ToggleJsonField({ label, enabled, text, onEnabledChange, onTextChange }
   </div>;
 }
 
-function effortOptions(optional: boolean) {
+function effortOptions(optional: boolean, includeExtended: boolean) {
   return [
     ...(optional ? [{ value: "", label: t("不设置") }] : []),
     { value: "low", label: "Low" },
@@ -372,5 +372,11 @@ function effortOptions(optional: boolean) {
     { value: "high", label: "High" },
     { value: "xhigh", label: "Extra High" },
     { value: "max", label: "Max" },
+    ...(includeExtended
+      ? [
+          { value: "ultra", label: "Ultra" },
+          { value: "persistent", label: "Persistent" },
+        ]
+      : []),
   ];
 }

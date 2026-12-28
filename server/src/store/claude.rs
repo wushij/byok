@@ -1,6 +1,26 @@
 //! Claude 网关设置与本地令牌；令牌与设置分开存放，不随设置序列化。
 use super::{now_ms, Store};
 use crate::{anthropic::ClaudeSettings, Error, Result};
+use serde::{Deserialize, Serialize};
+
+/// 期望在下次启动时自动重应用的单条 Claude 模型选择（保留自定义显示名）。
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct DesiredClaudeModel {
+    pub model_hash: String,
+    #[serde(default)]
+    pub label: Option<String>,
+}
+
+/// Claude Desktop 与 Claude Code 各自的期望接管意图。
+///
+/// 正常退出/强杀兜底会还原用户配置文件以免停服后连向死端口，但不会清除这里的记录；
+/// 只有显式「应用」或「撤销」成功时才会更新对应客户端的条目。
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct DesiredClaudeTakeover {
+    pub desktop: Option<Vec<DesiredClaudeModel>>,
+    pub code: Option<Vec<DesiredClaudeModel>>,
+}
 
 impl Store {
     pub async fn claude_settings(&self) -> Result<ClaudeSettings> {
@@ -24,6 +44,28 @@ impl Store {
         sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES ('claude_gateway', ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
             .bind(serde_json::to_string(&settings)?).bind(now_ms()).execute(&self.pool).await?;
         Ok(settings)
+    }
+
+    /// 读取 Claude Desktop 与 Claude Code 各自期望的接管状态及模型列表。
+    pub async fn claude_takeover_desired(&self) -> Result<DesiredClaudeTakeover> {
+        let raw: Option<String> = sqlx::query_scalar(
+            "SELECT value_json FROM service_settings WHERE setting_key = 'claude_takeover_desired'",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        raw.map(|raw| serde_json::from_str(&raw).map_err(Error::from))
+            .unwrap_or_else(|| Ok(DesiredClaudeTakeover::default()))
+    }
+
+    /// 持久化 Claude Desktop 与 Claude Code 各自的期望接管状态。
+    pub async fn set_claude_takeover_desired(&self, desired: &DesiredClaudeTakeover) -> Result<()> {
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES ('claude_takeover_desired', ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(serde_json::to_string(desired)?)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     /// 首次生成足够随机的令牌；写协调器覆盖读-生成-写，避免并发生成两个值。

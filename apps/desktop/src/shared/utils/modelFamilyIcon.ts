@@ -2,15 +2,18 @@ import type { IconifyIcon } from "@iconify/react/offline";
 import type { Model, ModelFamily, ModelType } from "../api";
 import deepseekSvg from "../assets/provider-icons/deepseek.svg";
 import geminiSvg from "../assets/provider-icons/gemini.svg";
+import grokSvg from "../assets/provider-icons/grok.svg";
 import minimaxSvg from "../assets/provider-icons/minimax.svg";
 import qwenSvg from "../assets/provider-icons/qwen.svg";
 import zhipuSvg from "../assets/provider-icons/zhipu.svg";
-import { claudeIcon, grokIcon, kimiIcon, openAiIcon } from "../ui/icons";
+import { claudeIcon, kimiIcon, openAiIcon } from "../ui/icons";
 import { inferModelFamily } from "./modelFamily";
 
 export type VendorIconProps = {
   icon?: IconifyIcon;
   src?: string;
+  /** 图标本身已含圆角底板（如 Grok 黑色方标），放在徽章槽位时直接铺满而不套双层外框 */
+  tile?: boolean;
 };
 
 /**
@@ -30,7 +33,7 @@ export function resolveFamilyVendorIcon(
     case "openai":
       return { icon: openAiIcon };
     case "grok":
-      return { icon: grokIcon };
+      return { src: grokSvg, tile: true };
     case "kimi":
       return { icon: kimiIcon };
     case "glm":

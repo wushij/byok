@@ -280,7 +280,9 @@ fn apply_model(
     }
     if model.reasoning.enabled != Some(false) {
         if let Some(effort) = &model.reasoning.effort {
-            object.insert("reasoning_effort".into(), json!(effort));
+            let normalized = effort.trim().to_ascii_lowercase();
+            let mapped = super::persistent::normalize_extended_effort(&normalized);
+            object.insert("reasoning_effort".into(), json!(mapped));
         }
     }
     if model.latency == ModelLatency::Fast {
@@ -1137,6 +1139,15 @@ mod tests {
         let mut body = json!({});
         apply_model(&mut body, &model, None).unwrap();
         assert!(body.get("reasoning_effort").is_none());
+
+        model.reasoning.enabled = Some(true);
+        model.reasoning.effort = Some("persistent".into());
+        apply_model(&mut body, &model, None).unwrap();
+        assert_eq!(body["reasoning_effort"], "max");
+
+        model.reasoning.effort = Some("ultra".into());
+        apply_model(&mut body, &model, None).unwrap();
+        assert_eq!(body["reasoning_effort"], "max");
     }
 
     #[test]
