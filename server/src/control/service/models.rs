@@ -164,7 +164,7 @@ impl ConnectivitySample {
         // 用 Duration 相减再取秒，避免两个毫秒值各自取整后相减的误差。
         let generation = self.elapsed.saturating_sub(first_valid_response);
         let tokens_per_second = (!generation.is_zero() && output_tokens > 0)
-            .then(|| output_tokens as f64 / generation.as_secs_f64());
+            .then_some(output_tokens as f64 / generation.as_secs_f64());
         Ok(ModelConnectivityResult {
             duration_ms,
             first_valid_response_ms: Some(first_valid_response_ms),
