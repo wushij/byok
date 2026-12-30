@@ -134,6 +134,7 @@ async fn clean_leftovers() -> Result<bool> {
             "exit cleanup could not clear the injected account"
         );
     }
+    super::restore_statsig_bootstrap_best_effort().await;
     let mut changed = match super::settings::clear_proxy_settings() {
         Ok(changed) => changed,
         Err(error) => {
