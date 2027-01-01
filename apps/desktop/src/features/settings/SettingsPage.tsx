@@ -20,6 +20,7 @@ import { HarnessHealthCard } from "./HarnessHealthCard";
 import { NetworkSettingsCard } from "./NetworkSettingsCard";
 import { PortSettingsCard } from "./PortSettingsCard";
 import { StorageSettingsCard } from "./StorageSettingsCard";
+import { useAvailableUpdate } from "./startupUpdateCheck";
 import { UpdateCard } from "./UpdateCard";
 import { VisionSettingsCard } from "./VisionSettingsCard";
 import { settingsDestinations, settingsSections, visibleSettingsItems, visibleSettingsSections, type SettingsItemId } from "./settingsNavigation";
@@ -28,6 +29,7 @@ import styles from "./SettingsPage.module.scss";
 export function SettingsPage() {
   const { detailed, developerMode, revealApiKeys, showCursorModelBadges, theme } = useAppStore();
   const { preference } = useI18n();
+  const availableUpdate = useAvailableUpdate();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [saving, setSaving] = useState<"recording" | "developer" | "revealKeys" | "cursorBadges" | null>(null);
@@ -127,7 +129,24 @@ export function SettingsPage() {
 
   const content = <div className={styles.page}>
     <nav className={styles.categories} aria-label={t("设置分类")}>
-      {sections.map(section => <button type="button" key={section.id} className={styles.category} aria-current={!query && selected === section.id ? "page" : undefined} onClick={() => select(section.id)}>{section.label}</button>)}
+      {sections.map(section => {
+        const hasUpdate = section.id === "about" && Boolean(availableUpdate);
+        const label = hasUpdate && availableUpdate
+          ? t("关于与更新 · 发现新版本 {version}", { version: availableUpdate.version })
+          : section.label;
+        return <button
+          type="button"
+          key={section.id}
+          className={styles.category}
+          aria-current={!query && selected === section.id ? "page" : undefined}
+          aria-label={hasUpdate ? label : undefined}
+          title={hasUpdate ? label : undefined}
+          onClick={() => select(section.id)}
+        >
+          {section.label}
+          {hasUpdate && <span className={styles.categoryDot} aria-hidden="true" />}
+        </button>;
+      })}
     </nav>
     <ScrollableContent className={styles.content} contentClassName={styles.contentInner} resetKey={`${selected}|${query}`}>
       {/* 卡片全部保持挂载（草稿、折叠、编辑态在切分区与搜索时不丢），隐藏的区域不可见也不可聚焦。

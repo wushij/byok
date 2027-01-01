@@ -6,7 +6,7 @@
  * SAC 3118），应用重启回旧版本，界面只剩一句英文系统错误——用户完全看不出原因，
  * 也看不出下一步该换代理还是该改系统策略。
  */
-export type UpdateFailureKind = "policy" | "permission" | "network" | "unknown";
+export type UpdateFailureKind = "policy" | "permission" | "network" | "manifest" | "unknown";
 
 export type UpdateFailure = {
   kind: UpdateFailureKind;
@@ -18,6 +18,8 @@ export type UpdateFailure = {
 const POLICY_MARKERS = ["application control policy", "blocked this file", "os error 4551", "os error 225", "virus or potentially unwanted"];
 /** 安装器没有写入权限或需要管理员提权。 */
 const PERMISSION_MARKERS = ["os error 5", "os error 740", "access is denied", "requires elevation"];
+/** 远端最新 Release 尚未上传更新清单 `latest.json` 或清单不可解析。 */
+const MANIFEST_MARKERS = ["valid release json"];
 /** 清单或安装包没下载下来：本机 github.com 直连不稳，系统代理开关会变。 */
 const NETWORK_MARKERS = ["403", "timed out", "dns", "connection"];
 
@@ -29,9 +31,11 @@ export function classifyUpdateFailure(cause: unknown): UpdateFailure {
     ? "policy"
     : PERMISSION_MARKERS.some((marker) => message.includes(marker))
       ? "permission"
-      : NETWORK_MARKERS.some((marker) => message.includes(marker))
-        ? "network"
-        : "unknown";
+      : MANIFEST_MARKERS.some((marker) => message.includes(marker))
+        ? "manifest"
+        : NETWORK_MARKERS.some((marker) => message.includes(marker))
+          ? "network"
+          : "unknown";
   return { kind, raw };
 }
 
@@ -49,6 +53,9 @@ export function describeUpdateFailure(failure: UpdateFailure): string {
   }
   if (failure.kind === "permission") {
     return t("安装程序没有写入权限。请手动下载安装包并以管理员身份运行，或检查安装目录的权限。");
+  }
+  if (failure.kind === "manifest") {
+    return t("远端暂无可用的更新清单（latest.json），可能最新版本尚未发布完成或网络未连接。请稍后重试或打开下载页查看。");
   }
   if (failure.kind === "network") {
     return t("请求没有走通，通常是本机到 github.com 的连接或系统代理不稳定。请换直连或代理后重试，或手动下载安装包。");

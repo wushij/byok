@@ -25,6 +25,9 @@
 }
 
 .category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 30px;
   padding: 0 14px;
   color: var(--vscode-descriptionForeground);
@@ -49,6 +52,14 @@
     box-shadow: var(--oa-shadow-card);
   }
   &:focus-visible { outline: none; box-shadow: var(--oa-focus-ring); }
+}
+
+.categoryDot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--oa-accent);
 }
 
 .search { width: 240px; }

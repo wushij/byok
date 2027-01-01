@@ -1,6 +1,6 @@
 {
   "name": "byok-desktop",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "description": "BYOK desktop management application",
   "type": "module",
   "engines": {

@@ -37,8 +37,8 @@ export type FloatingDockItem = {
   groupKey: string;
   /** 该分组标签，指针靠近分隔线时在正上方显示。 */
   groupLabel?: string;
-  /** 状态色点（如接入状态或未读提示）。 */
-  badgeTone?: "ok" | "warn" | "bad" | "idle";
+  /** 状态色点（如接入状态、教程未读或有新版本提示）。 */
+  badgeTone?: "ok" | "warn" | "bad" | "idle" | "accent";
 };
 
 type DockGroup = {

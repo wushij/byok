@@ -118,6 +118,29 @@
   &[data-tone="warn"] { background: var(--oa-warn); }
   &[data-tone="bad"] { background: var(--oa-bad); }
   &[data-tone="idle"] { background: var(--oa-text-muted); }
+  &[data-tone="accent"] {
+    background: var(--oa-accent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--oa-accent) 50%, transparent);
+    animation: dock-badge-pulse 2.4s ease-out infinite;
+  }
+}
+
+@keyframes dock-badge-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--oa-accent) 50%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--oa-accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--oa-accent) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badgeDot[data-tone="accent"] {
+    animation: none;
+  }
 }
 
 .dividerWrap {

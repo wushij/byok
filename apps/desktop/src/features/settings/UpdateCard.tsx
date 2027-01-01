@@ -7,6 +7,7 @@ import { desktopPlatform } from "../../shared/native/platform";
 import { Button } from "../../shared/ui/Button";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import { forgetPendingUpdate, rememberPendingUpdate, usePendingUpdateOutcome } from "./pendingUpdate";
+import { reportAvailableUpdate, useAvailableUpdate } from "./startupUpdateCheck";
 import { NOT_APPLIED, classifyUpdateFailure, describeUpdateFailure, type UpdateFailure } from "./updateFailure";
 import styles from "./UpdateCard.module.scss";
 
@@ -49,6 +50,7 @@ export function UpdateCard() {
   const pendingUpdateRef = useRef<Update | null>(null);
   const mountedRef = useRef(true);
   const lastApply = usePendingUpdateOutcome();
+  const availableUpdate = useAvailableUpdate();
 
   const releasePendingUpdate = () => {
     const update = pendingUpdateRef.current;
@@ -103,14 +105,21 @@ export function UpdateCard() {
         return;
       }
       if (!update) {
+        reportAvailableUpdate(null);
         setPhase({ kind: "up-to-date" });
         return;
       }
       pendingUpdateRef.current = update;
+      const notes = update.body?.trim() || undefined;
+      reportAvailableUpdate({
+        version: update.version,
+        notes,
+        currentVersion: update.currentVersion,
+      });
       setPhase({
         kind: "available",
         version: update.version,
-        notes: update.body?.trim() || undefined,
+        notes,
       });
     } catch (cause) {
       if (!mountedRef.current) return;
@@ -119,8 +128,35 @@ export function UpdateCard() {
   };
 
   const installUpdate = async () => {
-    const update = pendingUpdateRef.current;
-    if (!native || !update || busy) return;
+    if (!native || busy) return;
+    let update = pendingUpdateRef.current;
+    if (!update) {
+      if (!availableUpdate) return;
+      setPhase({ kind: "checking" });
+      try {
+        const { check } = await import("@tauri-apps/plugin-updater");
+        update = await check();
+      } catch (cause) {
+        if (!mountedRef.current) return;
+        setPhase({ kind: "error", failure: classifyUpdateFailure(cause) });
+        return;
+      }
+      if (!mountedRef.current) {
+        if (update) void update.close().catch(() => {});
+        return;
+      }
+      if (!update) {
+        reportAvailableUpdate(null);
+        setPhase({ kind: "up-to-date" });
+        return;
+      }
+      pendingUpdateRef.current = update;
+      reportAvailableUpdate({
+        version: update.version,
+        notes: update.body?.trim() || undefined,
+        currentVersion: update.currentVersion,
+      });
+    }
     const fromVersion = version ?? update.currentVersion;
     const toVersion = update.version;
     let downloaded = 0;
@@ -170,12 +206,17 @@ export function UpdateCard() {
     void api.openExternalUrl(RELEASES_PAGE_URL).catch(() => {});
   };
 
-  const percent = phase.kind === "downloading" && phase.total && phase.total > 0
-    ? Math.min(100, Math.round((phase.downloaded / phase.total) * 100))
+  // 启动静默检查发现新版本时，打开本页直接展示可用版本与更新说明，不必再多点一次检查。
+  const viewPhase: UpdatePhase = phase.kind === "idle" && availableUpdate
+    ? { kind: "available", version: availableUpdate.version, notes: availableUpdate.notes }
+    : phase;
+
+  const percent = viewPhase.kind === "downloading" && viewPhase.total && viewPhase.total > 0
+    ? Math.min(100, Math.round((viewPhase.downloaded / viewPhase.total) * 100))
     : null;
 
   const statusBadge = (() => {
-    switch (phase.kind) {
+    switch (viewPhase.kind) {
       case "checking":
         return <span className={styles.statusBadge} data-tone="accent">{t("检查中…")}</span>;
       case "available":
@@ -194,14 +235,14 @@ export function UpdateCard() {
   })();
 
   const headerMeta = (() => {
-    if (phase.kind === "downloading" && percent !== null) {
+    if (viewPhase.kind === "downloading" && percent !== null) {
       return <span className={styles.headerMeta}><strong>{percent}%</strong></span>;
     }
-    if (phase.kind === "available" || phase.kind === "downloading" || phase.kind === "installing") {
+    if (viewPhase.kind === "available" || viewPhase.kind === "downloading" || viewPhase.kind === "installing") {
       return <span className={styles.headerMeta}>
         <span>{shown}</span>
         <span className={styles.arrow} aria-hidden="true">→</span>
-        <strong>{phase.version}</strong>
+        <strong>{viewPhase.version}</strong>
       </span>;
     }
     return <span className={styles.headerMeta}>{shown}</span>;
@@ -209,11 +250,11 @@ export function UpdateCard() {
 
   const hintText = !native
     ? t("仅桌面版支持应用内自动更新。")
-    : phase.kind === "available"
+    : viewPhase.kind === "available"
       ? t("下载前自动校验签名，升级会保留全部配置与数据。")
-      : phase.kind === "up-to-date"
+      : viewPhase.kind === "up-to-date"
         ? t("已与 GitHub Latest 校验一致，安装包开启签名保护。")
-        : phase.kind === "idle"
+        : viewPhase.kind === "idle"
           ? t("点击检查更新，安装包会先校验签名再覆盖升级（配置与数据会自动保留）。")
           : "";
 
@@ -236,26 +277,26 @@ export function UpdateCard() {
     </div>
 
     <div className={styles.updatePanel}>
-      {phase.kind === "available" && phase.notes && (
+      {viewPhase.kind === "available" && viewPhase.notes && (
         <div className={styles.notesBox}>
           <div className={styles.notesTitle}>{t("更新内容")}</div>
-          <p className={`${styles.notesBody} scroll-slim`}>{phase.notes}</p>
+          <p className={`${styles.notesBody} scroll-slim`}>{viewPhase.notes}</p>
         </div>
       )}
 
-      {(phase.kind === "downloading" || phase.kind === "installing") && (
+      {(viewPhase.kind === "downloading" || viewPhase.kind === "installing") && (
         <div className={styles.progressBox}>
           <div className={styles.progressHead}>
             <strong>
-              {phase.kind === "installing"
+              {viewPhase.kind === "installing"
                 ? t("正在启动安装器并准备重启，请稍候…")
-                : t("正在下载 {version} 安装包…", { version: phase.version })}
+                : t("正在下载 {version} 安装包…", { version: viewPhase.version })}
             </strong>
             <small>
-              {phase.kind === "downloading"
-                ? phase.total && phase.total > 0
-                  ? `${formatBytes(phase.downloaded)} / ${formatBytes(phase.total)}`
-                  : formatBytes(phase.downloaded)
+              {viewPhase.kind === "downloading"
+                ? viewPhase.total && viewPhase.total > 0
+                  ? `${formatBytes(viewPhase.downloaded)} / ${formatBytes(viewPhase.total)}`
+                  : formatBytes(viewPhase.downloaded)
                 : "100%"}
             </small>
           </div>
@@ -265,22 +306,22 @@ export function UpdateCard() {
             aria-label={t("下载进度")}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={phase.kind === "installing" ? 100 : percent ?? undefined}
+            aria-valuenow={viewPhase.kind === "installing" ? 100 : percent ?? undefined}
           >
             <div
               className={[
                 styles.progressFill,
-                phase.kind === "downloading" && percent === null && styles.progressIndeterminate,
+                viewPhase.kind === "downloading" && percent === null && styles.progressIndeterminate,
               ].filter(Boolean).join(" ")}
-              style={phase.kind === "installing" ? { width: "100%" } : percent !== null ? { width: `${percent}%` } : undefined}
+              style={viewPhase.kind === "installing" ? { width: "100%" } : percent !== null ? { width: `${percent}%` } : undefined}
             />
           </div>
         </div>
       )}
 
-      {phase.kind === "error" && (
-        <div className={styles.noticeBox} data-tone="bad" role="alert" title={phase.failure.raw || undefined}>
-          {describeUpdateFailure(phase.failure)}
+      {viewPhase.kind === "error" && (
+        <div className={styles.noticeBox} data-tone="bad" role="alert" title={viewPhase.failure.raw || undefined}>
+          {describeUpdateFailure(viewPhase.failure)}
         </div>
       )}
 
@@ -300,19 +341,19 @@ export function UpdateCard() {
           <Button size="small" onClick={openReleasesPage}>
             {t("打开下载页")}
           </Button>
-          {phase.kind === "available" ? (
+          {viewPhase.kind === "available" ? (
             <Button size="small" variant="primary" disabled={busy} onClick={() => void installUpdate()}>
-              {t("下载并安装 {version}", { version: phase.version })}
+              {t("下载并安装 {version}", { version: viewPhase.version })}
             </Button>
           ) : (
             <Button size="small" disabled={!native || busy} onClick={() => void checkForUpdate()}>
-              {phase.kind === "checking"
+              {viewPhase.kind === "checking"
                 ? t("检查中…")
-                : phase.kind === "downloading"
+                : viewPhase.kind === "downloading"
                   ? t("下载中…")
-                  : phase.kind === "installing"
+                  : viewPhase.kind === "installing"
                     ? t("准备重启")
-                    : phase.kind === "error"
+                    : viewPhase.kind === "error"
                       ? t("重试检查")
                       : t("检查更新")}
             </Button>

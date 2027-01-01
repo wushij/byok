@@ -1,0 +1,209 @@
+@use "../styles/typography" as type;
+
+.anchor {
+  position: fixed;
+  z-index: 12580;
+  right: 20px;
+  bottom: calc(20px + var(--window-corner-safe-bottom));
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+
+.card {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(352px, calc(100vw - 32px));
+  padding: 9px 10px 9px 11px;
+  color: var(--vscode-foreground);
+  background: var(--oa-dock-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, var(--oa-accent) 26%, var(--oa-dock-border));
+  border-radius: 16px;
+  box-shadow:
+    var(--oa-dock-shadow),
+    0 0 0 1px color-mix(in srgb, var(--oa-accent) 8%, transparent) inset;
+}
+
+.iconWrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--oa-radius-pill);
+  color: var(--oa-accent-text);
+  background: var(--oa-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--oa-accent) 24%, transparent);
+}
+
+.pulseDot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--oa-accent);
+  border: 1.5px solid var(--oa-dock-bg);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--oa-accent) 45%, transparent);
+  animation: update-dot-pulse 2.4s ease-out infinite;
+}
+
+@keyframes update-dot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--oa-accent) 45%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--oa-accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--oa-accent) 0%, transparent);
+  }
+}
+
+.body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+
+  strong {
+    flex: 0 0 auto;
+    font-size: type.$font-size-2xs;
+    font-weight: type.$font-weight-semibold;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+}
+
+.versionPill {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--oa-radius-pill);
+  color: var(--oa-accent-text);
+  background: var(--oa-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--oa-accent) 22%, transparent);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-4xs;
+  font-weight: type.$font-weight-semibold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.subtitle {
+  min-width: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-3xs;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.actionBtn {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  color: #ffffff;
+  background: var(--oa-accent);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    filter var(--oa-transition-fast),
+    transform var(--oa-transition-fast);
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.closeBtn {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+/* 窗口不够宽时，自动移到居中悬浮 Dock 的正上方，避免与 Dock 重叠碰撞。 */
+@media (max-width: 1320px) and (min-width: 768px) {
+  .anchor {
+    right: auto;
+    left: 50%;
+    bottom: calc(92px + var(--window-corner-safe-bottom));
+    transform: translateX(-50%);
+  }
+}
+
+/* 窄屏时避开右下角折叠导航栏按钮。 */
+@media (max-width: 767px) {
+  .anchor {
+    right: 16px;
+    bottom: calc(70px + var(--window-corner-safe-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulseDot {
+    animation: none;
+  }
+
+  .actionBtn,
+  .closeBtn {
+    transition: none;
+  }
+}

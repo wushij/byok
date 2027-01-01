@@ -32,7 +32,9 @@ import { CommandPalette } from "./CommandPalette";
 import { FloatingDock, type FloatingDockItem } from "./FloatingDock";
 import { harnessClientAt, harnessClients, harnessEntryStatus } from "../features/harness/harnessClients";
 import { HarnessTabs } from "../features/harness/HarnessTabs";
+import { useAvailableUpdate } from "../features/settings/startupUpdateCheck";
 import { OfflineBanner } from "./OfflineBanner";
+import { UpdateNotice } from "./UpdateNotice";
 import { PageActionsTarget } from "./PageActions";
 import { PageCacheErrorBoundary, PageErrorBoundary } from "./PageErrorBoundary";
 
@@ -57,6 +59,7 @@ export function AppLayout() {
   );
   const [actionRegion, setActionRegion] = useState<HTMLDivElement | null>(null);
   const tutorialRead = useUiPreferences().tutorialRead === true;
+  const availableUpdate = useAvailableUpdate();
 
   useEffect(() => {
     if (!actionRegion) return;
@@ -179,9 +182,11 @@ export function AppLayout() {
     {
       id: "settings",
       title: t("系统设置"),
+      tooltip: availableUpdate ? t("系统设置 · 发现新版本 {version}", { version: availableUpdate.version }) : t("系统设置"),
       icon: <Settings strokeWidth={1.85} />,
       to: "/settings",
       groupKey: "system",
+      badgeTone: availableUpdate ? "accent" : undefined,
     },
     {
       id: "tutorial",
@@ -209,13 +214,14 @@ export function AppLayout() {
       onClick: () => window.dispatchEvent(new Event("byok:open-command-palette")),
       groupKey: "actions",
     },
-  ], [currentClient?.path, harnessEntry, isLightTheme, isMac, tutorialRead]);
+  ], [availableUpdate, currentClient?.path, harnessEntry, isLightTheme, isMac, tutorialRead]);
 
   return <PageLayout className={[styles.root, currentClient && styles.harnessModule].filter(Boolean).join(" ")}>
     <CommandPalette />
     <OfflineBanner />
     <MessageProvider />
     <FloatingDock items={dockItems} ariaLabel={t("主菜单")} />
+    <UpdateNotice />
     {currentClient && <div className={styles.harnessBar}><HarnessTabs state={harnessState} /></div>}
     <div ref={setActionRegion} className={styles.actionRegion}>
       <div ref={setLeftActionTarget} className={styles.pageActions} />
