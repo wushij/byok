@@ -22,6 +22,211 @@ pub(crate) const CHATGPT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api
 /// 本机网关用于识别官方请求的本地头；不转发给官方后端。
 pub(crate) const LOCAL_HEADER: &str = "x-byok-gateway";
 
+/// 读取 400 纠偏检测响应体时的上限，避免异常超大错误体占用内存。
+pub(crate) const MAX_RECTIFY_ERROR_BYTES: usize = 64 * 1024;
+
+/// 剥离发往官方 Codex 后端请求体中的 BYOK 私有推理回放信封（`byok-codex-replay-v1:`）。
+///
+/// 混合模式同一会话从第三方模型切回官方模型时，历史 `reasoning.encrypted_content`
+/// 里可能仍残留 BYOK 封装的跨轮推理状态。官方后端无法解密这些信封，会直接返回
+/// HTTP 400 `invalid_encrypted_content`。此处主动移除该字段，同时完整保留 `summary`、
+/// `content` 与所有对话/工具上下文；官方自己签发的密文原样保留不动。
+///
+/// 未发现需要清洗的内容时返回 `None`，调用方可直接零拷贝复用原始请求字节。
+pub(crate) fn strip_byok_replay_content(body: &Value) -> Option<(Value, usize)> {
+    let mut cloned = None;
+    let mut changed = 0usize;
+    let items = body.get("input")?.as_array()?;
+    for (idx, item) in items.iter().enumerate() {
+        let Some(raw) = item.get("encrypted_content").and_then(Value::as_str) else {
+            continue;
+        };
+        if !raw
+            .trim_start()
+            .starts_with(crate::codex::bridge::REPLAY_PREFIX)
+        {
+            continue;
+        }
+        let target = cloned.get_or_insert_with(|| body.clone());
+        let Some(target_items) = target.get_mut("input").and_then(Value::as_array_mut) else {
+            break;
+        };
+        if let Some(obj) = target_items[idx].as_object_mut() {
+            obj.remove("encrypted_content");
+            // 第三方/BYOK 产生的 `rs_*` ID 不存在于官方服务端；在 `store: false` 模式下
+            // 保留无密文 `id` 会直接触发 HTTP 404 `Item with id 'rs_...' not found`。
+            if obj.get("type").and_then(Value::as_str) == Some("reasoning") {
+                obj.remove("id");
+                obj.remove("internal_chat_message_metadata_passthrough");
+            }
+            changed += 1;
+        }
+    }
+    if changed == 0 {
+        return None;
+    }
+    let mut next = cloned?;
+    if let Some(target_items) = next.get_mut("input").and_then(Value::as_array_mut) {
+        target_items.retain(|item| !is_empty_reasoning_item(item));
+    }
+    Some((next, changed))
+}
+
+/// 判断官方 HTTP 400 错误体是否属于加密推理状态校验失败（对齐 CC Switch `opaque_state_rectifier`）。
+///
+/// 仅认上游明确自证的错误码或固定措辞，避免普通参数校验错误（例如提示某参数不支持 `encrypted_content`）
+/// 被宽泛子串误判而触发无谓重试甚至误删推理项。
+pub(crate) fn is_opaque_reasoning_error(error_body: &[u8]) -> bool {
+    let payload = serde_json::from_slice::<Value>(error_body).ok();
+    if let Some(json) = payload.as_ref() {
+        if json.pointer("/error/code").and_then(Value::as_str) == Some("invalid_encrypted_content")
+        {
+            return true;
+        }
+        let messages = [
+            json.pointer("/error/message"),
+            json.get("message"),
+            json.get("error"),
+            json.get("detail"),
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str);
+        for msg in messages {
+            if is_opaque_reasoning_message(msg) {
+                return true;
+            }
+        }
+        return false;
+    }
+    let raw = String::from_utf8_lossy(error_body);
+    is_opaque_reasoning_message(&raw)
+}
+
+fn is_opaque_reasoning_message(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    (lower.contains("the encrypted content")
+        && (lower.contains("could not be verified") || lower.contains("could not be decrypted")))
+        || (lower.contains("was not issued to this caller")
+            && (lower.contains("encrypted_content") || lower.contains("reasoning")))
+        || (lower.contains("not found") && lower.contains("items are not persisted when"))
+        || lower.contains("invalid encrypted reasoning")
+        || (lower.contains("rs_")
+            && (lower.contains("not found")
+                || lower.contains("could not be verified")
+                || lower.contains("could not be decrypted")))
+}
+
+/// 官方返回 400 加密推理校验失败时，构造一次纠偏重试请求体（绝不修改消息与工具调用上下文）。
+///
+/// 第 1 优先级：剥离仍残留在 `input` 中的所有 `reasoning.encrypted_content`
+///（如跨账号/跨组织官方密文），保留可见 `summary`/`content`，空壳项一并移除。
+/// 第 2 优先级：若 `encrypted_content` 已清空但官方仍拒收无密文的 `reasoning` 项
+///（如第三方生成的 `rs_*` ID 在官方无状态模式校验失败），移除无密文 `reasoning` 项。
+pub(crate) fn retry_body_after_opaque_error(
+    current: &Value,
+    error_body: &[u8],
+) -> Option<(Value, &'static str)> {
+    if !is_opaque_reasoning_error(error_body) {
+        return None;
+    }
+    let items = current.get("input")?.as_array()?;
+
+    // 第 1 步：剥离残余的 encrypted_content（含异源官方密文）。
+    let has_encrypted = items.iter().any(|item| {
+        let is_reasoning = item.get("type").and_then(Value::as_str) == Some("reasoning");
+        let raw = item
+            .get("encrypted_content")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        raw.is_some_and(|text| {
+            is_reasoning || text.starts_with(crate::codex::bridge::REPLAY_PREFIX)
+        })
+    });
+    if has_encrypted {
+        let mut next = current.clone();
+        if let Some(target_items) = next.get_mut("input").and_then(Value::as_array_mut) {
+            for item in target_items.iter_mut() {
+                let is_reasoning = item.get("type").and_then(Value::as_str) == Some("reasoning");
+                let should_strip = item
+                    .get("encrypted_content")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .is_some_and(|text| {
+                        is_reasoning || text.starts_with(crate::codex::bridge::REPLAY_PREFIX)
+                    });
+                if should_strip {
+                    if let Some(obj) = item.as_object_mut() {
+                        obj.remove("encrypted_content");
+                        if is_reasoning {
+                            obj.remove("id");
+                            obj.remove("internal_chat_message_metadata_passthrough");
+                        }
+                    }
+                }
+            }
+            target_items.retain(|item| !is_empty_reasoning_item(item));
+        }
+        return Some((next, "stripped_encrypted_content"));
+    }
+
+    // 第 2 步：encrypted_content 已全部移除仍报校验错误，说明官方不接受无密文的 reasoning 项。
+    let has_bare_reasoning = items.iter().any(|item| {
+        item.get("type").and_then(Value::as_str) == Some("reasoning")
+            && item
+                .get("encrypted_content")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+    });
+    if has_bare_reasoning {
+        let mut next = current.clone();
+        if let Some(target_items) = next.get_mut("input").and_then(Value::as_array_mut) {
+            target_items.retain(|item| {
+                !(item.get("type").and_then(Value::as_str) == Some("reasoning")
+                    && item
+                        .get("encrypted_content")
+                        .and_then(Value::as_str)
+                        .is_none_or(|s| s.trim().is_empty()))
+            });
+        }
+        return Some((next, "dropped_bare_reasoning"));
+    }
+
+    None
+}
+
+fn is_empty_reasoning_item(item: &Value) -> bool {
+    if item.get("type").and_then(Value::as_str) != Some("reasoning") {
+        return false;
+    }
+    if item
+        .get("encrypted_content")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return false;
+    }
+    let summary_empty = match item.get("summary") {
+        None | Some(Value::Null) => true,
+        Some(Value::Array(parts)) => parts.iter().all(|part| {
+            part.get("text")
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.trim().is_empty())
+        }),
+        Some(Value::String(text)) => text.trim().is_empty(),
+        _ => false,
+    };
+    let content_empty = match item.get("content") {
+        None | Some(Value::Null) => true,
+        Some(Value::Array(parts)) => parts.is_empty(),
+        Some(Value::String(text)) => text.trim().is_empty(),
+        _ => false,
+    };
+    summary_empty && content_empty
+}
+
 /// 读取 Codex 已有的 ChatGPT 登录凭据。只读，不刷新、不写回。
 ///
 /// 0.171 的 1.x 自定义 provider 路径不会把 auth.json 里的 token 附加到我们伪造的
@@ -743,5 +948,103 @@ data: {"type":"response.completed","sequence_number":2,"response":{"id":"resp_2"
 
         assert!(observer.push(b": keepalive\n\ndata: [DONE]\n").is_empty());
         assert_eq!(observer.finish(), vec![SsePayload::Done]);
+    }
+
+    #[test]
+    fn strip_byok_replay_content_removes_only_byok_envelopes_and_keeps_summary() {
+        let byok_cipher = format!(
+            "{}eyJvd25lciI6ImFiYyJ9",
+            crate::codex::bridge::REPLAY_PREFIX
+        );
+        let body = serde_json::json!({
+            "model": "gpt-6-luna",
+            "input": [
+                {"type": "message", "role": "user", "content": "hi"},
+                {
+                    "type": "reasoning",
+                    "id": "rs_byok_summary",
+                    "summary": [{"type": "summary_text", "text": "visible thought"}],
+                    "content": null,
+                    "encrypted_content": byok_cipher
+                },
+                {
+                    "type": "reasoning",
+                    "id": "rs_byok_empty",
+                    "summary": [],
+                    "content": null,
+                    "encrypted_content": byok_cipher
+                },
+                {
+                    "type": "reasoning",
+                    "id": "rs_official",
+                    "summary": [],
+                    "encrypted_content": "gAAAAAB-official-cipher"
+                }
+            ]
+        });
+
+        let (sanitized, count) = strip_byok_replay_content(&body).unwrap();
+        assert_eq!(count, 2);
+        let items = sanitized["input"].as_array().unwrap();
+        // 空壳 BYOK reasoning 已移除，带 summary 的项仅移除 encrypted_content 与第三方 id，官方密文原样保留。
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0]["role"], "user");
+        assert!(items[1].get("id").is_none());
+        assert!(items[1].get("encrypted_content").is_none());
+        assert_eq!(items[1]["summary"][0]["text"], "visible thought");
+        assert_eq!(items[2]["id"], "rs_official");
+        assert_eq!(items[2]["encrypted_content"], "gAAAAAB-official-cipher");
+
+        // 纯官方请求零拷贝跳过（返回 None）。
+        let pure_official = serde_json::json!({
+            "model": "gpt-6-luna",
+            "input": [
+                {"type": "reasoning", "id": "rs_official", "summary": [], "encrypted_content": "gAAAAAB-official"}
+            ]
+        });
+        assert!(strip_byok_replay_content(&pure_official).is_none());
+    }
+
+    #[test]
+    fn retry_body_after_opaque_error_handles_foreign_cipher_then_bare_reasoning() {
+        let invalid_err = br#"{"error":{"code":"invalid_encrypted_content","message":"The encrypted content for item rs_1 could not be verified."}}"#;
+        let unrelated_err =
+            br#"{"error":{"code":"invalid_request_error","message":"missing model field"}}"#;
+        let param_mention_err = br#"{"error":{"code":"unsupported_parameter","message":"Parameter reasoning.encrypted_content is not allowed on this route"}}"#;
+
+        let with_foreign = serde_json::json!({
+            "model": "gpt-6-luna",
+            "input": [
+                {"type": "message", "role": "user", "content": "q1"},
+                {"type": "reasoning", "id": "rs_foreign", "summary": [{"type": "summary_text", "text": "s"}], "encrypted_content": "gAAAAAB-old-acct"},
+                {"type": "reasoning", "id": "rs_empty", "summary": [], "encrypted_content": "gAAAAAB-old-acct-2"},
+                {"type": "message", "role": "assistant", "content": "a1"}
+            ]
+        });
+        // 普通 400 或仅在参数校验文案里提到 encrypted_content 的 400 均不触发重试。
+        assert!(retry_body_after_opaque_error(&with_foreign, unrelated_err).is_none());
+        assert!(retry_body_after_opaque_error(&with_foreign, param_mention_err).is_none());
+        assert!(is_opaque_reasoning_error(
+            br#"{"error":{"message":"reasoning `encrypted_content` was not issued to this caller"}}"#
+        ));
+
+        // 第 1 次重试：剥离所有残余 encrypted_content，保留带 summary 的项与全部对话。
+        let (step1, action1) = retry_body_after_opaque_error(&with_foreign, invalid_err).unwrap();
+        assert_eq!(action1, "stripped_encrypted_content");
+        let items1 = step1["input"].as_array().unwrap();
+        assert_eq!(items1.len(), 3);
+        assert!(items1[1].get("encrypted_content").is_none());
+        assert_eq!(items1[1]["summary"][0]["text"], "s");
+
+        // 若剥完密文仍报同类错误（如无状态校验拒绝无密文 reasoning 项），第 2 步移除无密文 reasoning 项。
+        let (step2, action2) = retry_body_after_opaque_error(&step1, invalid_err).unwrap();
+        assert_eq!(action2, "dropped_bare_reasoning");
+        let items2 = step2["input"].as_array().unwrap();
+        assert_eq!(items2.len(), 2);
+        assert_eq!(items2[0]["role"], "user");
+        assert_eq!(items2[1]["role"], "assistant");
+
+        // 已经没有可剥离项后不再重试。
+        assert!(retry_body_after_opaque_error(&step2, invalid_err).is_none());
     }
 }

@@ -36,7 +36,8 @@ import { OfflineBanner } from "./OfflineBanner";
 import { PageActionsTarget } from "./PageActions";
 import { PageCacheErrorBoundary, PageErrorBoundary } from "./PageErrorBoundary";
 
-const keptAlivePages = ["/", "/calls", "/pricing", "/models", "/settings", "/harness/cursor", "/harness/codex", "/harness/claude", "/mcp", "/skills", "/plugins", "/tutorial"];
+// 仅常驻保活高频核心页面，低频页面（模型库、接入详情、MCP/Skills/插件、教程）切走即卸载以降低 WebView 内存占用。
+const keptAlivePages = ["/", "/calls", "/pricing", "/settings"];
 
 export function AppLayout() {
   const busy = useAppStoreSelector((state) => state.busy);
@@ -229,7 +230,9 @@ export function AppLayout() {
           <KeepAliveRouteOutlet
             activeCacheKey={location.pathname}
             include={keptAlivePages}
-            max={keptAlivePages.length}
+            // keepalive-for-react 以 `cacheNodes.length > max` 淘汰最久未用页；预留 1 个槽位给
+            // 临时切入的非保活页，避免访问低频页时把首页等高频页提前挤出缓存（离开即卸载）。
+            max={keptAlivePages.length + 1}
             enableActivity
             errorElement={PageCacheErrorBoundary}
             containerClassName={styles.keepAliveContainer}

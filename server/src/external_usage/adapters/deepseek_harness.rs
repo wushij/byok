@@ -7,8 +7,6 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    fs::File,
-    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -17,18 +15,12 @@ use serde_json::Value;
 use crate::{
     external_usage::{
         adapters::{collect_ext, SourceSyncStats},
-        cursor::file_meta,
+        cursor::{file_meta, read_session_text_checked},
         normalize::{match_pricing_key, parse_timestamp_ms, resolve_model_name},
     },
     store::{now_ms, ExternalSyncCursor, NewExternalUsageRow, Store},
     Result,
 };
-
-/// zstd 帧魔数（little-endian）。
-const ZSTD_MAGIC: [u8; 4] = 0xFD2F_B528_u32.to_le_bytes();
-/// 单文件压缩读取上限（64 MiB）与解压总输出上限（128 MiB），防止压缩炸弹或异常日志引发 OOM。
-const MAX_DSH_RAW_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_DSH_DECOMPRESSED_BYTES: usize = 128 * 1024 * 1024;
 
 pub async fn sync(
     store: &Store,
@@ -55,10 +47,11 @@ pub async fn sync(
             continue;
         }
         let path_owned = path.clone();
-        let Some(text) = tokio::task::spawn_blocking(move || read_session_text(&path_owned))
-            .await
-            .ok()
-            .flatten()
+        let Some(text) =
+            tokio::task::spawn_blocking(move || read_session_text_checked(&path_owned))
+                .await
+                .ok()
+                .flatten()
         else {
             continue;
         };
@@ -94,123 +87,9 @@ pub async fn sync(
     Ok(stats)
 }
 
-fn read_session_text(path: &Path) -> Option<String> {
-    let meta = std::fs::metadata(path).ok()?;
-    if meta.len() > MAX_DSH_RAW_BYTES {
-        tracing::warn!(path = %path.display(), size = meta.len(), "DSH session file exceeds size cap, skipping");
-        return None;
-    }
-    let file = File::open(path).ok()?;
-    let mut raw = Vec::new();
-    file.take(MAX_DSH_RAW_BYTES + 1)
-        .read_to_end(&mut raw)
-        .ok()?;
-    if raw.len() as u64 > MAX_DSH_RAW_BYTES {
-        tracing::warn!(path = %path.display(), "DSH session file grew past size cap during read, skipping");
-        return None;
-    }
-    let is_zstd = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("zstd"));
-    if !is_zstd {
-        return String::from_utf8(raw).ok();
-    }
-    decode_zstd_frames_checked(&raw)
-}
-
-/// 逐帧解压多帧 zstd 会话文件（带输出上限保护）：
-/// - 遇解压炸弹超限或非末尾中间帧损坏时返回 `None`，避免调用方用 `replace_file = true` 误删已入库历史；
-/// - 仅容忍真正的末尾半帧（文件仍在流式追加写入），尽量解出可读前缀。
-fn decode_zstd_frames_checked(raw: &[u8]) -> Option<String> {
-    let mut out = Vec::new();
-    let mut offset = 0usize;
-    while offset + 4 <= raw.len() {
-        let Some(rel) = find_magic(&raw[offset..]) else {
-            break;
-        };
-        let frame_start = offset + rel;
-        let remaining = &raw[frame_start..];
-        match zstd::zstd_safe::find_frame_compressed_size(remaining) {
-            Ok(frame_len) if frame_len > 0 && frame_len <= remaining.len() => {
-                let slice = &remaining[..frame_len];
-                let Ok(decoder) = zstd::stream::read::Decoder::new(slice) else {
-                    tracing::warn!(
-                        frame_start,
-                        "DSH zstd decoder init failed, keeping existing rows"
-                    );
-                    return None;
-                };
-                let budget = MAX_DSH_DECOMPRESSED_BYTES.saturating_sub(out.len());
-                if budget == 0 {
-                    tracing::warn!("DSH zstd decompressed size exceeded cap, skipping file");
-                    return None;
-                }
-                let mut frame_buf = Vec::new();
-                if decoder
-                    .take((budget + 1) as u64)
-                    .read_to_end(&mut frame_buf)
-                    .is_err()
-                {
-                    // 中间帧后面还有其他帧魔数说明是损坏而非末尾半帧：跳过本次替换以保护旧数据。
-                    if find_magic(&remaining[frame_len..]).is_some() {
-                        tracing::warn!(
-                            frame_start,
-                            "DSH mid-file zstd frame corrupt, keeping existing rows"
-                        );
-                        return None;
-                    }
-                    break;
-                }
-                if frame_buf.len() > budget {
-                    tracing::warn!("DSH zstd decompressed size exceeded cap, skipping file");
-                    return None;
-                }
-                out.extend_from_slice(&frame_buf);
-                offset = frame_start + frame_len;
-            }
-            _ => {
-                // 若后续字节中还存在另一 zstd 帧魔数，则属于中间损坏帧，不可覆盖删库。
-                if find_magic(&remaining[4..]).is_some() {
-                    tracing::warn!(
-                        frame_start,
-                        "DSH mid-file zstd frame boundary corrupt, keeping existing rows"
-                    );
-                    return None;
-                }
-                // 真正的末尾半帧：带预算尽力解码已可读前缀。
-                let budget = MAX_DSH_DECOMPRESSED_BYTES.saturating_sub(out.len());
-                if budget == 0 {
-                    return None;
-                }
-                if let Ok(decoder) = zstd::stream::read::Decoder::new(remaining) {
-                    let mut frame_buf = Vec::new();
-                    let _ = decoder
-                        .single_frame()
-                        .take((budget + 1) as u64)
-                        .read_to_end(&mut frame_buf);
-                    if frame_buf.len() > budget {
-                        tracing::warn!(
-                            "DSH tail zstd frame exceeded decompressed cap, skipping file"
-                        );
-                        return None;
-                    }
-                    out.extend_from_slice(&frame_buf);
-                }
-                break;
-            }
-        }
-    }
-    Some(String::from_utf8_lossy(&out).into_owned())
-}
-
 #[cfg(test)]
 fn decode_zstd_frames(raw: &[u8]) -> String {
-    decode_zstd_frames_checked(raw).unwrap_or_default()
-}
-
-fn find_magic(bytes: &[u8]) -> Option<usize> {
-    bytes.windows(4).position(|w| w == ZSTD_MAGIC)
+    crate::external_usage::cursor::decode_zstd_frames_checked(raw).unwrap_or_default()
 }
 
 fn parse_dsh_lines(
@@ -486,6 +365,7 @@ fn extract_dsh_usage(usage: &serde_json::Map<String, Value>) -> (i64, i64, i64, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::external_usage::cursor::{decode_zstd_frames_checked, ZSTD_MAGIC};
 
     #[test]
     fn decodes_multiframe_zstd_and_fresh_input_dsh_events() {

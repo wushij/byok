@@ -197,6 +197,13 @@ test("model pricing catalog deduplicates identical model names across providers 
   assert.equal(gpt6Luna?.presetRule?.cny, null);
   assert.deepEqual(gpt6Luna?.presetRule?.usd?.fixed, { input_per_million: 0.1, output_per_million: 0.5, cache_read_per_million: 0.01, cache_write_per_million: 0.125 });
 
+  const codexAutoReview = catalog.items.find(item => item.name === "codex-auto-review");
+  const gptReserve = catalog.items.find(item => item.name === "gpt-reserve");
+  assert.deepEqual(codexAutoReview?.presetRule?.usd?.fixed, { input_per_million: 0, output_per_million: 0, cache_read_per_million: 0, cache_write_per_million: 0 });
+  assert.deepEqual(codexAutoReview?.presetRule?.cny?.fixed, { input_per_million: 0, output_per_million: 0, cache_read_per_million: 0, cache_write_per_million: 0 });
+  assert.deepEqual(gptReserve?.presetRule?.usd?.fixed, { input_per_million: 0, output_per_million: 0, cache_read_per_million: 0, cache_write_per_million: 0 });
+  assert.deepEqual(gptReserve?.presetRule?.cny?.fixed, { input_per_million: 0, output_per_million: 0, cache_read_per_million: 0, cache_write_per_million: 0 });
+
   const kimiK31Pro = catalog.items.find(item => item.name === "kimi-k3.1-pro");
   const kimiK3 = catalog.items.find(item => item.name === "kimi-k3");
   assert.equal(kimiK31Pro?.presetRule?.usd?.fixed?.cache_write_per_million, 2);

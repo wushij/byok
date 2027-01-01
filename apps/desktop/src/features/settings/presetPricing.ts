@@ -299,6 +299,19 @@ const CURATED_PRESETS: readonly PricingPresetEntry[] = [
     vendorGroup: "openai",
     rule: fixedRule(null, makePrice(0.1, 0.5, 0.01, 0.125)),
   },
+  // OpenAI Codex 内部免费/备用池模型（订阅口径无独立 Token 收费，默认 0，可随时手工覆盖）
+  {
+    modelId: "codex-auto-review",
+    vendorLabel: "OpenAI",
+    vendorGroup: "openai",
+    rule: fixedRule(makePrice(0, 0, 0, 0), makePrice(0, 0, 0, 0)),
+  },
+  {
+    modelId: "gpt-reserve",
+    vendorLabel: "OpenAI",
+    vendorGroup: "openai",
+    rule: fixedRule(makePrice(0, 0, 0, 0), makePrice(0, 0, 0, 0)),
+  },
   // MiMo
   {
     modelId: "mimo-v2.6-pro",

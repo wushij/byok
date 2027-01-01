@@ -21,7 +21,135 @@
 }
 
 .restItem {
-  opacity: 0.85;
+  opacity: 0.88;
+  cursor: default;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    background: color-mix(in srgb, var(--vscode-list-hoverBackground) 65%, transparent);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, var(--oa-border-strong));
+  }
+}
+
+.restTooltip {
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  width: 368px;
+  max-width: calc(100vw - 56px);
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.restTooltipHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--oa-border-subtle);
+}
+
+.restTooltipTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+  white-space: nowrap;
+}
+
+.restTooltipSummary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  strong {
+    color: var(--vscode-foreground);
+    font-family: var(--oa-number-font);
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-semibold;
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+  }
+}
+
+.restTooltipList {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.restTooltipItem {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.restTooltipRow {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.restTooltipName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.restTooltipStats {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  strong {
+    color: var(--vscode-foreground);
+    font-family: var(--oa-number-font);
+    font-size: type.$font-size-2xs;
+    font-weight: type.$font-weight-semibold;
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-3xs;
+  }
+}
+
+.restTooltipTrack {
+  height: 3px;
+  margin-left: 16px;
+  overflow: hidden;
+  border-radius: var(--oa-radius-pill);
+  background: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+}
+
+.restTooltipFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--oa-radius-pill);
 }
 
 .topRow {

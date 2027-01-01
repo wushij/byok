@@ -41,6 +41,7 @@ export function VendorPricingGroup({
   onToggle,
   onApplyGroupPresets,
   onApplyPreset,
+  onSetZero,
   onEdit,
   onRemove,
 }: {
@@ -55,6 +56,7 @@ export function VendorPricingGroup({
   onToggle: () => void;
   onApplyGroupPresets: (items: PricingListItem[]) => void;
   onApplyPreset: (item: PricingListItem) => void;
+  onSetZero: (item: PricingListItem) => void;
   onEdit: (item: PricingListItem) => void;
   onRemove: (item: PricingListItem) => void;
 }) {
@@ -227,6 +229,11 @@ export function VendorPricingGroup({
                     {!isSaved && presetBook && (
                       <Button size="small" disabled={busy} onClick={() => onApplyPreset(item)}>
                         {t("应用")}
+                      </Button>
+                    )}
+                    {!isSaved && !isAutoFree && !presetBook && (
+                      <Button size="small" disabled={busy} onClick={() => onSetZero(item)}>
+                        {t("设为 0")}
                       </Button>
                     )}
                     <button

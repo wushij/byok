@@ -19,8 +19,11 @@
     "core:app:allow-set-dock-visibility",
     "allow-open-log-directory",
     "allow-open-cursor-ca-install-terminal",
+    "allow-prepare-updater-exit",
+    "allow-clear-updater-exit",
     "clipboard-manager:allow-write-text",
     "autostart:default",
-    "process:allow-restart"
+    "process:allow-restart",
+    "updater:default"
   ]
 }

@@ -27,13 +27,13 @@ const RETAINED_LOG_FILES: usize = 15;
 /// 日志里一行都不留，用户报"更新失败"时无从查起。
 /// 需要更细的现场时用 `RUST_LOG=hudsucker=debug,cursor_server=debug` 启动，
 /// 或在设置里打开「开发者模式」。
-const DEFAULT_LOG_FILTER: &str = "byok_desktop=info,cursor_server=info,hudsucker=warn,hyper=warn,hyper_util=warn,rustls=warn,reqwest=warn,sqlx=warn";
+const DEFAULT_LOG_FILTER: &str = "byok_desktop=info,cursor_server=info,tauri_plugin_updater=warn,hudsucker=warn,hyper=warn,hyper_util=warn,rustls=warn,reqwest=warn,sqlx=warn";
 
 /// 开发者模式下的过滤：自家两条线与本地代理都放开到 `debug`。
 ///
 /// 开关存在数据目录的 `dev-mode.json` 镜像里（数据库还没打开，只能读文件），
 /// 由设置页写、`store::update_desktop_settings` 落盘，改完重启生效。
-const DEVELOPER_LOG_FILTER: &str = "byok_desktop=debug,cursor_server=debug,hudsucker=debug,hyper=warn,hyper_util=warn,rustls=warn,reqwest=warn,sqlx=warn";
+const DEVELOPER_LOG_FILTER: &str = "byok_desktop=debug,cursor_server=debug,tauri_plugin_updater=debug,hudsucker=debug,hyper=warn,hyper_util=warn,rustls=warn,reqwest=warn,sqlx=warn";
 
 type BoxError = Box<dyn Error + Send + Sync>;
 

@@ -1,11 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
+import type { Update } from "@tauri-apps/plugin-updater";
 import { api, type AppInfo } from "../../shared/api";
-import { hasNativeAppLifecycle } from "../../shared/native/appLifecycle";
+import { clearUpdaterExit, hasNativeAppLifecycle, prepareUpdaterExit } from "../../shared/native/appLifecycle";
+import { desktopPlatform } from "../../shared/native/platform";
+import { Button } from "../../shared/ui/Button";
 import { TitledCard } from "../../shared/ui/TitledCard";
-import { usePendingUpdateOutcome } from "./pendingUpdate";
-import { NOT_APPLIED, describeUpdateFailure } from "./updateFailure";
-import styles from "./SettingsPage.module.scss";
+import { forgetPendingUpdate, rememberPendingUpdate, usePendingUpdateOutcome } from "./pendingUpdate";
+import { NOT_APPLIED, classifyUpdateFailure, describeUpdateFailure, type UpdateFailure } from "./updateFailure";
+import styles from "./UpdateCard.module.scss";
+
+const RELEASES_PAGE_URL = "https://github.com/wushij/byok/releases/latest";
+
+type UpdatePhase =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "up-to-date" }
+  | { kind: "available"; version: string; notes?: string }
+  | { kind: "downloading"; version: string; downloaded: number; total?: number }
+  | { kind: "installing"; version: string }
+  | { kind: "error"; failure: UpdateFailure };
 
 /**
  * 版本行的显示值。预览环境没有桌面壳，服务端只能报 unknown；那不是读取失败，
@@ -16,15 +30,39 @@ export function versionLabel(version: string | null, native: boolean, readError:
   return version === "unknown" && !native ? t("开发预览") : version;
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /**
- * 版本展示卡片。已关闭对原上游仓库的应用内自动更新检查，仅展示当前版本、
- * 正在运行的副本（程序路径与数据目录）与历史升级结果。
+ * 版本展示与在线更新卡片。
+ *
+ * 原生桌面壳内通过 Tauri Updater 校验 `latest.json` 与 `.sig` 签名；
+ * 浏览器预览环境仅展示版本信息与手动下载入口。
  */
 export function UpdateCard() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const [phase, setPhase] = useState<UpdatePhase>({ kind: "idle" });
+  const pendingUpdateRef = useRef<Update | null>(null);
+  const mountedRef = useRef(true);
   const lastApply = usePendingUpdateOutcome();
+
+  const releasePendingUpdate = () => {
+    const update = pendingUpdateRef.current;
+    pendingUpdateRef.current = null;
+    if (update) void update.close().catch(() => {});
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      releasePendingUpdate();
+    };
+  }, []);
 
   // 原生壳的版本以运行时为准；浏览器预览没有壳，只能读管理 API 的自证信息，
   // 而单独拉起的服务端在那里是 unknown —— 那不是读取失败，是当前跑的是预览。
@@ -50,31 +88,237 @@ export function UpdateCard() {
 
   const native = hasNativeAppLifecycle();
   const shown = versionLabel(version, native, readError);
+  const busy = phase.kind === "checking" || phase.kind === "downloading" || phase.kind === "installing";
 
-  return <TitledCard title={t("软件版本")}>
-    <div className={styles.runtimeRow}>
-      <strong>{t("当前版本")}</strong>
-      <small title={readError ?? undefined}>{shown}</small>
-    </div>
-    {info && <>
-      <div className={styles.runtimeRow}>
-        <strong>{t("可执行文件")}</strong>
-        <small title={info.executable_path}>{info.executable_path}</small>
+  const checkForUpdate = async () => {
+    if (!native || busy) return;
+    releasePendingUpdate();
+    setPhase({ kind: "checking" });
+    try {
+      // 动态加载避免非桌面环境与 Node 单测直接导入 Tauri 更新插件。
+      const { check } = await import("@tauri-apps/plugin-updater");
+      const update = await check();
+      if (!mountedRef.current) {
+        if (update) void update.close().catch(() => {});
+        return;
+      }
+      if (!update) {
+        setPhase({ kind: "up-to-date" });
+        return;
+      }
+      pendingUpdateRef.current = update;
+      setPhase({
+        kind: "available",
+        version: update.version,
+        notes: update.body?.trim() || undefined,
+      });
+    } catch (cause) {
+      if (!mountedRef.current) return;
+      setPhase({ kind: "error", failure: classifyUpdateFailure(cause) });
+    }
+  };
+
+  const installUpdate = async () => {
+    const update = pendingUpdateRef.current;
+    if (!native || !update || busy) return;
+    const fromVersion = version ?? update.currentVersion;
+    const toVersion = update.version;
+    let downloaded = 0;
+    let total: number | undefined;
+    const isWindows = desktopPlatform() === "windows";
+    let preparedExit = false;
+    setPhase({ kind: "downloading", version: toVersion, downloaded: 0 });
+    try {
+      await update.download((event) => {
+        if (!mountedRef.current) return;
+        if (event.event === "Started") {
+          total = event.data.contentLength;
+          downloaded = 0;
+          setPhase({ kind: "downloading", version: toVersion, downloaded, total });
+        } else if (event.event === "Progress") {
+          downloaded += event.data.chunkLength;
+          setPhase({ kind: "downloading", version: toVersion, downloaded, total });
+        }
+      });
+      if (!mountedRef.current) return;
+      setPhase({ kind: "installing", version: toVersion });
+      // Windows 上 install() 启动安装器后会直接 exit(0)，先写入目标版本供下次启动复核，
+      // 再通知桌面壳写入优雅退出标记并刷新日志，防止收尾助手误判强杀撤回接管配置。
+      await rememberPendingUpdate(fromVersion, toVersion);
+      if (isWindows) {
+        await prepareUpdaterExit();
+        preparedExit = true;
+      }
+      await update.install();
+      releasePendingUpdate();
+      if (!isWindows) {
+        const { relaunch } = await import("@tauri-apps/plugin-process");
+        await relaunch();
+      }
+    } catch (cause) {
+      if (preparedExit) {
+        await clearUpdaterExit().catch(() => {});
+      }
+      await forgetPendingUpdate();
+      releasePendingUpdate();
+      if (!mountedRef.current) return;
+      setPhase({ kind: "error", failure: classifyUpdateFailure(cause) });
+    }
+  };
+
+  const openReleasesPage = () => {
+    void api.openExternalUrl(RELEASES_PAGE_URL).catch(() => {});
+  };
+
+  const percent = phase.kind === "downloading" && phase.total && phase.total > 0
+    ? Math.min(100, Math.round((phase.downloaded / phase.total) * 100))
+    : null;
+
+  const statusBadge = (() => {
+    switch (phase.kind) {
+      case "checking":
+        return <span className={styles.statusBadge} data-tone="accent">{t("检查中…")}</span>;
+      case "available":
+        return <span className={styles.statusBadge} data-tone="warn">{t("发现新版本")}</span>;
+      case "downloading":
+        return <span className={styles.statusBadge} data-tone="accent">{t("正在下载")}</span>;
+      case "installing":
+        return <span className={styles.statusBadge} data-tone="accent">{t("准备重启")}</span>;
+      case "up-to-date":
+        return <span className={styles.statusBadge} data-tone="ok">{t("已是最新")}</span>;
+      case "error":
+        return <span className={styles.statusBadge} data-tone="bad">{t("更新失败")}</span>;
+      default:
+        return undefined;
+    }
+  })();
+
+  const headerMeta = (() => {
+    if (phase.kind === "downloading" && percent !== null) {
+      return <span className={styles.headerMeta}><strong>{percent}%</strong></span>;
+    }
+    if (phase.kind === "available" || phase.kind === "downloading" || phase.kind === "installing") {
+      return <span className={styles.headerMeta}>
+        <span>{shown}</span>
+        <span className={styles.arrow} aria-hidden="true">→</span>
+        <strong>{phase.version}</strong>
+      </span>;
+    }
+    return <span className={styles.headerMeta}>{shown}</span>;
+  })();
+
+  const hintText = !native
+    ? t("仅桌面版支持应用内自动更新。")
+    : phase.kind === "available"
+      ? t("下载前自动校验签名，升级会保留全部配置与数据。")
+      : phase.kind === "up-to-date"
+        ? t("已与 GitHub Latest 校验一致，安装包开启签名保护。")
+        : phase.kind === "idle"
+          ? t("点击检查更新，安装包会先校验签名再覆盖升级（配置与数据会自动保留）。")
+          : "";
+
+  return <TitledCard title={t("软件版本")} badge={statusBadge} action={headerMeta}>
+    <div className={styles.metaRows}>
+      <div className={styles.metaRow}>
+        <strong>{t("当前版本")}</strong>
+        <small title={readError ?? undefined}>{shown}</small>
       </div>
-      <div className={styles.runtimeRow}>
-        <strong>{t("数据目录")}</strong>
-        <small title={info.data_dir}>{info.data_dir}</small>
-      </div>
-    </>}
-    <div className={styles.statusRow}>
-      <small>{t("已关闭应用内在线更新检查。")}</small>
+      {info && <>
+        <div className={styles.metaRow}>
+          <strong>{t("可执行文件")}</strong>
+          <small title={info.executable_path}>{info.executable_path}</small>
+        </div>
+        <div className={styles.metaRow}>
+          <strong>{t("数据目录")}</strong>
+          <small title={info.data_dir}>{info.data_dir}</small>
+        </div>
+      </>}
     </div>
-    {lastApply && <div className={styles.statusRow} data-tone={lastApply.applied ? undefined : "bad"}>
-      <small>{lastApply.applied
-        ? t("上次更新已生效：{from} → {to}", { from: lastApply.from, to: lastApply.to })
-        : lastApply.actual === lastApply.from
-          ? t("上次更新未生效：重启后仍是 {version}。{reason}", { version: lastApply.actual, reason: describeUpdateFailure(NOT_APPLIED) })
-          : t("上次更新目标为 {to}，但重启后是 {version}。", { to: lastApply.to, version: lastApply.actual })}</small>
-    </div>}
+
+    <div className={styles.updatePanel}>
+      {phase.kind === "available" && phase.notes && (
+        <div className={styles.notesBox}>
+          <div className={styles.notesTitle}>{t("更新内容")}</div>
+          <p className={`${styles.notesBody} scroll-slim`}>{phase.notes}</p>
+        </div>
+      )}
+
+      {(phase.kind === "downloading" || phase.kind === "installing") && (
+        <div className={styles.progressBox}>
+          <div className={styles.progressHead}>
+            <strong>
+              {phase.kind === "installing"
+                ? t("正在启动安装器并准备重启，请稍候…")
+                : t("正在下载 {version} 安装包…", { version: phase.version })}
+            </strong>
+            <small>
+              {phase.kind === "downloading"
+                ? phase.total && phase.total > 0
+                  ? `${formatBytes(phase.downloaded)} / ${formatBytes(phase.total)}`
+                  : formatBytes(phase.downloaded)
+                : "100%"}
+            </small>
+          </div>
+          <div
+            className={styles.progressTrack}
+            role="progressbar"
+            aria-label={t("下载进度")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={phase.kind === "installing" ? 100 : percent ?? undefined}
+          >
+            <div
+              className={[
+                styles.progressFill,
+                phase.kind === "downloading" && percent === null && styles.progressIndeterminate,
+              ].filter(Boolean).join(" ")}
+              style={phase.kind === "installing" ? { width: "100%" } : percent !== null ? { width: `${percent}%` } : undefined}
+            />
+          </div>
+        </div>
+      )}
+
+      {phase.kind === "error" && (
+        <div className={styles.noticeBox} data-tone="bad" role="alert" title={phase.failure.raw || undefined}>
+          {describeUpdateFailure(phase.failure)}
+        </div>
+      )}
+
+      {lastApply && (
+        <div className={styles.noticeBox} data-tone={lastApply.applied ? "ok" : "bad"}>
+          {lastApply.applied
+            ? t("上次更新已生效：{from} → {to}", { from: lastApply.from, to: lastApply.to })
+            : lastApply.actual === lastApply.from
+              ? t("上次更新未生效：重启后仍是 {version}。{reason}", { version: lastApply.actual, reason: describeUpdateFailure(NOT_APPLIED) })
+              : t("上次更新目标为 {to}，但重启后是 {version}。", { to: lastApply.to, version: lastApply.actual })}
+        </div>
+      )}
+
+      <div className={styles.actionRow}>
+        <span className={styles.hint}>{hintText}</span>
+        <div className={styles.actions}>
+          <Button size="small" onClick={openReleasesPage}>
+            {t("打开下载页")}
+          </Button>
+          {phase.kind === "available" ? (
+            <Button size="small" variant="primary" disabled={busy} onClick={() => void installUpdate()}>
+              {t("下载并安装 {version}", { version: phase.version })}
+            </Button>
+          ) : (
+            <Button size="small" disabled={!native || busy} onClick={() => void checkForUpdate()}>
+              {phase.kind === "checking"
+                ? t("检查中…")
+                : phase.kind === "downloading"
+                  ? t("下载中…")
+                  : phase.kind === "installing"
+                    ? t("准备重启")
+                    : phase.kind === "error"
+                      ? t("重试检查")
+                      : t("检查更新")}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   </TitledCard>;
 }

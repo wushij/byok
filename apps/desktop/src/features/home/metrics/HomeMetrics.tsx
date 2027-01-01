@@ -90,7 +90,9 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
   const successfulCallRate = calculateRate(data.successfulCalls, data.llmCalls);
 
   const activeModels = estimate?.models.filter(row => row.tokens > 0) ?? [];
-  const pricedModels = activeModels.filter(row => row.priced && row.cost !== undefined);
+  const pricedModels = activeModels
+    .filter(row => row.priced && row.cost !== undefined)
+    .sort((left, right) => (right.cost! - left.cost!) || (right.tokens - left.tokens));
   // 与 pricingModels.ts 的 observedSkip 对齐：占位符无法单独配置单价，不再在提示里误导用户去定价。
   const ignoredUnpriced = new Set(["unknown", "cursor", "antigravity"]);
   const unpricedModels = activeModels.filter(

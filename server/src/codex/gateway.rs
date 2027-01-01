@@ -921,25 +921,136 @@ async fn forward_official(
             }
         }
     }
-    let response = match super::official::forward(
-        &client,
-        &gateway.inner.official_base_url,
-        &official_headers,
-        bytes,
-    )
-    .await
-    {
-        Ok(response) => response,
-        Err(error) => {
-            tracing::warn!(
-                error = %crate::diagnostics::error_chain(&error),
-                "official Codex request failed"
-            );
-            record_official_failure(&recorder_pair, &error).await;
-            return protocol_error(StatusCode::BAD_GATEWAY, "official Codex request failed");
+    // 主动剥离混入官方请求中的 BYOK 私有推理回放信封，避免从第三方模型切回官方时
+    // 直接触发 HTTP 400 `invalid_encrypted_content`；未命中时零拷贝发送原始 `bytes`。
+    let (mut current_body_value, mut outbound_bytes) =
+        match super::official::strip_byok_replay_content(body) {
+            Some((sanitized, count)) => match serde_json::to_vec(&sanitized) {
+                Ok(encoded) => {
+                    tracing::debug!(
+                        model = model_id,
+                        stripped = count,
+                        "stripped BYOK replay envelopes before forwarding to official Codex"
+                    );
+                    (Some(sanitized), Bytes::from(encoded))
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "failed to serialize sanitized official Codex request; sending original bytes");
+                    (None, bytes)
+                }
+            },
+            None => (None, bytes),
+        };
+    // 仅对 HTTP 400/404 做有界错误体嗅探：正常 200 SSE 流零延迟、零缓冲直接流回。
+    // 若官方仍拒收异源/无密文 reasoning 项（如 404 `Item with id 'rs_...' not found`），
+    // 按 CC Switch 同款纠偏思路依次最多重试 2 次（第 1 阶剥离残余密文，第 2 阶移除无密文 reasoning 项）。
+    for retry_attempt in 0..=2 {
+        let response = match super::official::forward(
+            &client,
+            &gateway.inner.official_base_url,
+            &official_headers,
+            outbound_bytes,
+        )
+        .await
+        {
+            Ok(response) => response,
+            Err(error) => {
+                tracing::warn!(
+                    error = %crate::diagnostics::error_chain(&error),
+                    retry_attempt,
+                    "official Codex request failed"
+                );
+                record_official_failure(&recorder_pair, &error).await;
+                return protocol_error(StatusCode::BAD_GATEWAY, "official Codex request failed");
+            }
+        };
+        if !matches!(
+            response.status(),
+            StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND
+        ) || retry_attempt == 2
+        {
+            return official_response(response, active, cancellation, recorder_pair).await;
         }
-    };
-    official_response(response, active, cancellation, recorder_pair).await
+        let status = response.status();
+        let resp_headers = response.headers().clone();
+        let mut stream = response.bytes_stream();
+        let mut buffered = Vec::new();
+        let mut overflow_chunk: Option<Bytes> = None;
+        let mut stream_err = None;
+        while let Some(chunk) = tokio::select! {
+            _ = cancellation.cancelled() => {
+                if let Some((recorder, _)) = recorder_pair.as_ref() {
+                    let _ = recorder.cancelled().await;
+                }
+                return protocol_error(StatusCode::BAD_GATEWAY, "official Codex request cancelled");
+            }
+            next = stream.next() => next,
+        } {
+            match chunk {
+                Ok(bytes) => {
+                    if buffered.len().saturating_add(bytes.len())
+                        > super::official::MAX_RECTIFY_ERROR_BYTES
+                    {
+                        // 超过上限时不再把当前 chunk 并入 buffered，保证缓冲严格有界。
+                        overflow_chunk = Some(bytes);
+                        break;
+                    }
+                    buffered.extend_from_slice(&bytes);
+                }
+                Err(error) => {
+                    stream_err = Some(error);
+                    break;
+                }
+            }
+        }
+        let overflow = overflow_chunk.is_some();
+        if !overflow && stream_err.is_none() {
+            let candidate_body = current_body_value.as_ref().unwrap_or(body);
+            if let Some((retry_body, action)) =
+                super::official::retry_body_after_opaque_error(candidate_body, &buffered)
+            {
+                if let Ok(encoded) = serde_json::to_vec(&retry_body) {
+                    tracing::info!(
+                        model = model_id,
+                        retry_attempt = retry_attempt + 1,
+                        action,
+                        "retrying official Codex request after stripping unverifiable reasoning state"
+                    );
+                    current_body_value = Some(retry_body);
+                    outbound_bytes = Bytes::from(encoded);
+                    continue;
+                }
+            }
+        }
+        let prefix = Bytes::from(buffered);
+        let replay_stream = async_stream::stream! {
+            if !prefix.is_empty() {
+                yield Ok::<Bytes, reqwest::Error>(prefix);
+            }
+            if let Some(chunk) = overflow_chunk {
+                yield Ok::<Bytes, reqwest::Error>(chunk);
+            }
+            if let Some(err) = stream_err {
+                yield Err(err);
+                return;
+            }
+            if overflow {
+                while let Some(next) = stream.next().await {
+                    yield next;
+                }
+            }
+        };
+        return official_response_from_parts(
+            status,
+            resp_headers,
+            Box::pin(replay_stream),
+            active,
+            cancellation,
+            recorder_pair,
+        )
+        .await;
+    }
+    unreachable!("official Codex retry loop always returns")
 }
 
 async fn start_official_recorder(
@@ -1048,6 +1159,27 @@ async fn official_response(
 ) -> Response {
     let status = upstream.status();
     let headers = upstream.headers().clone();
+    official_response_from_parts(
+        status,
+        headers,
+        Box::pin(upstream.bytes_stream()),
+        active,
+        cancellation,
+        recorder_pair,
+    )
+    .await
+}
+
+async fn official_response_from_parts(
+    status: StatusCode,
+    headers: axum::http::HeaderMap,
+    mut stream: std::pin::Pin<
+        Box<dyn futures_util::Stream<Item = std::result::Result<Bytes, reqwest::Error>> + Send>,
+    >,
+    active: ActiveRequest,
+    cancellation: CancellationToken,
+    recorder_pair: Option<(CallRecorder, CancelOnDrop)>,
+) -> Response {
     let mut builder = Response::builder().status(status);
     for (name, value) in headers.iter() {
         if super::official::should_skip_response_header(name) {
@@ -1067,7 +1199,6 @@ async fn official_response(
         }
         None => None,
     };
-    let mut stream = upstream.bytes_stream();
     let body = async_stream::stream! {
         let _active = active;
         let mut observer = observer;
@@ -1530,5 +1661,189 @@ mod tests {
             .await;
         assert!(gateway.status().await.unwrap().configured);
         gateway.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn official_forward_strips_byok_replay_and_retries_opaque_400() {
+        let captured = std::sync::Arc::new(std::sync::Mutex::new(Vec::<serde_json::Value>::new()));
+        let captured_mock = captured.clone();
+        let mock_app = Router::new().route(
+            "/responses",
+            post(move |Json(payload): Json<serde_json::Value>| {
+                let captured_mock = captured_mock.clone();
+                async move {
+                    let count = {
+                        let mut guard = captured_mock.lock().unwrap();
+                        guard.push(payload);
+                        guard.len()
+                    };
+                    if count == 1 {
+                        (
+                            StatusCode::BAD_REQUEST,
+                            Json(serde_json::json!({
+                                "error": {
+                                    "code": "invalid_encrypted_content",
+                                    "message": "The encrypted content for item rs_foreign could not be verified."
+                                }
+                            })),
+                        )
+                            .into_response()
+                    } else if count == 2 {
+                        (
+                            StatusCode::NOT_FOUND,
+                            Json(serde_json::json!({
+                                "error": {
+                                    "code": "not_found",
+                                    "message": "Item with id 'rs_dfc8e95e58ab48438517afbdb006a62f' not found. Items are not persisted when `store` is set to false."
+                                }
+                            })),
+                        )
+                            .into_response()
+                    } else {
+                        (
+                            [(header::CONTENT_TYPE, "text/event-stream")],
+                            "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_ok\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":10,\"output_tokens\":2,\"total_tokens\":12}}}\n\n",
+                        )
+                            .into_response()
+                    }
+                }
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mock_task = tokio::spawn(async move {
+            let _ = axum::serve(listener, mock_app).await;
+        });
+
+        let (_directory, store, gateway, token) = enabled_gateway().await;
+        let mut settings = store.codex_settings().await.unwrap();
+        settings.mode = crate::codex::CodexMode::Hybrid;
+        store.set_codex_settings(settings).await.unwrap();
+        let gateway = gateway.with_official_base_url(format!("http://{addr}"));
+        let byok_cipher = format!(
+            "{}eyJvd25lciI6ImFiYyJ9",
+            crate::codex::bridge::REPLAY_PREFIX
+        );
+        let req_body = serde_json::json!({
+            "model": "gpt-6-luna",
+            "stream": true,
+            "input": [
+                {"type": "message", "role": "user", "content": "问题一"},
+                {
+                    "type": "reasoning",
+                    "id": "rs_byok_summary",
+                    "summary": [{"type": "summary_text", "text": "可见思考摘要"}],
+                    "content": null,
+                    "encrypted_content": byok_cipher
+                },
+                {
+                    "type": "reasoning",
+                    "id": "rs_foreign",
+                    "summary": [],
+                    "encrypted_content": "gAAAAAB-foreign"
+                },
+                {"type": "message", "role": "assistant", "content": "回答一"},
+                {"type": "message", "role": "user", "content": "问题二"}
+            ]
+        });
+
+        let request = Request::post("/v1/responses")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(crate::codex::official::LOCAL_HEADER, token.as_str())
+            .body(Body::from(serde_json::to_vec(&req_body).unwrap()))
+            .unwrap();
+        let response = {
+            use tower::ServiceExt;
+            gateway.router().oneshot(request).await.unwrap()
+        };
+        assert_eq!(response.status(), StatusCode::OK);
+        let body_bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+        assert!(std::str::from_utf8(&body_bytes)
+            .unwrap()
+            .contains("response.completed"));
+
+        {
+            let seen = captured.lock().unwrap();
+            assert_eq!(seen.len(), 3);
+            // 第 1 次：主动剥离 BYOK 信封与第三方 id（保留 summary 与官方密文）。
+            let first_items = seen[0]["input"].as_array().unwrap();
+            assert_eq!(first_items.len(), 5);
+            assert!(first_items[1].get("id").is_none());
+            assert!(first_items[1].get("encrypted_content").is_none());
+            assert_eq!(first_items[1]["summary"][0]["text"], "可见思考摘要");
+            assert_eq!(first_items[2]["encrypted_content"], "gAAAAAB-foreign");
+            // 第 2 次：剥离残余异源官方密文（空壳移除，带 summary 的保留）。
+            let second_items = seen[1]["input"].as_array().unwrap();
+            assert_eq!(second_items.len(), 4);
+            assert!(second_items[1].get("encrypted_content").is_none());
+            // 第 3 次：移除无密文 reasoning 项，所有 user / assistant 消息 100% 保留。
+            let third_items = seen[2]["input"].as_array().unwrap();
+            assert_eq!(third_items.len(), 3);
+            assert_eq!(third_items[0]["content"], "问题一");
+            assert_eq!(third_items[1]["content"], "回答一");
+            assert_eq!(third_items[2]["content"], "问题二");
+        }
+
+        let calls = store.llm_calls(10).await.unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].status, "completed");
+        assert_eq!(calls[0].total_tokens, Some(12));
+        mock_task.abort();
+    }
+
+    #[tokio::test]
+    async fn official_forward_does_not_retry_unrelated_400() {
+        let attempts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let attempts_mock = attempts.clone();
+        let mock_app = Router::new().route(
+            "/responses",
+            post(move || {
+                let attempts_mock = attempts_mock.clone();
+                async move {
+                    attempts_mock.fetch_add(1, Ordering::SeqCst);
+                    (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({
+                            "error": { "code": "invalid_request_error", "message": "unsupported parameter" }
+                        })),
+                    )
+                }
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mock_task = tokio::spawn(async move {
+            let _ = axum::serve(listener, mock_app).await;
+        });
+
+        let (_directory, store, gateway, token) = enabled_gateway().await;
+        let mut settings = store.codex_settings().await.unwrap();
+        settings.mode = crate::codex::CodexMode::Hybrid;
+        store.set_codex_settings(settings).await.unwrap();
+        let gateway = gateway.with_official_base_url(format!("http://{addr}"));
+        let request = Request::post("/v1/responses")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(crate::codex::official::LOCAL_HEADER, token.as_str())
+            .body(Body::from(
+                serde_json::to_vec(&serde_json::json!({
+                    "model": "gpt-6-luna",
+                    "input": [{"type": "message", "role": "user", "content": "hi"}]
+                }))
+                .unwrap(),
+            ))
+            .unwrap();
+        let response = {
+            use tower::ServiceExt;
+            gateway.router().oneshot(request).await.unwrap()
+        };
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body_bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+        assert!(std::str::from_utf8(&body_bytes)
+            .unwrap()
+            .contains("unsupported parameter"));
+        assert_eq!(attempts.load(Ordering::SeqCst), 1);
+        mock_task.abort();
     }
 }

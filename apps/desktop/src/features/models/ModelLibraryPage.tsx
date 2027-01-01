@@ -65,6 +65,24 @@ export function ModelLibraryPage() {
   const activeModelTests = useRef(new Map<string, { testId: string; controller: AbortController; cancelling: boolean }>());
   /** 正在跑的批量测试：取消时先置 `cancelled`，worker 据此不再派发新目标。 */
   const batchRun = useRef<{ cancelled: boolean } | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // 模型库不在 KeepAlive 常驻列表内：切页卸载时必须主动中止批量派发与在途测试，
+      // 否则后台会继续发起无人可控的上游请求并丢弃全部结果。
+      if (batchRun.current) batchRun.current.cancelled = true;
+      for (const [modelHash, active] of activeModelTests.current) {
+        if (active.cancelling) continue;
+        active.cancelling = true;
+        active.controller.abort();
+        void api.cancelModelTest(modelHash, active.testId).catch(() => {});
+      }
+      activeModelTests.current.clear();
+    };
+  }, []);
 
   const pluginModels = configuredPluginModels(plugins);
   /** 同一个 hash 只留一次:插件模型与会话模型共用一个列表,重复目标会把真实调用翻倍。 */
@@ -284,12 +302,16 @@ export function ModelLibraryPage() {
     setTestingModelHashes((current) => new Set(current).add(model.model_hash));
     try {
       const result = await api.testModel(model.model_hash, active.testId, active.controller.signal);
-      setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "success", result }));
-      if (notify) message(t("模型 {model} 连通性测试成功（{duration} ms）", { model: model.display_name, duration: result.duration_ms }));
+      if (mountedRef.current) {
+        setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "success", result }));
+        if (notify) message(t("模型 {model} 连通性测试成功（{duration} ms）", { model: model.display_name, duration: result.duration_ms }));
+      }
       return "success";
     } catch (cause) {
       if (active.cancelling || active.controller.signal.aborted) {
-        setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "cancelled" }));
+        if (mountedRef.current) {
+          setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "cancelled" }));
+        }
         return "cancelled";
       }
       // 服务端超时后会立刻收尾并把它算作取消（11/P3-2）：界面上说"已取消"，超时上限进详情。
@@ -298,21 +320,27 @@ export function ModelLibraryPage() {
         (failure) => model.model_hash.startsWith("plugin:") ? clientErrorText(failure) : errorText(failure),
       );
       if (end.status === "cancelled") {
-        setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "cancelled", reason: end.reason }));
-        if (notify) message(t("连通性测试已取消：{reason}", { reason: end.reason ?? t("测试已取消") }), { duration: 5000 });
+        if (mountedRef.current) {
+          setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "cancelled", reason: end.reason }));
+          if (notify) message(t("连通性测试已取消：{reason}", { reason: end.reason ?? t("测试已取消") }), { duration: 5000 });
+        }
         return "cancelled";
       }
       const error = end.reason;
-      setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "error", error }));
-      if (notify) message(t("连通性测试失败：{error}", { error }), { duration: 5000 });
+      if (mountedRef.current) {
+        setModelTestResults((current) => new Map(current).set(model.model_hash, { status: "error", error }));
+        if (notify) message(t("连通性测试失败：{error}", { error }), { duration: 5000 });
+      }
       return "failure";
     } finally {
       if (activeModelTests.current.get(model.model_hash) === active) activeModelTests.current.delete(model.model_hash);
-      setTestingModelHashes((current) => {
-        const next = new Set(current);
-        next.delete(model.model_hash);
-        return next;
-      });
+      if (mountedRef.current) {
+        setTestingModelHashes((current) => {
+          const next = new Set(current);
+          next.delete(model.model_hash);
+          return next;
+        });
+      }
     }
   };
   const saveAndTest = async () => {
@@ -321,14 +349,14 @@ export function ModelLibraryPage() {
     try {
       saved = await persist();
     } catch (cause) {
-      message.error(clientErrorText(cause));
+      if (mountedRef.current) message.error(clientErrorText(cause));
     } finally {
-      setSavingAndTesting(false);
+      if (mountedRef.current) setSavingAndTesting(false);
     }
-    if (!saved) return;
+    if (!saved || !mountedRef.current) return;
     setEditing(saved);
     await testModel(saved);
-    await appStore.refreshModels();
+    if (mountedRef.current) await appStore.refreshModels();
   };
   const testAllModels = async () => {
     if (!testTargets.length || batchTesting) return;
@@ -341,8 +369,11 @@ export function ModelLibraryPage() {
         targets: testTargets,
         cancelled: () => controls.cancelled,
         run: (target) => testModel(target, false),
-        onProgress: (done, total) => setBatchProgress({ done, total }),
+        onProgress: (done, total) => {
+          if (mountedRef.current) setBatchProgress({ done, total });
+        },
       });
+      if (!mountedRef.current) return;
       // 取消后来不及开始的目标也标成已取消：不然它们永远停在"未测试"，用户无从知道这批已取消。
       if (skipped.length) {
         setModelTestResults((current) => {
@@ -361,9 +392,11 @@ export function ModelLibraryPage() {
           : t("连通性测试完成：成功 {successful}，失败 {failed}", { successful, failed }),
         { duration: failed === 0 && cancelled === 0 ? 2400 : 5000 });
     } finally {
-      batchRun.current = null;
-      setBatchTesting(false);
-      setBatchProgress(null);
+      if (batchRun.current === controls) batchRun.current = null;
+      if (mountedRef.current) {
+        setBatchTesting(false);
+        setBatchProgress(null);
+      }
     }
   };
   const duplicateModel = async (model: Model) => {

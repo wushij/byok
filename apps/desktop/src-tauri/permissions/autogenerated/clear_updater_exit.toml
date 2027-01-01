@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-updater-exit"
+description = "Enables the clear_updater_exit command without any pre-configured scope."
+commands.allow = ["clear_updater_exit"]
+
+[[permission]]
+identifier = "deny-clear-updater-exit"
+description = "Denies the clear_updater_exit command without any pre-configured scope."
+commands.deny = ["clear_updater_exit"]

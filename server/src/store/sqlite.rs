@@ -79,6 +79,31 @@ impl Store {
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
     }
+
+    /// 主动归还 SQLite 连接池的空闲页缓存（不影响磁盘数据与事务安全）。
+    ///
+    /// - `include_main_pool = false` 用于后台低频维护，仅收缩维护连接，避免冲掉前台热查询缓存；
+    /// - `include_main_pool = true` 用于主窗口已回收进托盘等空闲场景，同时收缩维护连接与主池当前连接。
+    pub async fn shrink_memory(&self, include_main_pool: bool) {
+        if let Some(mut connection) = self.maintenance_pool.try_acquire() {
+            if let Err(error) = sqlx::query("PRAGMA shrink_memory;")
+                .execute(&mut *connection)
+                .await
+            {
+                tracing::debug!(%error, "maintenance SQLite shrink_memory failed");
+            }
+        }
+        if include_main_pool {
+            if let Some(mut connection) = self.pool.try_acquire() {
+                if let Err(error) = sqlx::query("PRAGMA shrink_memory;")
+                    .execute(&mut *connection)
+                    .await
+                {
+                    tracing::debug!(%error, "main pool SQLite shrink_memory failed");
+                }
+            }
+        }
+    }
 }
 
 pub fn now_ms() -> i64 {

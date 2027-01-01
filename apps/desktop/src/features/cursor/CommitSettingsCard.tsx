@@ -7,10 +7,11 @@ import { useAppStore } from "../../shared/store/appStore";
 import { Button } from "../../shared/ui/Button";
 import { Modal } from "../../shared/ui/Modal";
 import { ModelSelect, type ModelSelectOption } from "../../shared/ui/ModelSelect";
-import { claudeIcon, flatColorOrganizationIcon, openAiIcon } from "../../shared/ui/icons";
+import { flatColorOrganizationIcon } from "../../shared/ui/icons";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import { useMessage } from "../../shared/ui/message";
 import controls from "../../shared/ui/Controls.module.scss";
+import { resolveModelVendorIcon } from "../../shared/utils/modelFamilyIcon";
 import { modelProviderName } from "../../shared/utils/modelProvider";
 import styles from "./CommitSettingsCard.module.scss";
 
@@ -88,13 +89,15 @@ export function CommitSettingsCard() {
     const seen = new Set<string>();
     for (const model of models) {
       seen.add(model.model_hash);
+      const vendor = resolveModelVendorIcon(model);
       options.push({
         value: model.model_hash,
         label: model.display_name && model.display_name !== model.model_id
           ? `${model.display_name}（${model.model_id}）`
           : model.display_name || model.model_id,
         group: modelProviderName(model),
-        icon: model.type === "anthropic" ? claudeIcon : openAiIcon,
+        icon: vendor.icon,
+        iconSrc: vendor.src,
       });
     }
     for (const plugin of plugins) {

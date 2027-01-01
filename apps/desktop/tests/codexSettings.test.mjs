@@ -288,6 +288,26 @@ test("a model without a valid context window is not offered and blocks saving", 
   assert.equal(codexModelSelectionBlocked(blocked), true);
 });
 
+test("Codex model options use vendor family icons instead of API protocol type", async () => {
+  const { codexModelAvailability } = await loader.load("/src/features/codex/codexModelOptions.ts");
+  const { openAiIcon, kimiIcon } = await loader.load("/src/shared/ui/icons.ts");
+  const availability = codexModelAvailability(
+    [
+      { ...libraryModel("ds111111", "deepseek-v4.1-flash"), type: "openai", model_family: "deepseek", model_id: "deepseek-v4.1-flash" },
+      { ...libraryModel("km222222", "kimi-k3.2-flash"), type: "openai", model_family: "kimi", model_id: "global:kimi-k3.2-flash" },
+      { ...libraryModel("qw333333", "百炼"), type: "openai", model_family: "qwen", model_id: "qwen3.8-omni-flash" },
+      { ...libraryModel("gpt44444", "gpt-6.3-astra"), type: "openai", model_family: "openai", model_id: "gpt-6.3-astra" },
+    ],
+    [],
+    [],
+  );
+  const byId = new Map(availability.options.map((option) => [option.value, option]));
+  assert.ok(byId.get("ds111111").iconSrc && !byId.get("ds111111").icon);
+  assert.equal(byId.get("km222222").icon, kimiIcon);
+  assert.ok(byId.get("qw333333").iconSrc && !byId.get("qw333333").icon);
+  assert.equal(byId.get("gpt44444").icon, openAiIcon);
+});
+
 test("the Codex form names the selected model whose context window is missing", async () => {
   const { CodexSettingsForm } = await loader.load("/src/features/codex/CodexSettingsForm.tsx");
   const { TooltipProvider } = await loader.load("/src/shared/ui/Tooltip.tsx");

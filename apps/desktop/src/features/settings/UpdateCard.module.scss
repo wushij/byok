@@ -1,0 +1,234 @@
+@use "../../styles/typography" as type;
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--oa-radius-pill);
+  border: 1px solid transparent;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  &[data-tone="accent"] {
+    color: var(--oa-accent-text);
+    background: var(--oa-accent-soft);
+    border-color: color-mix(in srgb, var(--oa-accent) 26%, transparent);
+  }
+
+  &[data-tone="ok"] {
+    color: var(--oa-ok);
+    background: var(--oa-ok-soft);
+    border-color: color-mix(in srgb, var(--oa-ok) 26%, transparent);
+  }
+
+  &[data-tone="warn"] {
+    color: var(--oa-warn);
+    background: var(--oa-warn-soft);
+    border-color: color-mix(in srgb, var(--oa-warn) 28%, transparent);
+  }
+
+  &[data-tone="bad"] {
+    color: var(--oa-bad);
+    background: var(--oa-bad-soft);
+    border-color: color-mix(in srgb, var(--oa-bad) 26%, transparent);
+  }
+}
+
+.headerMeta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-xs;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  strong {
+    color: var(--vscode-foreground);
+    font-weight: type.$font-weight-semibold;
+  }
+}
+
+.arrow {
+  opacity: 0.6;
+}
+
+.metaRows {
+  display: grid;
+}
+
+.metaRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--oa-space-5);
+  padding: 12px var(--oa-card-padding);
+  border-bottom: 1px solid var(--oa-border-subtle);
+
+  strong {
+    flex: 0 0 auto;
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-xs;
+    font-weight: type.$font-weight-medium;
+  }
+
+  small {
+    min-width: 0;
+    color: var(--vscode-descriptionForeground);
+    font-family: var(--oa-number-font);
+    font-size: type.$font-size-xs;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+}
+
+.updatePanel {
+  display: grid;
+  gap: var(--oa-space-3);
+  padding: 14px var(--oa-card-padding) var(--oa-card-padding);
+}
+
+.notesBox {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-md);
+}
+
+.notesTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+}
+
+.notesBody {
+  margin: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.progressBox {
+  display: grid;
+  gap: 8px;
+}
+
+.progressHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+  font-size: type.$font-size-xs;
+
+  strong {
+    color: var(--vscode-foreground);
+    font-weight: type.$font-weight-medium;
+  }
+
+  small {
+    flex: 0 0 auto;
+    color: var(--vscode-descriptionForeground);
+    font-family: var(--oa-number-font);
+    font-size: type.$font-size-xs;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.progressTrack {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--oa-radius-pill);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border-subtle);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--oa-radius-pill);
+  background: var(--oa-accent);
+  transition: width 180ms var(--oa-ease-out);
+}
+
+.progressIndeterminate {
+  width: 38%;
+  animation: update-progress-slide 1.25s var(--oa-ease-out) infinite;
+}
+
+@keyframes update-progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+
+.noticeBox {
+  padding: 10px 12px;
+  border-radius: var(--oa-radius-md);
+  border: 1px solid transparent;
+  font-size: type.$font-size-xs;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+
+  &[data-tone="ok"] {
+    color: var(--oa-ok);
+    background: var(--oa-ok-soft);
+    border-color: color-mix(in srgb, var(--oa-ok) 22%, transparent);
+  }
+
+  &[data-tone="bad"] {
+    color: var(--oa-bad);
+    background: var(--oa-bad-soft);
+    border-color: color-mix(in srgb, var(--oa-bad) 24%, transparent);
+  }
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+}
+
+.hint {
+  min-width: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  line-height: 1.45;
+}
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressFill,
+  .progressIndeterminate {
+    transition: none;
+    animation: none;
+  }
+}

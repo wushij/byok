@@ -50,7 +50,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1158,
+          "line": 1189,
           "column": 20
         }
       ]
@@ -64,7 +64,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 147,
+          "line": 149,
           "column": 5
         }
       ]
@@ -232,7 +232,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 559,
+          "line": 551,
           "column": 9
         },
         {
@@ -295,13 +295,23 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 91,
+          "line": 113,
           "column": 16
         },
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 119,
-          "column": 19
+          "line": 133,
+          "column": 24
+        },
+        {
+          "file": "features/home/overview/ModelUsageList.tsx",
+          "line": 166,
+          "column": 16
+        },
+        {
+          "file": "features/home/overview/ModelUsageList.tsx",
+          "line": 207,
+          "column": 14
         }
       ]
     },
@@ -370,7 +380,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 122,
+          "line": 124,
           "column": 13
         }
       ]
@@ -430,7 +440,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 208,
+          "line": 211,
           "column": 10
         },
         {
@@ -455,7 +465,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 238,
+          "line": 242,
           "column": 62
         },
         {
@@ -487,7 +497,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 276,
+          "line": 279,
           "column": 23
         }
       ]
@@ -516,7 +526,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 613,
+          "line": 605,
           "column": 22
         }
       ]
@@ -555,8 +565,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 288,
-          "column": 27
+          "line": 307,
+          "column": 29
         }
       ]
     },
@@ -703,6 +713,18 @@
         }
       ]
     },
+    "06b2117d58cc6295": {
+      "source": "正在下载",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 174,
+          "column": 73
+        }
+      ]
+    },
     "06d293f9144d9511": {
       "source": "压缩摘要",
       "kind": "text",
@@ -777,7 +799,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 159,
+          "line": 161,
           "column": 5
         }
       ]
@@ -791,7 +813,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 156,
+          "line": 158,
           "column": 5
         }
       ]
@@ -808,7 +830,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 605,
+          "line": 638,
           "column": 73
         }
       ]
@@ -911,7 +933,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 215,
+          "line": 217,
           "column": 35
         }
       ]
@@ -923,7 +945,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 626,
+          "line": 659,
           "column": 89
         }
       ]
@@ -935,7 +957,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 105,
+          "line": 107,
           "column": 21
         }
       ]
@@ -1011,12 +1033,12 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 148,
+          "line": 152,
           "column": 45
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 151,
+          "line": 155,
           "column": 45
         }
       ]
@@ -1098,7 +1120,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 249,
+          "line": 252,
           "column": 50
         }
       ]
@@ -1192,7 +1214,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 102,
+          "line": 104,
           "column": 85
         }
       ]
@@ -1363,7 +1385,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1208,
+          "line": 1239,
           "column": 28
         }
       ]
@@ -1413,7 +1435,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1113,
+          "line": 1144,
           "column": 23
         }
       ]
@@ -1583,7 +1605,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 840,
+          "line": 832,
           "column": 45
         },
         {
@@ -1761,7 +1783,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 227,
+          "line": 229,
           "column": 14
         }
       ]
@@ -1783,7 +1805,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 625,
+          "line": 658,
           "column": 36
         }
       ]
@@ -1795,7 +1817,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 975,
+          "line": 1006,
           "column": 35
         }
       ]
@@ -1831,7 +1853,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 517,
+          "line": 550,
           "column": 15
         }
       ]
@@ -1869,7 +1891,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1217,
+          "line": 1248,
           "column": 26
         }
       ]
@@ -1918,7 +1940,7 @@
         },
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 199,
+          "line": 201,
           "column": 14
         },
         {
@@ -2106,7 +2128,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 128,
+          "line": 132,
           "column": 48
         }
       ]
@@ -2192,17 +2214,17 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 463,
+          "line": 496,
           "column": 107
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 526,
+          "line": 559,
           "column": 49
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 536,
+          "line": 569,
           "column": 101
         }
       ]
@@ -2240,7 +2262,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 146,
+          "line": 148,
           "column": 5
         }
       ]
@@ -2410,7 +2432,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 162,
+          "line": 163,
           "column": 19
         }
       ]
@@ -2451,7 +2473,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1199,
+          "line": 1230,
           "column": 50
         }
       ]
@@ -2475,12 +2497,12 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 205,
+          "line": 208,
           "column": 10
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 257,
+          "line": 260,
           "column": 16
         }
       ]
@@ -2538,7 +2560,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 214,
+          "line": 216,
           "column": 35
         }
       ]
@@ -2678,7 +2700,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 560,
+          "line": 593,
           "column": 66
         }
       ]
@@ -2731,7 +2753,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 109,
+          "line": 111,
           "column": 9
         },
         {
@@ -2800,7 +2822,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 154,
+          "line": 156,
           "column": 5
         }
       ]
@@ -2929,7 +2951,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 135,
+          "line": 137,
           "column": 7
         }
       ]
@@ -3053,7 +3075,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 919,
+          "line": 950,
           "column": 30
         }
       ]
@@ -3260,7 +3282,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 609,
+          "line": 642,
           "column": 89
         }
       ]
@@ -3320,7 +3342,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 443,
+          "line": 476,
           "column": 16
         },
         {
@@ -3330,7 +3352,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1149,
+          "line": 1180,
           "column": 22
         }
       ]
@@ -3380,7 +3402,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 184,
+          "line": 186,
           "column": 68
         }
       ]
@@ -3428,7 +3450,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 500,
+          "line": 533,
           "column": 90
         }
       ]
@@ -3515,7 +3537,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 154,
+          "line": 158,
           "column": 50
         }
       ]
@@ -3622,7 +3644,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 984,
+          "line": 1015,
           "column": 56
         }
       ]
@@ -3646,12 +3668,12 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 65,
+          "line": 73,
           "column": 39
         },
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 140,
+          "line": 230,
           "column": 9
         }
       ]
@@ -3776,7 +3798,7 @@
       "refs": [
         {
           "file": "features/codex/codexModelOptions.ts",
-          "line": 76,
+          "line": 78,
           "column": 85
         }
       ]
@@ -3892,17 +3914,22 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 114,
+          "line": 108,
+          "column": 14
+        },
+        {
+          "file": "features/home/overview/ModelUsageList.tsx",
+          "line": 201,
           "column": 42
         },
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 126,
+          "line": 216,
           "column": 22
         },
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 127,
+          "line": 217,
           "column": 81
         }
       ]
@@ -3955,7 +3982,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 458,
+          "line": 491,
           "column": 24
         }
       ]
@@ -3986,6 +4013,18 @@
           "file": "shared/utils/callStatus.ts",
           "line": 21,
           "column": 27
+        }
+      ]
+    },
+    "283c18ea72209dba": {
+      "source": "仅桌面版支持应用内自动更新。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 201,
+          "column": 7
         }
       ]
     },
@@ -4120,7 +4159,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 235,
+          "line": 237,
           "column": 85
         }
       ]
@@ -4144,7 +4183,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 144,
+          "line": 146,
           "column": 5
         }
       ]
@@ -4293,7 +4332,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 712,
+          "line": 704,
           "column": 75
         }
       ]
@@ -4340,7 +4379,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 608,
+          "line": 641,
           "column": 186
         }
       ]
@@ -4374,12 +4413,12 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 197,
+          "line": 200,
           "column": 78
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 265,
+          "line": 268,
           "column": 21
         },
         {
@@ -4399,7 +4438,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 560,
+          "line": 593,
           "column": 90
         },
         {
@@ -4414,7 +4453,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 236,
+          "line": 240,
           "column": 64
         },
         {
@@ -4439,7 +4478,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 948,
+          "line": 979,
           "column": 22
         },
         {
@@ -4474,6 +4513,18 @@
         }
       ]
     },
+    "2d3005ada8523237": {
+      "source": "下载前自动校验签名，升级会保留全部配置与数据。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 203,
+          "column": 9
+        }
+      ]
+    },
     "2d30c2a98ebb5278": {
       "source": "当前：{rate}",
       "kind": "template",
@@ -4483,12 +4534,12 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 134,
+          "line": 136,
           "column": 7
         },
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 142,
+          "line": 144,
           "column": 7
         }
       ]
@@ -4502,7 +4553,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 157,
+          "line": 161,
           "column": 52
         }
       ]
@@ -4515,18 +4566,6 @@
         {
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 71,
-          "column": 15
-        }
-      ]
-    },
-    "2e606d3af60e485b": {
-      "source": "已关闭应用内在线更新检查。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/UpdateCard.tsx",
-          "line": 70,
           "column": 15
         }
       ]
@@ -4618,7 +4657,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 164,
+          "line": 166,
           "column": 5
         }
       ]
@@ -4660,7 +4699,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 632,
+          "line": 665,
           "column": 70
         }
       ]
@@ -4684,7 +4723,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 130,
+          "line": 134,
           "column": 114
         },
         {
@@ -4723,7 +4762,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 560,
+          "line": 593,
           "column": 113
         },
         {
@@ -4950,7 +4989,7 @@
         },
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 157,
+          "line": 159,
           "column": 26
         },
         {
@@ -5081,12 +5120,12 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 553,
+          "line": 586,
           "column": 37
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 556,
+          "line": 589,
           "column": 43
         }
       ]
@@ -5165,12 +5204,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1065,
+          "line": 1096,
           "column": 31
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1072,
+          "line": 1103,
           "column": 28
         }
       ]
@@ -5254,7 +5293,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 496,
+          "line": 529,
           "column": 22
         }
       ]
@@ -5278,7 +5317,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 675,
+          "line": 667,
           "column": 73
         }
       ]
@@ -5492,7 +5531,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 248,
+          "line": 252,
           "column": 21
         },
         {
@@ -5502,7 +5541,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 15,
+          "line": 29,
           "column": 56
         },
         {
@@ -5656,7 +5695,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 116,
+          "line": 118,
           "column": 22
         }
       ]
@@ -5676,8 +5715,8 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 77,
-          "column": 13
+          "line": 283,
+          "column": 17
         }
       ]
     },
@@ -5714,6 +5753,20 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 444,
           "column": 14
+        }
+      ]
+    },
+    "365d7d0f562ab596": {
+      "source": "下载并安装 {version}",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 295,
+          "column": 16
         }
       ]
     },
@@ -5801,7 +5854,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 178,
+          "line": 180,
           "column": 7
         }
       ]
@@ -5837,7 +5890,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 714,
+          "line": 706,
           "column": 75
         }
       ]
@@ -5875,7 +5928,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 136,
+          "line": 226,
           "column": 93
         }
       ]
@@ -5906,7 +5959,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 185,
+          "line": 187,
           "column": 26
         }
       ]
@@ -5947,7 +6000,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 220,
+          "line": 222,
           "column": 13
         }
       ]
@@ -6004,7 +6057,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 242,
+          "line": 244,
           "column": 81
         }
       ]
@@ -6069,7 +6122,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 966,
+          "line": 997,
           "column": 43
         }
       ]
@@ -6155,7 +6208,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1167,
+          "line": 1198,
           "column": 32
         }
       ]
@@ -6413,12 +6466,12 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 103,
+          "line": 105,
           "column": 14
         },
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 137,
+          "line": 227,
           "column": 22
         }
       ]
@@ -6466,7 +6519,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 965,
+          "line": 996,
           "column": 58
         }
       ]
@@ -6481,7 +6534,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 515,
+          "line": 548,
           "column": 17
         }
       ]
@@ -6670,7 +6723,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 752,
+          "line": 744,
           "column": 15
         }
       ]
@@ -6684,6 +6737,18 @@
           "file": "features/home/overview/OverviewTimeRangeFilter.tsx",
           "line": 113,
           "column": 45
+        }
+      ]
+    },
+    "3dd19ec97f487d5f": {
+      "source": "正在启动安装器并准备重启，请稍候…",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 241,
+          "column": 19
         }
       ]
     },
@@ -6708,7 +6773,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 154,
+          "line": 158,
           "column": 25
         }
       ]
@@ -6734,7 +6799,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 493,
+          "line": 526,
           "column": 24
         }
       ]
@@ -6796,7 +6861,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 516,
+          "line": 549,
           "column": 17
         }
       ]
@@ -6867,7 +6932,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 144,
+          "line": 148,
           "column": 48
         }
       ]
@@ -6999,7 +7064,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1171,
+          "line": 1202,
           "column": 80
         }
       ]
@@ -7064,6 +7129,18 @@
           "file": "features/mcp/McpManagementPage.tsx",
           "line": 247,
           "column": 13
+        }
+      ]
+    },
+    "4219a7449e2607bf": {
+      "source": "已是最新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 178,
+          "column": 69
         }
       ]
     },
@@ -7403,12 +7480,12 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 111,
+          "line": 115,
           "column": 40
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 120,
+          "line": 124,
           "column": 74
         }
       ]
@@ -7437,12 +7514,12 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 205,
+          "line": 206,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 206,
+          "line": 207,
           "column": 19
         }
       ]
@@ -7637,7 +7714,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 132,
+          "line": 133,
           "column": 14
         },
         {
@@ -7676,8 +7753,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 307,
-          "column": 27
+          "line": 332,
+          "column": 29
         }
       ]
     },
@@ -7719,7 +7796,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 149,
+          "line": 151,
           "column": 5
         }
       ]
@@ -7844,7 +7921,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 111,
+          "line": 115,
           "column": 84
         }
       ]
@@ -7904,7 +7981,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 144,
+          "line": 145,
           "column": 19
         }
       ]
@@ -7950,7 +8027,7 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 194,
+          "line": 197,
           "column": 33
         },
         {
@@ -7962,6 +8039,18 @@
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 100,
           "column": 101
+        }
+      ]
+    },
+    "492a56a00f111448": {
+      "source": "打开下载页",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 291,
+          "column": 14
         }
       ]
     },
@@ -7984,7 +8073,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 712,
+          "line": 704,
           "column": 48
         }
       ]
@@ -8001,12 +8090,12 @@
         },
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 111,
+          "line": 113,
           "column": 11
         },
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 202,
+          "line": 204,
           "column": 11
         }
       ]
@@ -8023,7 +8112,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 608,
+          "line": 641,
           "column": 34
         }
       ]
@@ -8050,7 +8139,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 536,
+          "line": 569,
           "column": 1123
         }
       ]
@@ -8088,7 +8177,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 210,
+          "line": 212,
           "column": 31
         }
       ]
@@ -8124,7 +8213,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 172,
+          "line": 174,
           "column": 11
         }
       ]
@@ -8244,7 +8333,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 448,
+          "line": 481,
           "column": 16
         }
       ]
@@ -8334,7 +8423,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 195,
+          "line": 196,
           "column": 43
         }
       ]
@@ -8358,7 +8447,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 187,
+          "line": 205,
           "column": 15
         }
       ]
@@ -8370,7 +8459,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 678,
+          "line": 670,
           "column": 22
         }
       ]
@@ -8626,7 +8715,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 847,
+          "line": 839,
           "column": 21
         },
         {
@@ -8658,7 +8747,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 607,
+          "line": 599,
           "column": 16
         }
       ]
@@ -8732,7 +8821,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 955,
+          "line": 986,
           "column": 12
         }
       ]
@@ -8861,7 +8950,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 134,
+          "line": 224,
           "column": 12
         }
       ]
@@ -8885,7 +8974,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 843,
+          "line": 835,
           "column": 26
         }
       ]
@@ -8911,7 +9000,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 360,
+          "line": 391,
           "column": 13
         }
       ]
@@ -8985,7 +9074,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 188,
+          "line": 190,
           "column": 5
         }
       ]
@@ -9011,7 +9100,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 923,
+          "line": 954,
           "column": 12
         }
       ]
@@ -9094,7 +9183,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 130,
+          "line": 134,
           "column": 48
         }
       ]
@@ -9170,7 +9259,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 224,
+          "line": 226,
           "column": 83
         }
       ]
@@ -9182,7 +9271,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 549,
+          "line": 582,
           "column": 46
         }
       ]
@@ -9276,7 +9365,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 432,
+          "line": 465,
           "column": 47
         }
       ]
@@ -9374,7 +9463,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 857,
+          "line": 888,
           "column": 17
         }
       ]
@@ -9396,7 +9485,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 608,
+          "line": 641,
           "column": 83
         }
       ]
@@ -9543,8 +9632,20 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 992,
+          "line": 1023,
           "column": 89
+        }
+      ]
+    },
+    "5887ad4a13f318e2": {
+      "source": "点击检查更新，安装包会先校验签名再覆盖升级（配置与数据会自动保留）。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 207,
+          "column": 13
         }
       ]
     },
@@ -9579,7 +9680,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 195,
+          "line": 197,
           "column": 38
         }
       ]
@@ -9615,7 +9716,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 570,
+          "line": 562,
           "column": 13
         }
       ]
@@ -9629,8 +9730,20 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 128,
+          "line": 132,
           "column": 118
+        }
+      ]
+    },
+    "59c320cc3c6c1bfc": {
+      "source": "设为 0",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/VendorPricingGroup.tsx",
+          "line": 236,
+          "column": 26
         }
       ]
     },
@@ -9641,7 +9754,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 54,
+          "line": 210,
           "column": 29
         }
       ]
@@ -9772,7 +9885,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 617,
+          "line": 650,
           "column": 63
         }
       ]
@@ -9796,7 +9909,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 501,
+          "line": 534,
           "column": 82
         }
       ]
@@ -9825,7 +9938,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 919,
+          "line": 950,
           "column": 42
         }
       ]
@@ -9837,7 +9950,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 107,
+          "line": 109,
           "column": 7
         }
       ]
@@ -9861,7 +9974,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 189,
+          "line": 191,
           "column": 5
         }
       ]
@@ -9906,7 +10019,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 846,
+          "line": 838,
           "column": 24
         },
         {
@@ -9962,17 +10075,17 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 126,
+          "line": 130,
           "column": 48
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 144,
+          "line": 148,
           "column": 21
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 145,
+          "line": 149,
           "column": 63
         }
       ]
@@ -10022,7 +10135,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1044,
+          "line": 1075,
           "column": 24
         }
       ]
@@ -10110,7 +10223,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1194,
+          "line": 1225,
           "column": 24
         }
       ]
@@ -10290,7 +10403,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 89,
+          "line": 91,
           "column": 14
         }
       ]
@@ -10314,7 +10427,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 170,
+          "line": 174,
           "column": 15
         }
       ]
@@ -10474,7 +10587,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 949,
+          "line": 980,
           "column": 23
         }
       ]
@@ -10536,7 +10649,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 148,
+          "line": 150,
           "column": 5
         }
       ]
@@ -10574,7 +10687,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 158,
+          "line": 160,
           "column": 5
         }
       ]
@@ -10738,12 +10851,17 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 859,
+          "line": 865,
           "column": 55
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 888,
+          "line": 890,
+          "column": 55
+        },
+        {
+          "file": "features/settings/PricingSettingsCard.tsx",
+          "line": 919,
           "column": 55
         },
         {
@@ -10780,7 +10898,7 @@
         },
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 120,
+          "line": 122,
           "column": 22
         }
       ]
@@ -10826,7 +10944,7 @@
         },
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 229,
+          "line": 231,
           "column": 26
         }
       ]
@@ -10840,7 +10958,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 235,
+          "line": 242,
           "column": 35
         }
       ]
@@ -10927,7 +11045,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 729,
+          "line": 721,
           "column": 16
         }
       ]
@@ -10939,7 +11057,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 151,
+          "line": 155,
           "column": 25
         }
       ]
@@ -10977,7 +11095,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 218,
+          "line": 220,
           "column": 76
         }
       ]
@@ -11004,8 +11122,8 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 76,
-          "column": 13
+          "line": 282,
+          "column": 17
         }
       ]
     },
@@ -11081,7 +11199,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 125,
+          "line": 126,
           "column": 14
         },
         {
@@ -11127,7 +11245,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 450,
+          "line": 483,
           "column": 102
         },
         {
@@ -11189,6 +11307,23 @@
           "file": "features/calls/CallFacts.tsx",
           "line": 93,
           "column": 6
+        }
+      ]
+    },
+    "65e821e1b76a0933": {
+      "source": "准备重启",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 176,
+          "column": 73
+        },
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 304,
+          "column": 23
         }
       ]
     },
@@ -11307,7 +11442,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 207,
+          "line": 209,
           "column": 33
         }
       ]
@@ -11331,7 +11466,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 126,
+          "line": 130,
           "column": 101
         },
         {
@@ -11416,7 +11551,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 180,
+          "line": 181,
           "column": 14
         },
         {
@@ -11528,7 +11663,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 567,
+          "line": 559,
           "column": 11
         }
       ]
@@ -11586,12 +11721,12 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 194,
+          "line": 197,
           "column": 21
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 217,
+          "line": 220,
           "column": 62
         },
         {
@@ -11626,7 +11761,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 15,
+          "line": 29,
           "column": 44
         },
         {
@@ -11706,7 +11841,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 208,
+          "line": 210,
           "column": 33
         }
       ]
@@ -11802,7 +11937,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 416,
+          "line": 449,
           "column": 23
         },
         {
@@ -11885,6 +12020,18 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 81,
           "column": 67
+        }
+      ]
+    },
+    "6c89d3260903e5f9": {
+      "source": "更新内容",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 231,
+          "column": 47
         }
       ]
     },
@@ -12107,7 +12254,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 763,
+          "line": 755,
           "column": 111
         }
       ]
@@ -12136,7 +12283,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 118,
+          "line": 122,
           "column": 21
         }
       ]
@@ -12179,7 +12326,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 569,
+          "line": 561,
           "column": 13
         }
       ]
@@ -12215,7 +12362,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 847,
+          "line": 878,
           "column": 21
         }
       ]
@@ -12390,7 +12537,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 499,
+          "line": 532,
           "column": 37
         }
       ]
@@ -12471,7 +12618,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 124,
+          "line": 126,
           "column": 18
         }
       ]
@@ -12509,7 +12656,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 245,
+          "line": 252,
           "column": 37
         }
       ]
@@ -12703,7 +12850,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 224,
+          "line": 228,
           "column": 17
         }
       ]
@@ -12760,7 +12907,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 180,
+          "line": 182,
           "column": 12
         }
       ]
@@ -12846,7 +12993,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1199,
+          "line": 1230,
           "column": 38
         }
       ]
@@ -12882,7 +13029,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 197,
+          "line": 199,
           "column": 55
         }
       ]
@@ -13064,7 +13211,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1178,
+          "line": 1209,
           "column": 24
         }
       ]
@@ -13081,7 +13228,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 603,
+          "line": 636,
           "column": 67
         }
       ]
@@ -13194,12 +13341,12 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 127,
+          "line": 131,
           "column": 48
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 164,
+          "line": 168,
           "column": 16
         }
       ]
@@ -13223,7 +13370,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 148,
+          "line": 152,
           "column": 25
         }
       ]
@@ -13252,7 +13399,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 679,
+          "line": 671,
           "column": 21
         }
       ]
@@ -13262,6 +13409,11 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 307,
+          "column": 25
+        },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
           "line": 464,
@@ -13291,7 +13443,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 168,
+          "line": 170,
           "column": 11
         }
       ]
@@ -13303,7 +13455,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 460,
+          "line": 493,
           "column": 24
         }
       ]
@@ -13392,7 +13544,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 204,
+          "line": 206,
           "column": 60
         }
       ]
@@ -13615,7 +13767,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 204,
+          "line": 206,
           "column": 44
         }
       ]
@@ -13663,8 +13815,8 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 56,
-          "column": 16
+          "line": 213,
+          "column": 18
         }
       ]
     },
@@ -13680,7 +13832,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1139,
+          "line": 1170,
           "column": 16
         },
         {
@@ -13794,7 +13946,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1103,
+          "line": 1134,
           "column": 58
         }
       ]
@@ -13842,7 +13994,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 696,
+          "line": 688,
           "column": 22
         }
       ]
@@ -13869,7 +14021,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 104,
+          "line": 179,
           "column": 24
         }
       ]
@@ -14040,7 +14192,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 688,
+          "line": 680,
           "column": 22
         }
       ]
@@ -14112,7 +14264,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 16,
+          "line": 30,
           "column": 45
         }
       ]
@@ -14212,7 +14364,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 220,
+          "line": 222,
           "column": 80
         }
       ]
@@ -14286,7 +14438,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 456,
+          "line": 489,
           "column": 24
         }
       ]
@@ -14339,7 +14491,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 234,
+          "line": 238,
           "column": 18
         }
       ]
@@ -14363,7 +14515,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 201,
+          "line": 202,
           "column": 19
         }
       ]
@@ -14432,7 +14584,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 45,
+          "line": 53,
           "column": 19
         }
       ]
@@ -14456,7 +14608,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 126,
+          "line": 130,
           "column": 90
         },
         {
@@ -14519,12 +14671,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 928,
+          "line": 959,
           "column": 16
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 965,
+          "line": 996,
           "column": 44
         }
       ]
@@ -14584,7 +14736,7 @@
       "refs": [
         {
           "file": "features/codex/codexModelOptions.ts",
-          "line": 72,
+          "line": 74,
           "column": 75
         }
       ]
@@ -14646,7 +14798,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 115,
+          "line": 117,
           "column": 22
         }
       ]
@@ -14709,8 +14861,8 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 61,
-          "column": 18
+          "line": 218,
+          "column": 20
         }
       ]
     },
@@ -14733,7 +14885,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 608,
+          "line": 600,
           "column": 22
         }
       ]
@@ -14793,7 +14945,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 977,
+          "line": 1008,
           "column": 34
         }
       ]
@@ -14817,7 +14969,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 118,
+          "line": 120,
           "column": 22
         }
       ]
@@ -14908,7 +15060,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 176,
+          "line": 178,
           "column": 7
         }
       ]
@@ -14934,7 +15086,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 633,
+          "line": 666,
           "column": 87
         }
       ]
@@ -14982,7 +15134,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 750,
+          "line": 742,
           "column": 18
         }
       ]
@@ -15006,8 +15158,22 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 721,
+          "line": 713,
           "column": 16
+        }
+      ]
+    },
+    "91134c4fe0758087": {
+      "source": "正在下载 {version} 安装包…",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 242,
+          "column": 19
         }
       ]
     },
@@ -15248,6 +15414,20 @@
         }
       ]
     },
+    "9337a95ad6e1f088": {
+      "source": "已将 {name} 设为 0 并锁定",
+      "kind": "template",
+      "placeholders": [
+        "name"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/PricingSettingsCard.tsx",
+          "line": 863,
+          "column": 17
+        }
+      ]
+    },
     "934d154b52a7fb91": {
       "source": "先完全退出 Claude Desktop",
       "kind": "text",
@@ -15282,7 +15462,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 492,
+          "line": 525,
           "column": 22
         }
       ]
@@ -15347,12 +15527,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1120,
+          "line": 1151,
           "column": 57
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1129,
+          "line": 1160,
           "column": 26
         }
       ]
@@ -15376,7 +15556,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 572,
+          "line": 605,
           "column": 14
         }
       ]
@@ -15518,8 +15698,8 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 65,
-          "column": 18
+          "line": 222,
+          "column": 20
         }
       ]
     },
@@ -15650,7 +15830,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 161,
+          "line": 163,
           "column": 63
         }
       ]
@@ -15931,7 +16111,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 358,
+          "line": 389,
           "column": 11
         }
       ]
@@ -16297,7 +16477,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 531,
+          "line": 564,
           "column": 18
         },
         {
@@ -16307,7 +16487,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 151,
+          "line": 152,
           "column": 14
         },
         {
@@ -16391,7 +16571,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1095,
+          "line": 1126,
           "column": 58
         }
       ]
@@ -16429,7 +16609,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 177,
+          "line": 179,
           "column": 7
         }
       ]
@@ -16515,7 +16695,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1140,
+          "line": 1171,
           "column": 22
         }
       ]
@@ -16558,7 +16738,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 195,
+          "line": 197,
           "column": 55
         }
       ]
@@ -16570,7 +16750,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 129,
+          "line": 133,
           "column": 48
         }
       ]
@@ -16594,7 +16774,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 844,
+          "line": 836,
           "column": 25
         }
       ]
@@ -16668,7 +16848,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 371,
+          "line": 404,
           "column": 22
         }
       ]
@@ -16843,7 +17023,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1124,
+          "line": 1155,
           "column": 25
         }
       ]
@@ -16892,12 +17072,12 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 199,
+          "line": 202,
           "column": 36
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 264,
+          "line": 267,
           "column": 22
         },
         {
@@ -16912,17 +17092,17 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 536,
+          "line": 569,
           "column": 695
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 547,
+          "line": 580,
           "column": 195
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 237,
+          "line": 241,
           "column": 124
         },
         {
@@ -16971,7 +17151,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 121,
+          "line": 122,
           "column": 19
         }
       ]
@@ -17074,7 +17254,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 268,
+          "line": 286,
           "column": 15
         }
       ]
@@ -17110,7 +17290,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 684,
+          "line": 676,
           "column": 15
         }
       ]
@@ -17290,7 +17470,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 536,
+          "line": 569,
           "column": 1135
         }
       ]
@@ -17314,7 +17494,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1069,
+          "line": 1100,
           "column": 44
         }
       ]
@@ -17326,7 +17506,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 46,
+          "line": 54,
           "column": 19
         }
       ]
@@ -17480,7 +17660,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 766,
+          "line": 758,
           "column": 58
         }
       ]
@@ -17492,7 +17672,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 947,
+          "line": 978,
           "column": 16
         }
       ]
@@ -17716,7 +17896,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 763,
+          "line": 755,
           "column": 47
         }
       ]
@@ -17851,6 +18031,18 @@
         }
       ]
     },
+    "ac217e4d1ca410f1": {
+      "source": "发现新版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 172,
+          "column": 71
+        }
+      ]
+    },
     "ac29b0b4830fed65": {
       "source": "在 Grok Build、Codex 或 Claude 中选择本机网关。",
       "kind": "text",
@@ -17858,7 +18050,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 693,
+          "line": 685,
           "column": 20
         }
       ]
@@ -17899,7 +18091,7 @@
         },
         {
           "file": "features/codex/codexModelOptions.ts",
-          "line": 68,
+          "line": 70,
           "column": 53
         }
       ]
@@ -18174,12 +18366,12 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 221,
+          "line": 222,
           "column": 60
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 221,
+          "line": 222,
           "column": 135
         }
       ]
@@ -18330,7 +18522,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 464,
+          "line": 497,
           "column": 112
         }
       ]
@@ -18364,7 +18556,7 @@
       "refs": [
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 157,
+          "line": 161,
           "column": 25
         }
       ]
@@ -18550,7 +18742,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 459,
+          "line": 492,
           "column": 53
         }
       ]
@@ -18562,7 +18754,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1166,
+          "line": 1197,
           "column": 30
         }
       ]
@@ -18613,7 +18805,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 547,
+          "line": 580,
           "column": 51
         }
       ]
@@ -18752,7 +18944,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 117,
+          "line": 119,
           "column": 22
         }
       ]
@@ -18841,7 +19033,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 753,
+          "line": 745,
           "column": 15
         }
       ]
@@ -18853,7 +19045,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 689,
+          "line": 681,
           "column": 20
         }
       ]
@@ -18879,7 +19071,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 155,
+          "line": 157,
           "column": 5
         }
       ]
@@ -18934,7 +19126,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 449,
+          "line": 482,
           "column": 22
         }
       ]
@@ -18946,7 +19138,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 886,
+          "line": 917,
           "column": 17
         }
       ]
@@ -18970,7 +19162,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 116,
+          "line": 118,
           "column": 7
         }
       ]
@@ -19088,7 +19280,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 157,
+          "line": 159,
           "column": 5
         }
       ]
@@ -19110,22 +19302,32 @@
         },
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 113,
+          "line": 115,
           "column": 13
         },
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 188,
+          "line": 190,
           "column": 91
         },
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 95,
+          "line": 89,
+          "column": 15
+        },
+        {
+          "file": "features/home/overview/ModelUsageList.tsx",
+          "line": 137,
+          "column": 35
+        },
+        {
+          "file": "features/home/overview/ModelUsageList.tsx",
+          "line": 170,
           "column": 27
         },
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 222,
+          "line": 224,
           "column": 78
         }
       ]
@@ -19222,7 +19424,7 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 241,
+          "line": 244,
           "column": 92
         },
         {
@@ -19232,7 +19434,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 617,
+          "line": 609,
           "column": 38
         },
         {
@@ -19338,8 +19540,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 302,
-          "column": 29
+          "line": 325,
+          "column": 31
         }
       ]
     },
@@ -19444,7 +19646,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 268,
+          "line": 271,
           "column": 14
         }
       ]
@@ -19468,7 +19670,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 458,
+          "line": 491,
           "column": 54
         }
       ]
@@ -19569,7 +19771,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 361,
+          "line": 392,
           "column": 13
         }
       ]
@@ -19593,7 +19795,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 459,
+          "line": 492,
           "column": 24
         }
       ]
@@ -19636,7 +19838,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 987,
+          "line": 1018,
           "column": 26
         }
       ]
@@ -19717,6 +19919,18 @@
         }
       ]
     },
+    "bcc2333dc631061e": {
+      "source": "下载中…",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 302,
+          "column": 21
+        }
+      ]
+    },
     "bcf5c7e3fe88d56c": {
       "source": "选 Bearer，不要选其它鉴权方式。",
       "kind": "text",
@@ -19793,7 +20007,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 564,
+          "line": 556,
           "column": 7
         }
       ]
@@ -19872,7 +20086,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 233,
+          "line": 237,
           "column": 12
         },
         {
@@ -19934,12 +20148,12 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 552,
+          "line": 585,
           "column": 47
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 555,
+          "line": 588,
           "column": 44
         }
       ]
@@ -19963,7 +20177,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 182,
+          "line": 184,
           "column": 55
         }
       ]
@@ -19977,7 +20191,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 51,
+          "line": 59,
           "column": 17
         }
       ]
@@ -20064,7 +20278,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 701,
+          "line": 693,
           "column": 92
         },
         {
@@ -20081,7 +20295,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 460,
+          "line": 493,
           "column": 47
         }
       ]
@@ -20107,7 +20321,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 212,
+          "line": 214,
           "column": 20
         }
       ]
@@ -20225,7 +20439,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 702,
+          "line": 694,
           "column": 76
         }
       ]
@@ -20374,7 +20588,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 640,
+          "line": 632,
           "column": 16
         }
       ]
@@ -20441,7 +20655,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1112,
+          "line": 1143,
           "column": 23
         }
       ]
@@ -20554,7 +20768,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1070,
+          "line": 1101,
           "column": 52
         }
       ]
@@ -20700,7 +20914,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 240,
+          "line": 243,
           "column": 20
         }
       ]
@@ -20824,7 +21038,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 536,
+          "line": 569,
           "column": 89
         }
       ]
@@ -20969,7 +21183,7 @@
         },
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 114,
+          "line": 116,
           "column": 22
         },
         {
@@ -21015,7 +21229,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 130,
+          "line": 132,
           "column": 17
         }
       ]
@@ -21065,7 +21279,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1186,
+          "line": 1217,
           "column": 24
         }
       ]
@@ -21128,7 +21342,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 578,
+          "line": 570,
           "column": 11
         }
       ]
@@ -21171,7 +21385,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 105,
+          "line": 107,
           "column": 20
         }
       ]
@@ -21200,7 +21414,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 572,
+          "line": 564,
           "column": 11
         }
       ]
@@ -21224,7 +21438,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 697,
+          "line": 689,
           "column": 20
         }
       ]
@@ -21260,7 +21474,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 195,
+          "line": 196,
           "column": 29
         }
       ]
@@ -21376,8 +21590,8 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 74,
-          "column": 11
+          "line": 280,
+          "column": 15
         }
       ]
     },
@@ -21412,7 +21626,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 205,
+          "line": 207,
           "column": 31
         }
       ]
@@ -21480,7 +21694,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 118,
+          "line": 120,
           "column": 9
         }
       ]
@@ -21576,7 +21790,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 711,
+          "line": 703,
           "column": 16
         }
       ]
@@ -21641,7 +21855,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 845,
+          "line": 837,
           "column": 26
         }
       ]
@@ -21946,7 +22160,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 552,
+          "line": 585,
           "column": 29
         }
       ]
@@ -21975,7 +22189,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 536,
+          "line": 569,
           "column": 1055
         },
         {
@@ -22425,7 +22639,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 549,
+          "line": 582,
           "column": 29
         }
       ]
@@ -22504,7 +22718,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 217,
+          "line": 218,
           "column": 48
         }
       ]
@@ -22516,7 +22730,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 179,
+          "line": 182,
           "column": 15
         }
       ]
@@ -22531,7 +22745,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 244,
+          "line": 247,
           "column": 20
         }
       ]
@@ -22632,7 +22846,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 842,
+          "line": 834,
           "column": 25
         }
       ]
@@ -22735,8 +22949,8 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 302,
-          "column": 76
+          "line": 325,
+          "column": 78
         }
       ]
     },
@@ -22883,7 +23097,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1059,
+          "line": 1090,
           "column": 22
         }
       ]
@@ -23173,7 +23387,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 152,
+          "line": 154,
           "column": 5
         }
       ]
@@ -23500,7 +23714,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 93,
+          "line": 95,
           "column": 16
         }
       ]
@@ -23512,7 +23726,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1123,
+          "line": 1154,
           "column": 25
         }
       ]
@@ -23572,7 +23786,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 378,
+          "line": 411,
           "column": 79
         }
       ]
@@ -23702,7 +23916,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 126,
+          "line": 128,
           "column": 20
         }
       ]
@@ -23726,12 +23940,12 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 226,
+          "line": 229,
           "column": 24
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 234,
+          "line": 237,
           "column": 24
         }
       ]
@@ -23755,7 +23969,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 225,
+          "line": 243,
           "column": 23
         }
       ]
@@ -23815,7 +24029,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 216,
+          "line": 218,
           "column": 14
         }
       ]
@@ -23839,7 +24053,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 762,
+          "line": 754,
           "column": 18
         }
       ]
@@ -23863,7 +24077,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 754,
+          "line": 746,
           "column": 112
         }
       ]
@@ -24177,7 +24391,7 @@
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 87,
+          "line": 88,
           "column": 63
         },
         {
@@ -24304,7 +24518,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 231,
+          "line": 233,
           "column": 13
         }
       ]
@@ -24608,7 +24822,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 813,
+          "line": 805,
           "column": 47
         }
       ]
@@ -24649,6 +24863,18 @@
         }
       ]
     },
+    "ebd470a91c1f9467": {
+      "source": "已与 GitHub Latest 校验一致，安装包开启签名保护。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 205,
+          "column": 11
+        }
+      ]
+    },
     "ebfa226fa620b5c0": {
       "source": "每端最近 200 条",
       "kind": "text",
@@ -24682,7 +24908,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1155,
+          "line": 1186,
           "column": 20
         }
       ]
@@ -24710,6 +24936,18 @@
           "file": "features/settings/ExternalUsageSettingsCard.tsx",
           "line": 291,
           "column": 22
+        }
+      ]
+    },
+    "ec99e5c45d648fd6": {
+      "source": "更新失败",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 180,
+          "column": 70
         }
       ]
     },
@@ -24746,7 +24984,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 617,
+          "line": 609,
           "column": 26
         },
         {
@@ -24763,7 +25001,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 692,
+          "line": 684,
           "column": 22
         }
       ]
@@ -24797,7 +25035,7 @@
         },
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 121,
+          "line": 123,
           "column": 53
         }
       ]
@@ -24914,7 +25152,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 607,
+          "line": 640,
           "column": 78
         }
       ]
@@ -25172,6 +25410,18 @@
         }
       ]
     },
+    "f2b4ff4176f918ca": {
+      "source": "重试检查",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 306,
+          "column": 25
+        }
+      ]
+    },
     "f2e367fbb3adb19f": {
       "source": "安装命令已自动复制。点击「打开终端」，命令会自动执行并弹出 UAC 授权窗口，选「是」即可；装好后本页会自动刷新。",
       "kind": "text",
@@ -25232,7 +25482,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 238,
+          "line": 256,
           "column": 15
         }
       ]
@@ -25295,17 +25545,17 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 139,
+          "line": 140,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 140,
+          "line": 141,
           "column": 34
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 140,
+          "line": 141,
           "column": 70
         },
         {
@@ -25363,7 +25613,7 @@
       "refs": [
         {
           "file": "features/home/overview/ModelUsageList.tsx",
-          "line": 52,
+          "line": 60,
           "column": 17
         }
       ]
@@ -25587,7 +25837,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 212,
+          "line": 214,
           "column": 33
         }
       ]
@@ -25628,7 +25878,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 120,
+          "line": 122,
           "column": 11
         }
       ]
@@ -25645,7 +25895,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 173,
+          "line": 174,
           "column": 14
         },
         {
@@ -25662,7 +25912,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 839,
+          "line": 831,
           "column": 38
         },
         {
@@ -25994,6 +26244,11 @@
           "file": "features/plugins/PluginManagementPage.tsx",
           "line": 449,
           "column": 76
+        },
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 255,
+          "column": 25
         }
       ]
     },
@@ -26004,7 +26259,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 455,
+          "line": 488,
           "column": 18
         }
       ]
@@ -26023,6 +26278,16 @@
           "file": "features/plugins/PluginManagementPage.tsx",
           "line": 242,
           "column": 21
+        },
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 170,
+          "column": 73
+        },
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 300,
+          "column": 19
         }
       ]
     },
@@ -26047,7 +26312,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 119,
+          "line": 121,
           "column": 22
         }
       ]
@@ -26127,7 +26392,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 136,
+          "line": 138,
           "column": 7
         }
       ]
@@ -26201,7 +26466,7 @@
       "refs": [
         {
           "file": "features/home/metrics/HomeMetrics.tsx",
-          "line": 161,
+          "line": 163,
           "column": 5
         }
       ]
@@ -26213,7 +26478,7 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 216,
+          "line": 219,
           "column": 16
         },
         {
@@ -26295,7 +26560,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
+          "line": 565,
           "column": 17
         }
       ]
@@ -26336,12 +26601,12 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 813,
+          "line": 805,
           "column": 32
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 116,
+          "line": 117,
           "column": 14
         },
         {
@@ -26380,7 +26645,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 187,
+          "line": 188,
           "column": 14
         },
         {
@@ -26447,12 +26712,12 @@
       "refs": [
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 199,
+          "line": 202,
           "column": 24
         },
         {
           "file": "features/cursor/CommitSettingsCard.tsx",
-          "line": 249,
+          "line": 252,
           "column": 38
         },
         {
@@ -26462,7 +26727,7 @@
         },
         {
           "file": "features/settings/CompactionSettingsCard.tsx",
-          "line": 237,
+          "line": 241,
           "column": 112
         },
         {
@@ -26477,7 +26742,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 966,
+          "line": 997,
           "column": 31
         },
         {
@@ -26499,7 +26764,7 @@
       "refs": [
         {
           "file": "features/settings/pricing/VendorPricingGroup.tsx",
-          "line": 162,
+          "line": 164,
           "column": 26
         }
       ]

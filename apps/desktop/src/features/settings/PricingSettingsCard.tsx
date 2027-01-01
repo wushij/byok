@@ -840,6 +840,37 @@ export function PricingSettingsCard() {
     }
   };
 
+  const applyZeroPrice = async (item: PricingListItem) => {
+    try {
+      setSaving(true);
+      const zero = {
+        input_per_million: 0,
+        output_per_million: 0,
+        cache_read_per_million: 0,
+        cache_write_per_million: 0,
+      };
+      const zeroBook = { fixed: { ...zero }, peak: { ...zero }, off_peak: { ...zero } };
+      const next: ModelTokenPricing = {
+        mode: "fixed",
+        cny: { fixed: { ...zero }, peak: { ...zero }, off_peak: { ...zero } },
+        usd: zeroBook,
+        schedule: clonePeakSchedule(DEFAULT_PEAK_SCHEDULE),
+        source: "manual",
+        locked: true,
+      };
+      if (await appStore.updatePricingSettings(item.name, next)) {
+        await cleanupLegacyKeys(item.legacyKeys);
+        message(t("已将 {name} 设为 0 并锁定", { name: item.name }));
+      } else {
+        message.error(appStore.getSnapshot().error ?? t("保存失败"));
+      }
+    } catch (cause) {
+      message.error(cause);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveEditor = async () => {
     if (!editor) return;
     const targetName = editor.modelName.trim();
@@ -1233,6 +1264,7 @@ export function PricingSettingsCard() {
                       onToggle={() => toggleGroup(group)}
                       onApplyGroupPresets={targets => void applyBatchPresets(targets)}
                       onApplyPreset={target => void applySinglePreset(target)}
+                      onSetZero={target => void applyZeroPrice(target)}
                       onEdit={openEditModal}
                       onRemove={setRemoveTarget}
                     />

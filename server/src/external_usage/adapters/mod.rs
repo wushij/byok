@@ -69,7 +69,10 @@ pub fn probe_source(source: &str, home: &Path, local_app: Option<&Path>) -> (boo
         "codex" => {
             let a = home.join(".codex").join("sessions");
             let b = home.join(".codex").join("archived_sessions");
-            let n = count_ext(&a, "jsonl", 6) + count_ext(&b, "jsonl", 6);
+            let n = count_ext(&a, "jsonl", 6)
+                + count_ext(&a, "zst", 6)
+                + count_ext(&b, "jsonl", 6)
+                + count_ext(&b, "zst", 6);
             (a.exists() || b.exists(), n, "~/.codex/sessions".into())
         }
         "opencode" => {

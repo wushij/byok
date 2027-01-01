@@ -1,10 +1,12 @@
 @use "../../styles/typography" as type;
 
 .root {
+  box-sizing: border-box;
   position: fixed;
   z-index: 15000;
-  max-width: 420px;
+  max-width: min(420px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 8px 12px;
   color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
@@ -16,11 +18,15 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 
-  scrollbar-width: thin;
-  scrollbar-color: var(--vscode-scrollbarSlider-background, rgba(0, 0, 0, 0.25)) transparent;
+  /* 仅在不支持 ::-webkit-scrollbar 的内核回退标准属性，避免 Chromium 121+/WebView2 忽略按钮隐藏规则并显示原生小三角。 */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--vscode-scrollbarSlider-background, rgba(0, 0, 0, 0.25)) transparent;
+  }
 
   &::-webkit-scrollbar {
-    width: 8px;
+    width: 6px;
+    height: 6px;
   }
 
   &::-webkit-scrollbar-track {

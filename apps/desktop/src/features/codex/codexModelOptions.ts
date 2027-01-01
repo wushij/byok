@@ -1,6 +1,6 @@
 import type { Model, PluginModelDescriptor } from "../../shared/api";
 import type { ModelSelectOption } from "../../shared/ui/ModelSelect";
-import { claudeIcon, openAiIcon } from "../../shared/ui/icons";
+import { resolveModelVendorIcon } from "../../shared/utils/modelFamilyIcon";
 import { modelProviderName } from "../../shared/utils/modelProvider";
 
 export const CODEX_MIN_CONTEXT_WINDOW = 4_096;
@@ -41,11 +41,13 @@ export interface CodexModelAvailability {
 }
 
 function builtInOption(model: Model): ModelSelectOption {
+  const vendor = resolveModelVendorIcon(model);
   return {
     value: model.model_hash,
     label: model.display_name || model.model_id,
     group: modelProviderName(model),
-    icon: model.type === "anthropic" ? claudeIcon : openAiIcon,
+    icon: vendor.icon,
+    iconSrc: vendor.src,
   };
 }
 

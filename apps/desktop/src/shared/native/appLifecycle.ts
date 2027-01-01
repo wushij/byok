@@ -1,5 +1,5 @@
 import { getVersion, setDockVisibility } from "@tauri-apps/api/app";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { api, type DesktopSettings } from "../api";
 import { desktopPlatform } from "./platform";
@@ -30,6 +30,16 @@ export async function readDesktopSettings(): Promise<DesktopSettings> {
 
 export async function writeSilentStart(silentStart: boolean): Promise<void> {
   await api.setDesktopSettings({ silent_start: silentStart });
+}
+
+/** Windows 启动安装器前通知桌面壳取消空闲回收、写入优雅退出标记并刷新日志队列。 */
+export async function prepareUpdaterExit(): Promise<void> {
+  await invoke("prepare_updater_exit");
+}
+
+/** 安装器未成功启动、进程未退出时撤销优雅退出标记，保留强杀兜底清理。 */
+export async function clearUpdaterExit(): Promise<void> {
+  await invoke("clear_updater_exit");
 }
 
 export async function writeDockIconVisibility(visible: boolean): Promise<void> {

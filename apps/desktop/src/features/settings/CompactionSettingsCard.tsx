@@ -6,7 +6,7 @@ import { FormField, TextInput } from "../../shared/ui/FormControls";
 import { ModelSelect, type ModelSelectOption } from "../../shared/ui/ModelSelect";
 import { Switch } from "../../shared/ui/Switch";
 import { TitledCard } from "../../shared/ui/TitledCard";
-import { claudeIcon, openAiIcon } from "../../shared/ui/icons";
+import { resolveModelVendorIcon } from "../../shared/utils/modelFamilyIcon";
 import { modelProviderName } from "../../shared/utils/modelProvider";
 import { loadWhenVisible } from "../../shared/utils/visibleLoad";
 import { loadCompactionSettings } from "./settingsLoaders";
@@ -100,12 +100,16 @@ export function compactionSettingsFromDraft(draft: CompactionDraft): CompactionS
  */
 export function compactionModelOptions(models: Model[], savedHash: string): ModelSelectOption[] {
   const options: ModelSelectOption[] = [{ value: "", label: t("跟随会话模型"), group: t("摘要模型") }];
-  options.push(...models.map(model => ({
-    value: model.model_hash,
-    label: model.display_name || model.model_id,
-    group: modelProviderName(model),
-    icon: model.type === "anthropic" ? claudeIcon : openAiIcon,
-  })));
+  options.push(...models.map((model) => {
+    const vendor = resolveModelVendorIcon(model);
+    return {
+      value: model.model_hash,
+      label: model.display_name || model.model_id,
+      group: modelProviderName(model),
+      icon: vendor.icon,
+      iconSrc: vendor.src,
+    };
+  }));
   const hash = savedHash.trim();
   if (hash && !models.some(model => model.model_hash === hash)) {
     options.push({ value: hash, label: t("{hash}（已删除，将回退到会话模型）", { hash }), group: t("已删除的摘要模型") });

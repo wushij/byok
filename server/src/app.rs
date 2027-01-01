@@ -253,6 +253,8 @@ impl App {
             tokio::time::sleep(STORAGE_MAINTENANCE_STARTUP_GRACE).await;
             let mut interval = tokio::time::interval(Duration::from_secs(60));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut last_shrink_at = std::time::Instant::now();
+            const SHRINK_MEMORY_INTERVAL: Duration = Duration::from_secs(5 * 60);
             loop {
                 tokio::select! {
                     _ = interval.tick() => {}
@@ -260,6 +262,11 @@ impl App {
                 }
                 if let Err(error) = registry.maintain_storage_if_idle().await {
                     tracing::warn!(%error, "storage maintenance failed; retained data for retry");
+                }
+                // 低频仅回收维护连接页缓存，避免每分钟冲掉前台热查询缓存。
+                if last_shrink_at.elapsed() >= SHRINK_MEMORY_INTERVAL {
+                    registry.store().shrink_memory(false).await;
+                    last_shrink_at = std::time::Instant::now();
                 }
                 // 日志清理与数据库无关，放在同一拍里：跟着维护循环走就不会出现"谁忘了调"。
                 match crate::diagnostics::prune_logs() {

@@ -25,15 +25,56 @@ pub fn mark_graceful_exit() {
     let Some(owner) = crate::instance::read_owner(&directory) else {
         return;
     };
-    let payload = serde_json::json!({
-        "pid": owner.pid,
-        "started_at_ms": owner.started_at_ms,
-    });
-    if let Err(error) = std::fs::write(directory.join(GRACEFUL_EXIT_FILE), payload.to_string()) {
+    if let Err(error) = mark_graceful_exit_in(&directory, &owner) {
         tracing::warn!(
             %error,
             "failed to record a graceful exit; the cleanup helper may undo the local takeover"
         );
+    }
+}
+
+/// 在安装器启动失败、进程并未退出时撤销本实例写入的优雅退出标记。
+///
+/// 仅删除归属当前实例的标记，避免误删其他实例留下的记录；撤销后若后续真的遭遇
+/// 强杀，收尾助手仍会照常兜底清理接管痕迹。
+pub fn clear_graceful_exit() {
+    let Ok(directory) = crate::config::managed_data_dir() else {
+        return;
+    };
+    let Some(owner) = crate::instance::read_owner(&directory) else {
+        return;
+    };
+    clear_graceful_exit_in(&directory, &owner);
+}
+
+fn mark_graceful_exit_in(directory: &Path, owner: &Owner) -> std::io::Result<()> {
+    let payload = serde_json::json!({
+        "pid": owner.pid,
+        "started_at_ms": owner.started_at_ms,
+    });
+    std::fs::write(directory.join(GRACEFUL_EXIT_FILE), payload.to_string())
+}
+
+fn graceful_exit_matches(raw: &[u8], owner: &Owner) -> bool {
+    serde_json::from_slice::<serde_json::Value>(raw)
+        .ok()
+        .and_then(|value| {
+            let pid = value.get("pid")?.as_u64()? as u32;
+            let started_at_ms = value
+                .get("started_at_ms")
+                .and_then(serde_json::Value::as_i64);
+            Some(Owner { pid, started_at_ms }).filter(|recorded| recorded.is_same_process(owner))
+        })
+        .is_some()
+}
+
+fn clear_graceful_exit_in(directory: &Path, owner: &Owner) {
+    let path = directory.join(GRACEFUL_EXIT_FILE);
+    let Ok(raw) = std::fs::read(&path) else {
+        return;
+    };
+    if graceful_exit_matches(&raw, owner) {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -43,15 +84,7 @@ fn take_graceful_exit(directory: &Path, owner: &Owner) -> bool {
     let path = directory.join(GRACEFUL_EXIT_FILE);
     let matched = std::fs::read(&path)
         .ok()
-        .and_then(|raw| serde_json::from_slice::<serde_json::Value>(&raw).ok())
-        .and_then(|value| {
-            let pid = value.get("pid")?.as_u64()? as u32;
-            let started_at_ms = value
-                .get("started_at_ms")
-                .and_then(serde_json::Value::as_i64);
-            Some(Owner { pid, started_at_ms }).filter(|recorded| recorded.is_same_process(owner))
-        })
-        .is_some();
+        .is_some_and(|raw| graceful_exit_matches(&raw, owner));
     let _ = std::fs::remove_file(path);
     matched
 }
@@ -444,6 +477,53 @@ mod tests {
             "端点仍归本机时，异常退出兜底必须收回"
         );
         assert!(!path.exists(), "首次接管写入的路由必须被清掉");
+    }
+
+    /// 安装器未启动时撤销本实例写入的优雅退出标记：助手必须恢复强杀兜底。
+    #[test]
+    fn clearing_the_graceful_exit_marker_restores_forced_exit_cleanup() {
+        let directory = tempfile::tempdir().unwrap();
+        let owner = Owner {
+            pid: 4242,
+            started_at_ms: Some(1_700_000_000_000),
+        };
+        mark_graceful_exit_in(directory.path(), &owner).unwrap();
+        assert!(directory.path().join(GRACEFUL_EXIT_FILE).exists());
+
+        clear_graceful_exit_in(directory.path(), &owner);
+        assert!(
+            !directory.path().join(GRACEFUL_EXIT_FILE).exists(),
+            "归属本实例的标记必须被撤销"
+        );
+        assert!(
+            !take_graceful_exit(directory.path(), &owner),
+            "撤销后收尾助手不能再把退出当作优雅退出"
+        );
+    }
+
+    /// 撤销优雅退出标记时不能误删其他实例（或 PID 复用前新实例）写下的记录。
+    #[test]
+    fn clearing_the_graceful_exit_marker_ignores_another_instance() {
+        let directory = tempfile::tempdir().unwrap();
+        let other = Owner {
+            pid: 9001,
+            started_at_ms: Some(1_700_000_000_123),
+        };
+        let current = Owner {
+            pid: 9001,
+            started_at_ms: Some(1_700_000_009_999),
+        };
+        mark_graceful_exit_in(directory.path(), &other).unwrap();
+
+        clear_graceful_exit_in(directory.path(), &current);
+        assert!(
+            directory.path().join(GRACEFUL_EXIT_FILE).exists(),
+            "启动时刻不同的标记归属其他实例，不能误删"
+        );
+        assert!(
+            take_graceful_exit(directory.path(), &other),
+            "原有实例的标记应保持有效"
+        );
     }
 
     /// 往设置表里写一份"Codex 网关已启用、home 在临时目录"的记录：助手就是从这里

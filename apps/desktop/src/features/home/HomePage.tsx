@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useKeepAliveContext } from "keepalive-for-react";
 import { Clock3, SlidersHorizontal } from "lucide-react";
 import { api, pluginText, type ExternalUsageStatus, type LlmCall, type Overview, type OverviewTokenUsageBucket } from "../../shared/api";
 import { CurrencySwitch, useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
@@ -31,7 +30,8 @@ import { useUsageLogRecorded } from "../../shared/utils/usageEvents";
 import { PageTitle } from "../../shared/ui/PageTitle";
 import { Button } from "../../shared/ui/Button";
 import { TitledCard } from "../../shared/ui/TitledCard";
-import { claudeIcon, flatColorOrganizationIcon, openAiIcon } from "../../shared/ui/icons";
+import { flatColorOrganizationIcon } from "../../shared/ui/icons";
+import { resolveModelVendorIcon } from "../../shared/utils/modelFamilyIcon";
 import { useI18n } from "../../i18n/store";
 import styles from "./HomePage.module.scss";
 
@@ -135,19 +135,7 @@ export function HomePage() {
   const [pricingSourceKey, setPricingSourceKey] = useState<string | null>(null);
   const [pricingFailure, setPricingFailure] = useState<"range" | "read" | null>(null);
   const pricingKeyRef = useRef<string | null>(null);
-  // 概览的默认范围不是持久化偏好：每次从其它页面切回来都重新从「今日」开始。
-  // 页面被 keepalive 缓存，仅靠 useState 初值只在进程启动时生效，所以盯住 active 的上升沿。
-  const { active } = useKeepAliveContext();
-  const wasActive = useRef(active);
-  useEffect(() => {
-    if (active && !wasActive.current) {
-      setPreset("today");
-      setQuick(null);
-      setCustomRange(null);
-      setCustomOpen(false);
-    }
-    wasActive.current = active;
-  }, [active]);
+  // 进程首次启动默认「今日」；页面被 keepalive 缓存，从其它页面切回来时保留用户已选的时间范围与 Agent 来源筛选。
   const selectedRange = preset === "custom" ? customRange : presetRange(preset);
 
   useEffect(() => {
@@ -524,12 +512,16 @@ export function HomePage() {
     setRefreshVersion((version) => version + 1);
   };
   const modelOptions = useMemo(() => [
-    ...models.map((model) => ({
-      value: model.model_hash,
-      label: model.display_name,
-      group: modelProviderName(model),
-      icon: model.type === "anthropic" ? claudeIcon : openAiIcon,
-    })),
+    ...models.map((model) => {
+      const vendor = resolveModelVendorIcon(model);
+      return {
+        value: model.model_hash,
+        label: model.display_name,
+        group: modelProviderName(model),
+        icon: vendor.icon,
+        iconSrc: vendor.src,
+      };
+    }),
     ...plugins.flatMap((plugin) => plugin.providers.flatMap((provider) =>
       provider.configured ? provider.models.filter((model) => model.enabled).map((model) => ({
         value: model.id,

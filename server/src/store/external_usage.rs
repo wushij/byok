@@ -13,6 +13,8 @@ use super::Store;
 
 pub const HOUR_MS: i64 = 3_600_000;
 const SHADOW_WINDOW_MS: i64 = 60_000;
+/// 预取候选 BYOK 调用时的最大回溯窗口（10 分钟），兜住长流式/慢首字请求的结束时间偏移。
+const SHADOW_LOOKBACK_MS: i64 = 600_000;
 
 #[derive(Clone, Debug)]
 pub struct NewExternalUsageRow {
@@ -1518,6 +1520,7 @@ struct ShadowCandidate {
     call_id: String,
     model_lower: String,
     created_at_ms: i64,
+    duration_ms: i64,
 }
 
 type ShadowKey = (&'static str, i64, i64, i64, i64);
@@ -1545,7 +1548,7 @@ async fn prefetch_shadow_candidates(
         let Some(client) = shadow_client_for_source(&row.source) else {
             continue;
         };
-        let lo = row.created_at_ms.saturating_sub(SHADOW_WINDOW_MS);
+        let lo = row.created_at_ms.saturating_sub(SHADOW_LOOKBACK_MS);
         let hi = row.created_at_ms.saturating_add(SHADOW_WINDOW_MS);
         ranges
             .entry(client)
@@ -1559,7 +1562,7 @@ async fn prefetch_shadow_candidates(
     let mut index = HashMap::<ShadowKey, Vec<ShadowCandidate>>::new();
     for (client, (min_ts, max_ts)) in ranges {
         let found = sqlx::query(
-            "SELECT call_id, model_id, created_at_ms, \
+            "SELECT call_id, model_id, created_at_ms, COALESCE(duration_ms, 0) AS duration_ms, \
              COALESCE(output_tokens, 0) AS output_tokens, \
              COALESCE(cache_read_tokens, 0) AS cache_read_tokens, \
              COALESCE(cache_write_tokens, 0) AS cache_write_tokens, \
@@ -1569,7 +1572,7 @@ async fn prefetch_shadow_candidates(
              END AS fresh_input_tokens \
              FROM llm_calls \
              WHERE client_source = ? \
-               AND route = 'local_byok' \
+               AND route IN ('local_byok', 'official') \
                AND status != 'running' \
                AND created_at_ms BETWEEN ? AND ? \
                AND NOT EXISTS ( \
@@ -1586,6 +1589,7 @@ async fn prefetch_shadow_candidates(
             let call_id: String = r.try_get("call_id")?;
             let model_id: String = r.try_get("model_id")?;
             let created_at_ms: i64 = r.try_get("created_at_ms")?;
+            let duration_ms: i64 = r.try_get::<i64, _>("duration_ms")?.max(0);
             let fresh_input: i64 = r.try_get("fresh_input_tokens")?;
             let output: i64 = r.try_get("output_tokens")?;
             let cache_read: i64 = r.try_get("cache_read_tokens")?;
@@ -1597,6 +1601,7 @@ async fn prefetch_shadow_candidates(
                     call_id,
                     model_lower: model_id.trim().to_ascii_lowercase(),
                     created_at_ms,
+                    duration_ms,
                 });
         }
     }
@@ -1628,9 +1633,23 @@ fn match_shadowing_byok_call(
     let best = candidates
         .iter()
         .filter(|c| !used_shadow_calls.contains(&c.call_id))
-        .filter(|c| c.created_at_ms.abs_diff(row.created_at_ms) <= SHADOW_WINDOW_MS as u64)
+        .filter(|c| {
+            // `llm_calls.created_at_ms` 为请求开始时间，外部日志常为响应结束时间；
+            // 按 `[start - 60s, start + duration + 60s]` 窗口匹配，兼容慢请求且不误杀窗口外记录。
+            let min_ok = c.created_at_ms.saturating_sub(SHADOW_WINDOW_MS);
+            let max_ok = c
+                .created_at_ms
+                .saturating_add(c.duration_ms.clamp(0, SHADOW_LOOKBACK_MS))
+                .saturating_add(SHADOW_WINDOW_MS);
+            row.created_at_ms >= min_ok && row.created_at_ms <= max_ok
+        })
         .filter(|c| models_compatible_for_shadow(&row.model_id, &c.model_lower))
-        .min_by_key(|c| c.created_at_ms.abs_diff(row.created_at_ms))?;
+        .min_by_key(|c| {
+            // 按预计结束时间 `start + duration` 对齐外部日志时间戳，避免慢请求与同五元组短重试错配。
+            c.created_at_ms
+                .saturating_add(c.duration_ms.clamp(0, SHADOW_LOOKBACK_MS))
+                .abs_diff(row.created_at_ms)
+        })?;
     used_shadow_calls.insert(best.call_id.clone());
     Some(best.call_id.clone())
 }
@@ -2241,5 +2260,101 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(byok_all.total, 2);
+    }
+
+    #[tokio::test]
+    async fn shadows_official_route_and_long_duration_calls() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", dir.path().join("shadow_ext.db").display());
+        let store = Store::connect(&url).await.unwrap();
+        let base_ts = 1_798_000_000_000_i64;
+
+        // 1. Codex official 透传（如 codex-auto-review）应消影对应外部日志，杜绝双算
+        sqlx::query(
+            "INSERT INTO llm_calls(call_id, run_id, conversation_id, provider_call_index, \
+             client_source, route, request_type, provider_type, provider_url, request_url, \
+             model_id, display_name, status, created_at_ms, duration_ms, input_tokens, output_tokens, \
+             cache_read_tokens, cache_write_tokens, message_count, tool_count, detailed, \
+             purpose) VALUES ('off-1', 'r1', 'c1', 1, 'codex', 'official', 'responses', \
+             'openai', 'https://chatgpt.com', 'https://chatgpt.com/backend-api/codex/responses', \
+             'codex-auto-review', 'codex-auto-review', 'completed', ?, 2000, 1200, 50, 1000, 0, 1, 0, 0, 'chat')",
+        )
+        .bind(base_ts)
+        .execute(store.pool())
+        .await
+        .unwrap();
+
+        // 2. 耗时 95s 的慢请求：外部日志完成时间落在 start + 98s（> 60s），仍应消影
+        sqlx::query(
+            "INSERT INTO llm_calls(call_id, run_id, conversation_id, provider_call_index, \
+             client_source, route, request_type, provider_type, provider_url, request_url, \
+             model_id, display_name, status, created_at_ms, duration_ms, input_tokens, output_tokens, \
+             cache_read_tokens, cache_write_tokens, message_count, tool_count, detailed, \
+             purpose) VALUES ('slow-1', 'r2', 'c2', 1, 'codex', 'local_byok', 'responses', \
+             'openai', 'https://api.example.com', 'https://api.example.com/v1/responses', \
+             'global:deepseek-v4.1-flash', 'global:deepseek-v4.1-flash', 'completed', ?, 95000, 1500, 80, 1200, 0, 1, 0, 0, 'chat')",
+        )
+        .bind(base_ts)
+        .execute(store.pool())
+        .await
+        .unwrap();
+
+        let mut ext_off = sample_row("e-off", "sem-off", "codex", base_ts + 4_000, 200, 50, 1000);
+        ext_off.model_id = "codex-auto-review".into();
+        let mut ext_slow = sample_row(
+            "e-slow",
+            "sem-slow",
+            "codex",
+            base_ts + 98_000,
+            300,
+            80,
+            1200,
+        );
+        ext_slow.model_id = "global:deepseek-v4.1-flash".into();
+
+        let written = store
+            .commit_external_usage_batch(
+                "/tmp/shadow.jsonl",
+                false,
+                &[ext_off, ext_slow],
+                &sample_cursor("/tmp/shadow.jsonl", "codex"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(written.shadowed, 2);
+    }
+
+    #[test]
+    fn shadow_match_prefers_closest_estimated_end_time() {
+        let base_ts = 1_798_000_000_000_i64;
+        let key: ShadowKey = ("codex", 300, 80, 1200, 0);
+        let mut index = HashMap::new();
+        index.insert(
+            key,
+            vec![
+                // 慢请求：start=T, duration=95s -> 预计结束 T+95s
+                ShadowCandidate {
+                    call_id: "slow-call".into(),
+                    model_lower: "gpt-6-luna".into(),
+                    created_at_ms: base_ts,
+                    duration_ms: 95_000,
+                },
+                // 恰好在 T+94s 启动但耗时仅 1s 的另一笔请求 -> 预计结束 T+95s；测试外部日志在 T+98s（更靠近前者 T+95s 对比 T+94s 短请求）
+                ShadowCandidate {
+                    call_id: "short-call".into(),
+                    model_lower: "gpt-6-luna".into(),
+                    created_at_ms: base_ts + 92_000,
+                    duration_ms: 1_000,
+                },
+            ],
+        );
+        let mut row = sample_row("e-1", "s-1", "codex", base_ts + 95_500, 300, 80, 1200);
+        row.model_id = "gpt-6-luna".into();
+        let mut used = HashSet::new();
+        // 慢请求预计结束 T+95s（距日志 0.5s），短请求预计结束 T+93s（距日志 2.5s），应精准命中慢请求。
+        assert_eq!(
+            match_shadowing_byok_call(&index, &row, &mut used).as_deref(),
+            Some("slow-call")
+        );
     }
 }

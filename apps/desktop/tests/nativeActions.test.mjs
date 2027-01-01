@@ -14,3 +14,14 @@ test("CA installation invokes only the application's fixed native capability", a
     { command: "open_cursor_ca_install_terminal", args: {} },
   ]);
 });
+
+test("updater exit guard invokes only the fixed native lifecycle commands", async () => {
+  const { prepareUpdaterExit, clearUpdaterExit } = await loader.load("/src/shared/native/appLifecycle.ts");
+  const before = browser.tauriInvocations.length;
+  await prepareUpdaterExit();
+  await clearUpdaterExit();
+  assert.deepEqual(browser.tauriInvocations.slice(before), [
+    { command: "prepare_updater_exit", args: {} },
+    { command: "clear_updater_exit", args: {} },
+  ]);
+});

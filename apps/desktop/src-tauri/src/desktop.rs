@@ -34,6 +34,8 @@ pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 const AUTOSTART_ARG: &str = "--autostart";
 /// 收尾助手的启动参数：见 `cursor_server::local_app::cleanup_after_exit`。
 const EXIT_CLEANUP_ARG: &str = "--cleanup-after-exit";
+/// 主窗口隐藏到托盘后延迟释放 WebView 的空闲时长（期间重开秒开，超时释放界面内存）。
+const HIDDEN_WEBVIEW_RECLAIM_DELAY: std::time::Duration = std::time::Duration::from_secs(120);
 /// setup 失败时的退出码。不是 0：脚本与系统事件日志要能看出这次启动没成功。
 const SETUP_FAILURE_EXIT_CODE: i32 = 1;
 
@@ -62,6 +64,100 @@ fn classify_exit_request(code: Option<i32>) -> ExitRequest {
 /// setup 的错误类型：与 tauri `SetupHook` 的签名一致。
 type SetupError = Box<dyn Error>;
 
+#[derive(Default)]
+struct WindowReclaimState {
+    generation: u64,
+    timer: Option<JoinHandle<()>>,
+}
+
+/// 主窗口销毁前记住的几何状态（物理像素），重建时还原位置、大小与最大化状态。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SavedWindowGeometry {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    maximized: bool,
+}
+
+/// 只有在世代号未变、未开始退出且窗口确实仍处于隐藏态时才销毁 WebView。
+fn should_reclaim_window(
+    current_gen: u64,
+    expected_gen: u64,
+    exiting: bool,
+    visible: bool,
+) -> bool {
+    current_gen == expected_gen && !exiting && !visible
+}
+
+/// 与前端 `apps/desktop/src/shared/theme/theme.ts` 的 `THEME_META` 保持一致，避免暗色模式重建闪白。
+fn window_background_color(theme: Option<&str>) -> Color {
+    match theme {
+        Some("midnight") => Color(6, 6, 8, 255),
+        Some("default-dark") => Color(9, 9, 13, 255),
+        _ => Color(249, 250, 251, 255),
+    }
+}
+
+/// 校验保存的窗口矩形是否与当前任一显示器工作区有足够交集（避免拔掉外接屏后窗口跑出屏幕外）。
+fn window_position_is_visible(
+    geometry: SavedWindowGeometry,
+    work_areas: &[(i32, i32, u32, u32)],
+) -> bool {
+    if work_areas.is_empty() {
+        return false;
+    }
+    let left = geometry.x as i64;
+    let top = geometry.y as i64;
+    let right = left + geometry.width as i64;
+    let bottom = top + geometry.height as i64;
+    work_areas.iter().any(|&(mx, my, mw, mh)| {
+        let m_left = mx as i64;
+        let m_top = my as i64;
+        let m_right = m_left + mw as i64;
+        let m_bottom = m_top + mh as i64;
+        let overlap_w = right.min(m_right) - left.max(m_left);
+        let overlap_h = bottom.min(m_bottom) - top.max(m_top);
+        overlap_w >= 80 && overlap_h >= 60
+    })
+}
+
+/// 采集主窗口当前的几何状态（须在 `hide()` 之前调用，避免隐藏后读到不可信几何）。
+fn capture_window_geometry(
+    window: &WebviewWindow,
+    previous: Option<SavedWindowGeometry>,
+) -> Option<SavedWindowGeometry> {
+    if window.is_minimized().unwrap_or(false) {
+        return previous;
+    }
+    let maximized = window.is_maximized().unwrap_or(false);
+    if maximized {
+        if let Some(mut saved) = previous {
+            saved.maximized = true;
+            return Some(saved);
+        }
+        return Some(SavedWindowGeometry {
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 0,
+            maximized: true,
+        });
+    }
+    let size = window.inner_size().ok()?;
+    let position = window.outer_position().ok()?;
+    if size.width < 200 || size.height < 200 {
+        return previous;
+    }
+    Some(SavedWindowGeometry {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+        maximized: false,
+    })
+}
+
 struct DesktopRuntime {
     shutdown: CancellationToken,
     server: Mutex<Option<JoinHandle<Result<()>>>>,
@@ -70,6 +166,14 @@ struct DesktopRuntime {
     finishing: AtomicBool,
     /// 这次退出最终交给操作系统的退出码（见 `DesktopRuntime::begin_exit`）。
     exit_code: AtomicI32,
+    /// 主窗口收起到托盘后的 WebView 空闲回收调度器（通过世代号避免误杀重开窗口）。
+    window_reclaim: Mutex<WindowReclaimState>,
+    /// 主窗口隐藏前记录的尺寸、位置与最大化状态，供空闲销毁后无感还原。
+    window_geometry: Mutex<Option<SavedWindowGeometry>>,
+    /// 最近一次已知的主题 ID，供主线程零阻塞设置重建窗口初始背景色。
+    last_theme: Mutex<Option<String>>,
+    /// 后端 SQLite 存储句柄（仅用于回收时异步读取最新主题与归还空闲页缓存）。
+    store: Option<cursor_server::store::Store>,
     /// 退出前把日志队列落盘（见 `LogFlush`）：tauri 结束时是 `process::exit`，
     /// 没人 drop `WorkerGuard`。
     log_flush: Arc<LogFlush>,
@@ -110,6 +214,170 @@ impl DesktopRuntime {
     fn finishing(&self) -> bool {
         self.finishing.load(Ordering::Acquire)
     }
+
+    /// 作废任何待执行的隐藏窗口回收定时器（打开/聚焦/退出前调用）。
+    fn cancel_window_reclaim(&self) {
+        let mut state = self
+            .window_reclaim
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        state.generation = state.generation.wrapping_add(1);
+        if let Some(timer) = state.timer.take() {
+            timer.abort();
+        }
+    }
+
+    /// 在应用内更新重启前统一准备：作废隐藏窗口回收、写入优雅退出标记并刷新日志队列。
+    ///
+    /// Windows 的 `tauri-plugin-updater` `install()` 会绕过 `RunEvent::ExitRequested`
+    /// 直接 `std::process::exit(0)`，因此需要同时暴露给重启事件分支与更新前命令。
+    fn prepare_for_restart(&self, reason: &'static str) {
+        tracing::info!(
+            reason,
+            "keeping user files and flushing logs before updater restart"
+        );
+        self.cancel_window_reclaim();
+        cursor_server::local_app::mark_graceful_exit();
+        self.log_flush.flush();
+    }
+
+    fn save_window_geometry(&self, window: &WebviewWindow) {
+        let mut slot = self
+            .window_geometry
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        *slot = capture_window_geometry(window, *slot);
+    }
+
+    fn saved_window_geometry(&self) -> Option<SavedWindowGeometry> {
+        *self
+            .window_geometry
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    fn window_background_color(&self) -> Color {
+        let theme = self
+            .last_theme
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        window_background_color(theme.as_deref())
+    }
+
+    fn set_last_theme(&self, theme: Option<String>) {
+        *self
+            .last_theme
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = theme;
+    }
+
+    /// 窗口隐藏到托盘后启动延迟回收：满 `delay` 仍隐藏且未退出时销毁主 WebView，
+    /// 仅保留托盘图标与 Rust 后台服务；后续点托盘图标由 `open_main_window` 自动重建。
+    fn schedule_window_reclaim(&self, app: &AppHandle, delay: std::time::Duration) {
+        if self.exiting.load(Ordering::Acquire) {
+            return;
+        }
+        let expected_gen = {
+            let mut state = self
+                .window_reclaim
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            state.generation = state.generation.wrapping_add(1);
+            if let Some(timer) = state.timer.take() {
+                timer.abort();
+            }
+            state.generation
+        };
+        let app_for_task = app.clone();
+        let task = tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(delay).await;
+            let Some(runtime) = app_for_task.try_state::<DesktopRuntime>() else {
+                return;
+            };
+            if !should_reclaim_window(
+                runtime
+                    .window_reclaim
+                    .lock()
+                    .unwrap_or_else(|poison| poison.into_inner())
+                    .generation,
+                expected_gen,
+                runtime.exiting.load(Ordering::Acquire),
+                false,
+            ) {
+                return;
+            }
+            // 提前在后台线程读好最新主题，主线程重建窗口时零阻塞应用背景色防闪白。
+            let store_for_shrink = runtime.store.clone();
+            if let Some(store) = store_for_shrink.as_ref() {
+                if let Ok(settings) = store.desktop_settings().await {
+                    runtime.set_last_theme(settings.theme);
+                }
+            }
+            let app_for_main = app_for_task.clone();
+            if let Err(error) = app_for_task.run_on_main_thread(move || {
+                let Some(runtime) = app_for_main.try_state::<DesktopRuntime>() else {
+                    return;
+                };
+                // 无论是否提前返回，只要世代号仍匹配都先清掉已完成任务的句柄。
+                let gen_matches = {
+                    let mut state = runtime
+                        .window_reclaim
+                        .lock()
+                        .unwrap_or_else(|poison| poison.into_inner());
+                    if state.generation == expected_gen {
+                        state.timer = None;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if !gen_matches || runtime.exiting.load(Ordering::Acquire) {
+                    return;
+                }
+                let Some(window) = app_for_main.get_webview_window(MAIN_WINDOW_LABEL) else {
+                    return;
+                };
+                let visible = window.is_visible().unwrap_or(true);
+                if !should_reclaim_window(
+                    expected_gen,
+                    expected_gen,
+                    runtime.exiting.load(Ordering::Acquire),
+                    visible,
+                ) {
+                    return;
+                }
+                match window.destroy() {
+                    Ok(()) => {
+                        tracing::info!(
+                            delay_secs = delay.as_secs(),
+                            "reclaimed hidden main WebView after idle timeout; backend stays in tray"
+                        );
+                        // 仅在 WebView 确认销毁后回收 SQLite 空闲页缓存，避免窗口可见时冲掉热缓存。
+                        if let Some(store) = store_for_shrink.clone() {
+                            tauri::async_runtime::spawn(async move {
+                                store.shrink_memory(true).await;
+                            });
+                        }
+                    }
+                    Err(error) => tracing::warn!(
+                        %error,
+                        "failed to reclaim hidden main WebView after idle timeout"
+                    ),
+                }
+            }) {
+                tracing::warn!(%error, "failed to dispatch hidden WebView reclaim to main thread");
+            }
+        });
+        let mut state = self
+            .window_reclaim
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if state.generation == expected_gen {
+            state.timer = Some(task);
+        } else {
+            task.abort();
+        }
+    }
 }
 
 /// 收尾结束：先把日志落盘，再带着第一次退出请求记下的码结束进程。
@@ -146,6 +414,27 @@ fn open_log_directory(app: AppHandle) -> std::result::Result<(), String> {
     app.opener()
         .open_path(directory.display().to_string(), None::<&str>)
         .map_err(|error| error.to_string())
+}
+
+/// Windows 应用内更新启动安装器前的保护命令。
+///
+/// `tauri-plugin-updater` 2.12.0 在 `commands::check()` 中新建 `updater_builder()`，
+/// 不会继承插件注册阶段的钩子；且 Windows 的 `install()` 拉起安装器后直接
+/// `std::process::exit(0)`，绕过 `RunEvent::ExitRequested`。若不先写优雅退出标记，
+/// 独立运行的 `--cleanup-after-exit` 助手会误判强杀并撤回本机代理接管。
+#[tauri::command]
+fn prepare_updater_exit(app: AppHandle) {
+    if let Some(runtime) = app.try_state::<DesktopRuntime>() {
+        runtime.prepare_for_restart("windows_updater_install");
+    } else {
+        cursor_server::local_app::mark_graceful_exit();
+    }
+}
+
+/// 当安装器未能启动、当前进程并未退出时撤销优雅退出标记，保留强杀兜底。
+#[tauri::command]
+fn clear_updater_exit() {
+    cursor_server::local_app::clear_graceful_exit();
 }
 
 #[tauri::command]
@@ -228,6 +517,8 @@ fn default_window_size(app: &AppHandle) -> (f64, f64) {
 fn create_main_window(
     app: &AppHandle,
     address: std::net::SocketAddr,
+    bg_color: Color,
+    saved_geometry: Option<SavedWindowGeometry>,
 ) -> tauri::Result<WebviewWindow> {
     let url = format!("http://{address}/__byok-api__/")
         .parse()
@@ -239,7 +530,7 @@ fn create_main_window(
         .inner_size(width, height)
         .min_inner_size(880.0, 600.0)
         .center()
-        .background_color(Color(249, 250, 251, 255))
+        .background_color(bg_color)
         .decorations(cfg!(target_os = "macos"))
         .shadow(true)
         .resizable(true)
@@ -251,7 +542,35 @@ fn create_main_window(
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true);
 
-    builder.build()
+    let window = builder.build()?;
+    if let Some(geometry) = saved_geometry {
+        let work_areas: Vec<(i32, i32, u32, u32)> = app
+            .available_monitors()
+            .ok()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|monitor| {
+                let area = monitor.work_area();
+                (
+                    area.position.x,
+                    area.position.y,
+                    area.size.width,
+                    area.size.height,
+                )
+            })
+            .collect();
+        if geometry.width >= 200
+            && geometry.height >= 200
+            && window_position_is_visible(geometry, &work_areas)
+        {
+            let _ = window.set_size(tauri::PhysicalSize::new(geometry.width, geometry.height));
+            let _ = window.set_position(tauri::PhysicalPosition::new(geometry.x, geometry.y));
+        }
+        if geometry.maximized {
+            let _ = window.maximize();
+        }
+    }
+    Ok(window)
 }
 
 fn is_allowed_window_navigation(nav_url: &tauri::Url, port: u16) -> bool {
@@ -267,8 +586,11 @@ fn is_allowed_window_navigation(nav_url: &tauri::Url, port: u16) -> bool {
     host_ok && nav_url.path().starts_with("/__byok-api__/")
 }
 
-/// 按需打开主窗口：首次需要界面时创建；之后关闭按钮只隐藏窗口，页面状态保留。
+/// 按需打开主窗口：隐藏期间秒开；若 WebView 已因托盘空闲被回收，则按当前地址自动重建。
 pub(crate) fn open_main_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(runtime) = app.try_state::<DesktopRuntime>() {
+        runtime.cancel_window_reclaim();
+    }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -280,7 +602,9 @@ pub(crate) fn open_main_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
     let address = runtime.server_addr;
-    let window = create_main_window(app, address)?;
+    let bg_color = runtime.window_background_color();
+    let saved_geometry = runtime.saved_window_geometry();
+    let window = create_main_window(app, address, bg_color, saved_geometry)?;
     window.show()?;
     window.set_focus()?;
     Ok(())
@@ -384,6 +708,8 @@ fn setup_desktop(
     let shutdown = CancellationToken::new();
     let server_shutdown = shutdown.clone();
     let app_handle = app.handle().clone();
+    let store = server.store().clone();
+    let initial_theme = desktop_settings.theme.clone();
     let task = tauri::async_runtime::spawn(async move {
         let result = server.serve_on(listener, server_shutdown).await;
         if let Err(error) = &result {
@@ -398,6 +724,10 @@ fn setup_desktop(
         exiting: AtomicBool::new(false),
         finishing: AtomicBool::new(false),
         exit_code: AtomicI32::new(0),
+        window_reclaim: Mutex::new(WindowReclaimState::default()),
+        window_geometry: Mutex::new(None),
+        last_theme: Mutex::new(initial_theme),
+        store: Some(store),
         log_flush: log_flush.clone(),
         server_addr: address,
     });
@@ -468,30 +798,58 @@ pub fn run() -> ExitCode {
         .invoke_handler(tauri::generate_handler![
             open_cursor_ca_install_terminal,
             open_log_directory,
+            prepare_updater_exit,
+            clear_updater_exit,
         ])
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().any(|arg| arg == AUTOSTART_ARG) {
-                let _ = open_main_window(app);
+                // 统一调度到主线程执行，与延迟销毁 WebView 串行化，杜绝跨线程刚 show 又被 destroy 的竞态。
+                let app_handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let _ = open_main_window(&app_handle);
+                });
             }
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
-        .on_window_event(|window, event| {
-            let WindowEvent::CloseRequested { api, .. } = event else {
-                return;
-            };
-            let explicit_exit = window
-                .app_handle()
-                .try_state::<DesktopRuntime>()
-                .is_some_and(|runtime| runtime.exiting.load(Ordering::Acquire));
-            if !close_hides_to_tray(window.label(), explicit_exit) {
-                return;
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_window_event(|window, event| match event {
+            WindowEvent::Focused(true) if window.label() == MAIN_WINDOW_LABEL => {
+                if let Some(runtime) = window.app_handle().try_state::<DesktopRuntime>() {
+                    runtime.cancel_window_reclaim();
+                }
             }
-            api.prevent_close();
-            if let Err(error) = window.hide() {
-                tracing::warn!(%error, "failed to hide the main window to the tray");
+            WindowEvent::CloseRequested { api, .. } => {
+                let explicit_exit = window
+                    .app_handle()
+                    .try_state::<DesktopRuntime>()
+                    .is_some_and(|runtime| runtime.exiting.load(Ordering::Acquire));
+                if !close_hides_to_tray(window.label(), explicit_exit) {
+                    return;
+                }
+                api.prevent_close();
+                // 必须在 hide() 之前采集几何状态，隐藏后部分平台读到的尺寸/坐标不可信。
+                if let Some(runtime) = window.app_handle().try_state::<DesktopRuntime>() {
+                    if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                        runtime.save_window_geometry(&webview);
+                    }
+                }
+                match window.hide() {
+                    Ok(()) => {
+                        if let Some(runtime) = window.app_handle().try_state::<DesktopRuntime>() {
+                            runtime.schedule_window_reclaim(
+                                window.app_handle(),
+                                HIDDEN_WEBVIEW_RECLAIM_DELAY,
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "failed to hide the main window to the tray");
+                    }
+                }
             }
+            _ => {}
         })
         .setup(move |app| {
             finish_setup(
@@ -525,18 +883,15 @@ pub fn run() -> ExitCode {
                 // 退出标记并落日志：`--cleanup-after-exit` 助手看到标记就不会把重启当强杀，
                 // 也就不会撤回 Cursor 代理或与新实例抢实例锁。服务端不在这里
                 // 停：新实例要接管同一批端口，而旧进程在重启时立即退出（与更新前的行为一致）。
-                tracing::info!(
-                    "restart requested by the updater; keeping user files for the next instance"
-                );
                 let runtime = app.state::<DesktopRuntime>();
-                cursor_server::local_app::mark_graceful_exit();
-                runtime.log_flush.flush();
+                runtime.prepare_for_restart("restart_exit_code");
             }
             ExitRequest::Shutdown(code) => {
                 // 真正退出只来自托盘菜单「退出」或应用自己调 exit；记下是哪一种，
                 // 用户报"自己退了/没退"时要能从日志回答。
                 tracing::info!(code, "explicit exit requested; shutting down the gateway");
                 let runtime = app.state::<DesktopRuntime>();
+                runtime.cancel_window_reclaim();
                 if !runtime.begin_exit(code) {
                     // 第二次退出请求：收尾还在跑（用户又点了一次托盘退出、或其他组件又调了
                     // exit）。放行会把撤回 Cursor 配置那一步砍掉，留下指向死端口的代理配置
@@ -740,6 +1095,10 @@ mod tests {
             exiting: AtomicBool::new(false),
             finishing: AtomicBool::new(false),
             exit_code: AtomicI32::new(0),
+            window_reclaim: Mutex::new(WindowReclaimState::default()),
+            window_geometry: Mutex::new(None),
+            last_theme: Mutex::new(None),
+            store: None,
             log_flush: Arc::new(LogFlush::inert()),
             server_addr: "127.0.0.1:0".parse().expect("static address"),
         }
@@ -756,6 +1115,66 @@ mod tests {
             !close_hides_to_tray("other", false),
             "只接管主窗口的关闭按钮"
         );
+    }
+
+    #[test]
+    fn window_reclaim_respects_generation_exit_and_visibility() {
+        assert!(should_reclaim_window(3, 3, false, false));
+        assert!(!should_reclaim_window(4, 3, false, false));
+        assert!(!should_reclaim_window(3, 3, true, false));
+        assert!(!should_reclaim_window(3, 3, false, true));
+    }
+
+    #[test]
+    fn window_background_color_matches_theme_palette() {
+        assert_eq!(
+            window_background_color(Some("midnight")),
+            Color(6, 6, 8, 255)
+        );
+        assert_eq!(
+            window_background_color(Some("default-dark")),
+            Color(9, 9, 13, 255)
+        );
+        assert_eq!(
+            window_background_color(Some("default-light")),
+            Color(249, 250, 251, 255)
+        );
+        assert_eq!(window_background_color(None), Color(249, 250, 251, 255));
+    }
+
+    #[test]
+    fn window_position_visibility_checks_monitor_overlap() {
+        let primary = vec![(0, 0, 1920, 1080)];
+        assert!(window_position_is_visible(
+            SavedWindowGeometry {
+                x: 200,
+                y: 120,
+                width: 1200,
+                height: 760,
+                maximized: false,
+            },
+            &primary,
+        ));
+        assert!(!window_position_is_visible(
+            SavedWindowGeometry {
+                x: 2500,
+                y: 120,
+                width: 1200,
+                height: 760,
+                maximized: false,
+            },
+            &primary,
+        ));
+        assert!(!window_position_is_visible(
+            SavedWindowGeometry {
+                x: 200,
+                y: 120,
+                width: 1200,
+                height: 760,
+                maximized: false,
+            },
+            &[],
+        ));
     }
 
     /// 退出码由第一次退出请求决定，收尾结束后的第二次事件不能把它改回 0。
