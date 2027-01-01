@@ -720,7 +720,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 225,
+          "line": 221,
           "column": 73
         }
       ]
@@ -997,6 +997,18 @@
           "file": "features/settings/PricingSettingsCard.tsx",
           "line": 247,
           "column": 40
+        }
+      ]
+    },
+    "0aa6a59ff9764fed": {
+      "source": "确认下载并安装？",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 362,
+          "column": 14
         }
       ]
     },
@@ -4037,7 +4049,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 252,
+          "line": 248,
           "column": 7
         }
       ]
@@ -4511,6 +4523,11 @@
           "column": 84
         },
         {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 363,
+          "column": 20
+        },
+        {
           "file": "features/settings/VisionSettingsCard.tsx",
           "line": 92,
           "column": 79
@@ -4534,7 +4551,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 254,
+          "line": 250,
           "column": 9
         }
       ]
@@ -5555,7 +5572,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 30,
+          "line": 31,
           "column": 56
         },
         {
@@ -5729,7 +5746,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 334,
+          "line": 330,
           "column": 17
         }
       ]
@@ -5779,7 +5796,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 346,
+          "line": 342,
           "column": 16
         }
       ]
@@ -6236,6 +6253,18 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 518,
           "column": 11
+        }
+      ]
+    },
+    "397ee4a9e46c8497": {
+      "source": "确认更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 364,
+          "column": 21
         }
       ]
     },
@@ -6761,7 +6790,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 292,
+          "line": 288,
           "column": 19
         }
       ]
@@ -6958,7 +6987,7 @@
       "refs": [
         {
           "file": "shell/UpdateNotice.tsx",
-          "line": 63,
+          "line": 62,
           "column": 50
         }
       ]
@@ -7165,7 +7194,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 229,
+          "line": 225,
           "column": 69
         }
       ]
@@ -8075,7 +8104,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 342,
+          "line": 338,
           "column": 14
         }
       ]
@@ -9670,7 +9699,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 258,
+          "line": 254,
           "column": 13
         }
       ]
@@ -9780,7 +9809,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 261,
+          "line": 257,
           "column": 29
         }
       ]
@@ -10151,6 +10180,21 @@
           "file": "features/calls/CallsPage.tsx",
           "line": 423,
           "column": 19
+        }
+      ]
+    },
+    "5d0fbe08edafcaf2": {
+      "source": "将下载 {from} → {to}，校验签名后自动重启应用，配置与数据会保留。",
+      "kind": "template",
+      "placeholders": [
+        "from",
+        "to"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 374,
+          "column": 13
         }
       ]
     },
@@ -11148,7 +11192,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 333,
+          "line": 329,
           "column": 17
         }
       ]
@@ -11357,12 +11401,12 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 227,
+          "line": 223,
           "column": 73
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 355,
+          "line": 351,
           "column": 23
         }
       ]
@@ -11806,7 +11850,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 30,
+          "line": 31,
           "column": 44
         },
         {
@@ -12075,7 +12119,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 282,
+          "line": 278,
           "column": 47
         }
       ]
@@ -13470,7 +13514,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 358,
+          "line": 354,
           "column": 25
         },
         {
@@ -13785,7 +13829,7 @@
       "refs": [
         {
           "file": "shell/UpdateNotice.tsx",
-          "line": 72,
+          "line": 71,
           "column": 29
         }
       ]
@@ -13886,7 +13930,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 264,
+          "line": 260,
           "column": 18
         }
       ]
@@ -14335,7 +14379,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 31,
+          "line": 32,
           "column": 45
         }
       ]
@@ -14932,7 +14976,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 269,
+          "line": 265,
           "column": 20
         }
       ]
@@ -15243,7 +15287,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 293,
+          "line": 289,
           "column": 19
         }
       ]
@@ -15769,7 +15813,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 273,
+          "line": 269,
           "column": 20
         }
       ]
@@ -16017,7 +16061,7 @@
       "refs": [
         {
           "file": "shell/UpdateNotice.tsx",
-          "line": 67,
+          "line": 66,
           "column": 18
         }
       ]
@@ -16154,7 +16198,7 @@
       "refs": [
         {
           "file": "shell/UpdateNotice.tsx",
-          "line": 73,
+          "line": 72,
           "column": 24
         }
       ]
@@ -18133,12 +18177,12 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 223,
+          "line": 219,
           "column": 71
         },
         {
           "file": "shell/UpdateNotice.tsx",
-          "line": 60,
+          "line": 59,
           "column": 26
         }
       ]
@@ -20026,7 +20070,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 353,
+          "line": 349,
           "column": 21
         }
       ]
@@ -21690,7 +21734,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 331,
+          "line": 327,
           "column": 15
         }
       ]
@@ -24982,7 +25026,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 256,
+          "line": 252,
           "column": 11
         }
       ]
@@ -25058,7 +25102,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 231,
+          "line": 227,
           "column": 70
         }
       ]
@@ -25529,7 +25573,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 357,
+          "line": 353,
           "column": 25
         }
       ]
@@ -26359,7 +26403,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 306,
+          "line": 302,
           "column": 25
         }
       ]
@@ -26393,12 +26437,12 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 221,
+          "line": 217,
           "column": 73
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 351,
+          "line": 347,
           "column": 19
         }
       ]

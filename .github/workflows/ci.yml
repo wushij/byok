@@ -37,6 +37,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -93,6 +94,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run platform Clippy
         run: cargo clippy --package byok-desktop --all-targets -- -D warnings
@@ -157,6 +159,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # 内置插件的 Deno 用例过去没有任何执行入口（跑不跑全凭人手），而插件在运行时里被
       # 求值/调用时用的是 `server/src/plugin/asset.rs` 里 pin 住的那一版 Deno。版本与摘要

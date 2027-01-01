@@ -184,6 +184,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          # GitHub Actions 缓存按 ref 隔离，tag 无法读取上一 tag 的缓存；
+          # 改为只从默认分支 main 恢复预热好的 windows-release 缓存，不在每个 tag 重复落盘 760MB 缓存。
+          shared-key: "windows-release"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/setup-node@v4
         with:

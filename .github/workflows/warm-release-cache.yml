@@ -1,0 +1,63 @@
+name: Warm Windows release cache
+
+# 说明：GitHub Actions 的 tag ref 只能读取自身或默认分支 main 的缓存，无法跨 tag 复用。
+# 仅在依赖清单（Cargo.lock / Cargo.toml）变动合入 main 或手动触发时，在 main 上预热并保存
+# windows-release 编译缓存，供后续所有 byok-v* 发布 tag 直接复用。
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "server/Cargo.toml"
+      - "apps/desktop/src-tauri/Cargo.toml"
+      - "crates/semble-core/Cargo.toml"
+      - ".github/workflows/warm-release-cache.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-windows-release-cache
+  cancel-in-progress: true
+
+jobs:
+  warm-windows-release:
+    name: Warm Release Cache (windows-x86_64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Restore or prepare Windows release cache
+        id: rust_cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          shared-key: "windows-release"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: actions/setup-node@v4
+        if: steps.rust_cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.rust_cache.outputs.cache-hit != 'true'
+        working-directory: apps/desktop
+        run: npm ci
+
+      # `tauri::generate_context!()` 在编译期检查 frontendDist，需先产出前端静态目录。
+      - name: Build frontend dist for Tauri context
+        if: steps.rust_cache.outputs.cache-hit != 'true'
+        working-directory: apps/desktop
+        run: npm run build
+
+      - name: Precompile Windows release dependencies
+        if: steps.rust_cache.outputs.cache-hit != 'true'
+        run: cargo build --release --locked --package byok-desktop

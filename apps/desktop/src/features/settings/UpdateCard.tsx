@@ -5,6 +5,7 @@ import { api, type AppInfo } from "../../shared/api";
 import { clearUpdaterExit, hasNativeAppLifecycle, prepareUpdaterExit } from "../../shared/native/appLifecycle";
 import { desktopPlatform } from "../../shared/native/platform";
 import { Button } from "../../shared/ui/Button";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import { forgetPendingUpdate, rememberPendingUpdate, usePendingUpdateOutcome } from "./pendingUpdate";
 import { reportAvailableUpdate, useAvailableUpdate } from "./startupUpdateCheck";
@@ -47,7 +48,9 @@ export function UpdateCard() {
   const [version, setVersion] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<UpdatePhase>({ kind: "idle" });
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const pendingUpdateRef = useRef<Update | null>(null);
+  const inFlightInstallRef = useRef(false);
   const mountedRef = useRef(true);
   const lastApply = usePendingUpdateOutcome();
   const availableUpdate = useAvailableUpdate();
@@ -62,7 +65,11 @@ export function UpdateCard() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      releasePendingUpdate();
+      // 仅在空闲时释放句柄；<KeepAliveRouteOutlet enableActivity> 切走页面会触发 cleanup，
+      // 不能在下载/安装途中关闭句柄或中断流程。
+      if (!inFlightInstallRef.current) {
+        releasePendingUpdate();
+      }
     };
   }, []);
 
@@ -93,7 +100,7 @@ export function UpdateCard() {
   const busy = phase.kind === "checking" || phase.kind === "downloading" || phase.kind === "installing";
 
   const checkForUpdate = async () => {
-    if (!native || busy) return;
+    if (!native || busy || inFlightInstallRef.current) return;
     releasePendingUpdate();
     setPhase({ kind: "checking" });
     try {
@@ -128,45 +135,34 @@ export function UpdateCard() {
   };
 
   const installUpdate = async () => {
-    if (!native || busy) return;
+    if (!native || busy || inFlightInstallRef.current) return;
+    inFlightInstallRef.current = true;
     let update = pendingUpdateRef.current;
-    if (!update) {
-      if (!availableUpdate) return;
-      setPhase({ kind: "checking" });
-      try {
+    let preparedExit = false;
+    const isWindows = desktopPlatform() === "windows";
+    try {
+      if (!update) {
+        setPhase({ kind: "checking" });
         const { check } = await import("@tauri-apps/plugin-updater");
         update = await check();
-      } catch (cause) {
-        if (!mountedRef.current) return;
-        setPhase({ kind: "error", failure: classifyUpdateFailure(cause) });
-        return;
+        if (!update) {
+          reportAvailableUpdate(null);
+          setPhase({ kind: "up-to-date" });
+          return;
+        }
+        pendingUpdateRef.current = update;
+        reportAvailableUpdate({
+          version: update.version,
+          notes: update.body?.trim() || undefined,
+          currentVersion: update.currentVersion,
+        });
       }
-      if (!mountedRef.current) {
-        if (update) void update.close().catch(() => {});
-        return;
-      }
-      if (!update) {
-        reportAvailableUpdate(null);
-        setPhase({ kind: "up-to-date" });
-        return;
-      }
-      pendingUpdateRef.current = update;
-      reportAvailableUpdate({
-        version: update.version,
-        notes: update.body?.trim() || undefined,
-        currentVersion: update.currentVersion,
-      });
-    }
-    const fromVersion = version ?? update.currentVersion;
-    const toVersion = update.version;
-    let downloaded = 0;
-    let total: number | undefined;
-    const isWindows = desktopPlatform() === "windows";
-    let preparedExit = false;
-    setPhase({ kind: "downloading", version: toVersion, downloaded: 0 });
-    try {
+      const fromVersion = version ?? update.currentVersion;
+      const toVersion = update.version;
+      let downloaded = 0;
+      let total: number | undefined;
+      setPhase({ kind: "downloading", version: toVersion, downloaded: 0 });
       await update.download((event) => {
-        if (!mountedRef.current) return;
         if (event.event === "Started") {
           total = event.data.contentLength;
           downloaded = 0;
@@ -176,7 +172,6 @@ export function UpdateCard() {
           setPhase({ kind: "downloading", version: toVersion, downloaded, total });
         }
       });
-      if (!mountedRef.current) return;
       setPhase({ kind: "installing", version: toVersion });
       // Windows 上 install() 启动安装器后会直接 exit(0)，先写入目标版本供下次启动复核，
       // 再通知桌面壳写入优雅退出标记并刷新日志，防止收尾助手误判强杀撤回接管配置。
@@ -197,8 +192,9 @@ export function UpdateCard() {
       }
       await forgetPendingUpdate();
       releasePendingUpdate();
-      if (!mountedRef.current) return;
       setPhase({ kind: "error", failure: classifyUpdateFailure(cause) });
+    } finally {
+      inFlightInstallRef.current = false;
     }
   };
 
@@ -342,7 +338,7 @@ export function UpdateCard() {
             {t("打开下载页")}
           </Button>
           {viewPhase.kind === "available" ? (
-            <Button size="small" variant="primary" disabled={busy} onClick={() => void installUpdate()}>
+            <Button size="small" variant="primary" disabled={busy} onClick={() => setConfirmOpen(true)}>
               {t("下载并安装 {version}", { version: viewPhase.version })}
             </Button>
           ) : (
@@ -361,5 +357,23 @@ export function UpdateCard() {
         </div>
       </div>
     </div>
+    <ConfirmDialog
+      open={confirmOpen && viewPhase.kind === "available"}
+      title={t("确认下载并安装？")}
+      cancelLabel={t("取消")}
+      confirmLabel={t("确认更新")}
+      busy={busy}
+      onCancel={() => setConfirmOpen(false)}
+      onConfirm={() => {
+        setConfirmOpen(false);
+        void installUpdate();
+      }}
+    >
+      <p>
+        {viewPhase.kind === "available"
+          ? t("将下载 {from} → {to}，校验签名后自动重启应用，配置与数据会保留。", { from: shown, to: viewPhase.version })
+          : ""}
+      </p>
+    </ConfirmDialog>
   </TitledCard>;
 }

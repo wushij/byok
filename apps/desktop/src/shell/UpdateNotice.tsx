@@ -46,14 +46,13 @@ export const UpdateNotice = memo(function UpdateNotice() {
             role="status"
             aria-label={t("发现新版本 {version}", { version: available.version })}
             className={styles.card}
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
-            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
-            transition={reducedMotion ? { duration: 0.12 } : { type: "spring", stiffness: 340, damping: 28, mass: 0.7 }}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            transition={{ duration: reducedMotion ? 0.12 : 0.2, ease: "easeOut" }}
           >
             <div className={styles.iconWrap} aria-hidden="true">
-              <ArrowUp size={15} strokeWidth={2.2} />
-              <span className={styles.pulseDot} />
+              <ArrowUp size={15} strokeWidth={2.2} className={styles.arrowGlyph} />
             </div>
             <div className={styles.body}>
               <div className={styles.titleRow}>
