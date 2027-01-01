@@ -247,6 +247,17 @@ impl SkillsService {
         home: &Path,
         records: &[SkillRecord],
     ) -> Result<Vec<DiscoveredSkillItem>> {
+        let ssot = ssot_skills_dir().ok();
+        self.discover_local_with_dirs(home, ssot.as_deref(), records)
+            .await
+    }
+
+    async fn discover_local_with_dirs(
+        &self,
+        home: &Path,
+        ssot: Option<&Path>,
+        records: &[SkillRecord],
+    ) -> Result<Vec<DiscoveredSkillItem>> {
         let ignored: BTreeSet<String> = self
             .store
             .list_ignored_discoveries(IGNORED_KIND_SKILL)
@@ -254,7 +265,6 @@ impl SkillsService {
             .into_iter()
             .collect();
         let managed_dirs: BTreeSet<&str> = records.iter().map(|r| r.directory.as_str()).collect();
-        let ssot = ssot_skills_dir().ok();
         let shared_dir = targets::shared_agents_skills_dir(home);
         let shared_dirs: BTreeSet<String> =
             list_valid_skill_dirs(&shared_dir).into_iter().collect();
@@ -1585,10 +1595,10 @@ mod tests {
             .join("SKILL.md.bak-20261127")
             .exists());
 
-        // 校验共享目录识别：Codex / ZCode / Grok Build 应出现在 shared_sources 中。
+        // 校验共享目录识别：传入 None 隔离本机 ~/.byok/skills，确保基准稳定回退为 claude_code。
         let records = store.list_skills().await.unwrap();
         let discovered = service
-            .discover_local_with_home(&home, &records)
+            .discover_local_with_dirs(&home, None, &records)
             .await
             .unwrap();
         let item = discovered
@@ -1601,7 +1611,6 @@ mod tests {
         assert!(item.shared_sources.contains(&"zcode".to_owned()));
         assert!(item.shared_sources.contains(&"grok_build".to_owned()));
         assert!(item.has_shared_copy);
-        // 测试传入临时 ssot 目录；discover_local_with_home 使用全局 ~/.byok/skills（无此测试项），故基准回退为 claude_code。
         assert_eq!(item.baseline_source.as_deref(), Some("claude_code"));
         assert_eq!(item.baseline_label.as_deref(), Some("Claude Code"));
     }
