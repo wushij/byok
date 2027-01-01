@@ -39,6 +39,7 @@ export const LEGACY_KEYS = [
 export type UiPreferences = {
   theme?: ThemeId;
   locale?: LocalePreference;
+  displayCurrency?: "CNY" | "USD" | null;
   tutorialRead?: boolean;
   pendingUpdate?: PendingUpdateRecord | null;
   disclosure?: Record<string, boolean>;
@@ -48,7 +49,7 @@ export type UiPreferences = {
 export type LegacyStorage = Pick<Storage, "getItem" | "removeItem"> & Partial<Pick<Storage, "key" | "length">>;
 
 /** 服务端回答里与界面偏好有关的字段。 */
-const PREFERENCE_FIELDS = ["theme", "locale", "tutorial_read", "pending_update", "disclosure"] as const;
+const PREFERENCE_FIELDS = ["theme", "locale", "display_currency", "tutorial_read", "pending_update", "disclosure"] as const;
 
 export function isLocalePreference(value: string | null | undefined): value is LocalePreference {
   return value === "system" || value === "zh-CN" || value === "en-US" || value === "ru-RU";
@@ -137,6 +138,9 @@ export function preferencesFromSettings(settings: DesktopSettings | null | undef
   const preferences: UiPreferences = {};
   if (isThemeId(settings.theme ?? null)) preferences.theme = settings.theme as ThemeId;
   if (isLocalePreference(settings.locale)) preferences.locale = settings.locale as LocalePreference;
+  if (settings.display_currency === "CNY" || settings.display_currency === "USD" || settings.display_currency === null) {
+    preferences.displayCurrency = settings.display_currency;
+  }
   if (typeof settings.tutorial_read === "boolean") preferences.tutorialRead = settings.tutorial_read;
   if (settings.pending_update
     && typeof settings.pending_update.from === "string"
@@ -173,6 +177,7 @@ export function preferencePatch(preferences: UiPreferences): DesktopSettingsPatc
   const patch: DesktopSettingsPatch = {};
   if (preferences.theme !== undefined) patch.theme = preferences.theme;
   if (preferences.locale !== undefined) patch.locale = preferences.locale;
+  if (preferences.displayCurrency !== undefined) patch.display_currency = preferences.displayCurrency;
   if (preferences.tutorialRead !== undefined) patch.tutorial_read = preferences.tutorialRead;
   if (preferences.pendingUpdate !== undefined) patch.pending_update = preferences.pendingUpdate;
   if (preferences.disclosure !== undefined) patch.disclosure = preferences.disclosure;

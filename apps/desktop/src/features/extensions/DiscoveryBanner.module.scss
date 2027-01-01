@@ -1,0 +1,101 @@
+@use "../../styles/typography" as type;
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--oa-accent) 5%, var(--oa-surface-raised));
+  border: 1px solid color-mix(in srgb, var(--oa-accent) 22%, var(--oa-border));
+  border-radius: var(--oa-radius-md);
+}
+
+.info {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.iconWrap {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--oa-accent);
+  background: var(--oa-accent-soft);
+  border-radius: var(--oa-radius-pill);
+}
+
+.text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+  line-height: type.$line-height-snug;
+}
+
+.detail {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: type.$line-height-snug;
+}
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+}
+
+.ignoreBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+  cursor: pointer;
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast);
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-well);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@media (max-width: 640px) {
+  .banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions {
+    justify-content: flex-end;
+  }
+}

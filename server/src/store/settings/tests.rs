@@ -596,6 +596,7 @@ fn fixed_rule(input_per_million: f64) -> ModelTokenPricing {
                 input_per_million,
                 output_per_million: input_per_million * 4.0,
                 cache_read_per_million: 0.0,
+                cache_write_per_million: 0.0,
             },
             ..CurrencyPricing::zero()
         }),
@@ -915,6 +916,7 @@ fn the_wire_shape_is_a_map_of_model_rules() {
                         input_per_million: 1.0,
                         output_per_million: 8.0,
                         cache_read_per_million: 0.04,
+                        cache_write_per_million: 0.0,
                     },
                     ..CurrencyPricing::zero()
                 }),
@@ -930,17 +932,20 @@ fn the_wire_shape_is_a_map_of_model_rules() {
                     "fixed": {
                         "input_per_million": 1.0,
                         "output_per_million": 8.0,
-                        "cache_read_per_million": 0.04
+                        "cache_read_per_million": 0.04,
+                        "cache_write_per_million": 0.0
                     },
                     "peak": {
                         "input_per_million": 0.0,
                         "output_per_million": 0.0,
-                        "cache_read_per_million": 0.0
+                        "cache_read_per_million": 0.0,
+                        "cache_write_per_million": 0.0
                     },
                     "off_peak": {
                         "input_per_million": 0.0,
                         "output_per_million": 0.0,
-                        "cache_read_per_million": 0.0
+                        "cache_read_per_million": 0.0,
+                        "cache_write_per_million": 0.0
                     }
                 },
                 "usd": null,
@@ -949,8 +954,11 @@ fn the_wire_shape_is_a_map_of_model_rules() {
                     "peak_windows": [
                         { "start": "09:00", "end": "12:00" },
                         { "start": "14:00", "end": "18:00" }
-                    ]
-                }
+                    ],
+                    "exclude_cn_holidays": false
+                },
+                "locked": false,
+                "source": null
             }
         }
     });
@@ -974,11 +982,13 @@ async fn peak_schedule_validates_and_normalizes_china_windows() {
                 input_per_million: 2.0,
                 output_per_million: 8.0,
                 cache_read_per_million: 0.2,
+                cache_write_per_million: 0.0,
             },
             off_peak: TokenPrice {
                 input_per_million: 1.0,
                 output_per_million: 4.0,
                 cache_read_per_million: 0.1,
+                cache_write_per_million: 0.0,
             },
         }),
         usd: None,
@@ -994,7 +1004,10 @@ async fn peak_schedule_validates_and_normalizes_china_windows() {
                     end: "00:30".into(),
                 },
             ],
+            exclude_cn_holidays: false,
         },
+        locked: false,
+        source: None,
     };
     let saved = store.set_model_pricing("ds-model", valid).await.unwrap();
     let stored_schedule = &saved.models["ds-model"].schedule;
@@ -1021,6 +1034,7 @@ async fn peak_schedule_validates_and_normalizes_china_windows() {
                 start: "09:00".into(),
                 end: "00:00".into(),
             }],
+            exclude_cn_holidays: false,
         },
         ..ModelTokenPricing::default()
     };
@@ -1037,6 +1051,7 @@ async fn peak_schedule_validates_and_normalizes_china_windows() {
                 start: "25:00".into(),
                 end: "12:00".into(),
             }],
+            exclude_cn_holidays: false,
         },
         ..ModelTokenPricing::default()
     };
@@ -1053,6 +1068,7 @@ async fn peak_schedule_validates_and_normalizes_china_windows() {
                 start: "09:00".into(),
                 end: "09:00".into(),
             }],
+            exclude_cn_holidays: false,
         },
         ..ModelTokenPricing::default()
     };
@@ -1069,6 +1085,7 @@ async fn peak_schedule_validates_and_normalizes_china_windows() {
                 start: "09:00".into(),
                 end: "12:00".into(),
             }],
+            exclude_cn_holidays: false,
         },
         ..ModelTokenPricing::default()
     };
@@ -1259,4 +1276,83 @@ async fn compaction_settings_bounds_are_enforced_on_write() {
             "{settings:?} must be rejected"
         );
     }
+}
+
+#[tokio::test]
+async fn pricing_cache_write_lock_source_and_external_usage_settings_round_trip() {
+    let (_directory, store) = temp_store().await;
+
+    let rule = ModelTokenPricing {
+        mode: PricingMode::Fixed,
+        cny: None,
+        usd: Some(CurrencyPricing {
+            fixed: TokenPrice {
+                input_per_million: 3.0,
+                output_per_million: 15.0,
+                cache_read_per_million: 0.3,
+                cache_write_per_million: 3.75,
+            },
+            ..CurrencyPricing::zero()
+        }),
+        locked: true,
+        source: Some("manual".into()),
+        ..ModelTokenPricing::default()
+    };
+    let saved = store
+        .set_model_pricing("claude-sonnet-4", rule.clone())
+        .await
+        .unwrap();
+    assert_eq!(saved.models["claude-sonnet-4"], rule);
+
+    // 外部 Agent 同步总开关默认关闭，前台默认 30 秒，旧 JSON 缺省字段自动补默认。
+    let defaults = store.external_usage_settings().await.unwrap();
+    assert!(!defaults.enabled);
+    assert_eq!(defaults.foreground_sync_interval_seconds, 5);
+    let legacy: crate::store::ExternalUsageSettings =
+        serde_json::from_str(r#"{"enabled":true,"sync_interval_minutes":10}"#).unwrap();
+    assert_eq!(legacy.foreground_sync_interval_seconds, 5);
+    let mut invalid = defaults.clone();
+    invalid.foreground_sync_interval_seconds = 7;
+    assert!(store.set_external_usage_settings(invalid).await.is_err());
+    let mut two_sec = defaults.clone();
+    two_sec.foreground_sync_interval_seconds = 2;
+    assert_eq!(
+        store
+            .set_external_usage_settings(two_sec)
+            .await
+            .unwrap()
+            .foreground_sync_interval_seconds,
+        2
+    );
+    let mut next = defaults;
+    next.enabled = true;
+    next.sync_interval_minutes = 5;
+    next.foreground_sync_interval_seconds = 10;
+    next.enabled_sources = vec!["codex".into(), "UNKNOWN_SOURCE".into(), "codex".into()];
+    let updated = store.set_external_usage_settings(next).await.unwrap();
+    assert!(updated.enabled);
+    assert_eq!(updated.sync_interval_minutes, 5);
+    assert_eq!(updated.foreground_sync_interval_seconds, 10);
+    assert_eq!(updated.enabled_sources, vec!["codex"]);
+
+    // display_currency 三态语义：缺席不动、有值更新、null 清空。
+    assert_eq!(
+        store.desktop_settings().await.unwrap().display_currency,
+        None
+    );
+    let with_usd = store
+        .update_desktop_settings(patch(r#"{"display_currency":"USD"}"#))
+        .await
+        .unwrap();
+    assert_eq!(with_usd.display_currency.as_deref(), Some("USD"));
+    let kept = store
+        .update_desktop_settings(patch(r#"{"developer_mode":true}"#))
+        .await
+        .unwrap();
+    assert_eq!(kept.display_currency.as_deref(), Some("USD"));
+    let cleared = store
+        .update_desktop_settings(patch(r#"{"display_currency":null}"#))
+        .await
+        .unwrap();
+    assert_eq!(cleared.display_currency, None);
 }

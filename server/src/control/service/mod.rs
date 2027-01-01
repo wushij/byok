@@ -8,10 +8,13 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    external_usage::ExternalUsageService,
     local_app::CursorHarness,
+    mcp::McpService,
     model::{CursorRunTraceSummary, LlmCallRequest, LlmCallResponseChunk, LlmCallSummary},
     plugin::{PluginRegistry, PluginRuntime},
     provider::Provider,
+    skills::SkillsService,
     store::Store,
     Result,
 };
@@ -25,12 +28,15 @@ pub use models::{DiscoveredModels, ModelConnectivityResult, ModelDiscoveryInput}
 
 #[derive(Clone)]
 pub struct ControlService {
-    store: Store,
+    pub(super) store: Store,
     cursor_harness: CursorHarness,
+    external_usage: ExternalUsageService,
+    mcp: McpService,
+    skills: SkillsService,
     provider: Arc<dyn Provider>,
     plugin_runtime: PluginRuntime,
     plugins: PluginRegistry,
-    clients: crate::network::NetworkClients,
+    pub(super) clients: crate::network::NetworkClients,
     model_tests: ModelTests,
 }
 
@@ -54,6 +60,30 @@ pub struct CallSummary {
     #[serde(flatten)]
     pub call: LlmCallSummary,
     pub call_kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pricing_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_token_semantics: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_tier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pricing_tier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache_write_1h_tokens: Option<i64>,
+}
+
+impl CallSummary {
+    pub fn plain(call: LlmCallSummary, call_kind: &'static str) -> Self {
+        Self {
+            call,
+            call_kind,
+            pricing_model: None,
+            input_token_semantics: None,
+            service_tier: None,
+            pricing_tier: None,
+            cache_write_1h_tokens: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -91,6 +121,9 @@ impl ControlService {
     ) -> Result<Self> {
         Ok(Self {
             cursor_harness: CursorHarness::new(store.clone())?,
+            external_usage: ExternalUsageService::new(store.clone()),
+            mcp: McpService::new(store.clone()),
+            skills: SkillsService::new(store.clone(), clients.clone()),
             store,
             provider,
             plugin_runtime,
@@ -102,5 +135,17 @@ impl ControlService {
 
     pub fn cursor_harness(&self) -> &CursorHarness {
         &self.cursor_harness
+    }
+
+    pub fn external_usage(&self) -> &ExternalUsageService {
+        &self.external_usage
+    }
+
+    pub fn mcp(&self) -> &McpService {
+        &self.mcp
+    }
+
+    pub fn skills(&self) -> &SkillsService {
+        &self.skills
     }
 }

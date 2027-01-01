@@ -235,6 +235,7 @@ impl Store {
         .bind(request_id)
         .execute(&self.pool)
         .await?;
+        crate::usage_events::notify_log_recorded();
         Ok(())
     }
 
@@ -341,6 +342,7 @@ impl Store {
         .bind(request_id)
         .execute(&self.pool)
         .await?;
+        crate::usage_events::notify_log_recorded();
         Ok(())
     }
 

@@ -22,9 +22,9 @@ test("selecting a category replaces content instead of appending all settings", 
 
 test("search finds a concrete setting outside the selected category", async () => {
   const { settingsSections, visibleSettingsSections } = await navigation();
-  const shown = visibleSettingsSections(settingsSections(false), "general", "  定价  ");
+  const shown = visibleSettingsSections(settingsSections(false), "general", "  压缩  ");
   assert.deepEqual(shown.map(section => section.id), ["usage"]);
-  assert.deepEqual(shown[0].items.map(item => item.id), ["pricing"]);
+  assert.deepEqual(shown[0].items.map(item => item.id), ["compaction"]);
 });
 
 test("search accepts case-insensitive technical terms and multiple keywords", async () => {
@@ -38,6 +38,8 @@ test("destination search matches the same words in either order", async () => {
   const { settingsDestinations } = await navigation();
   assert.deepEqual(settingsDestinations("模型 导入").map(item => item.path), ["/models"]);
   assert.deepEqual(settingsDestinations(" 导入   模型 ").map(item => item.path), ["/models"]);
+  assert.deepEqual(settingsDestinations("模型 定价").map(item => item.path), ["/pricing?tab=pricing"]);
+  assert.deepEqual(settingsDestinations("用量 同步").map(item => item.path), ["/pricing?tab=sources"]);
   assert.deepEqual(settingsDestinations("提交 COMMIT").map(item => item.path), ["/harness/cursor?section=tools"]);
   assert.deepEqual(settingsDestinations("模型 提交").map(item => item.path), ["/harness/cursor?section=tools"]);
   assert.deepEqual(settingsDestinations("  "), []);

@@ -1,0 +1,137 @@
+@use "../../styles/typography" as type;
+
+.wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-2xs;
+  font-weight: type.$font-weight-medium;
+}
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.linkBtn {
+  padding: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--oa-accent);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+    border-radius: var(--oa-radius-xs);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 7px;
+}
+
+.chip {
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  color: var(--vscode-foreground);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-sm);
+  font-size: type.$font-size-2xs;
+  cursor: pointer;
+  transition:
+    border-color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast);
+
+  &:hover:not([data-disabled]) {
+    border-color: var(--oa-border-strong);
+  }
+
+  &[data-checked] {
+    border-color: var(--oa-accent);
+    background: var(--oa-accent-soft);
+  }
+
+  &[data-disabled] {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  &[data-undetected] {
+    opacity: 0.72;
+  }
+
+  input {
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: var(--oa-accent);
+  }
+}
+
+.name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-pill);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  &[data-tone="warn"] {
+    color: var(--oa-warn);
+    background: var(--oa-warn-soft);
+    border-color: color-mix(in srgb, var(--oa-warn) 26%, transparent);
+  }
+
+  &[data-tone="accent"] {
+    color: var(--oa-accent);
+    background: var(--oa-accent-soft);
+    border-color: color-mix(in srgb, var(--oa-accent) 26%, transparent);
+  }
+}
+
+.note {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.4;
+}

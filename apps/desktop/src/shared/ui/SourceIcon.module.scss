@@ -1,0 +1,44 @@
+@use "../../styles/typography" as type;
+
+.root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 4px;
+  color: var(--vscode-foreground);
+
+  &[data-tile="true"] {
+    overflow: hidden;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  }
+
+  &[data-accent="true"] {
+    color: var(--oa-accent);
+  }
+}
+
+.terminal {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--oa-surface-raised);
+  color: var(--vscode-foreground);
+  border: 1px solid var(--oa-border);
+  font-family: var(--oa-mono-font, monospace);
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-semibold;
+  line-height: 1.05;
+  transform: scale(0.72);
+  transform-origin: right bottom;
+  pointer-events: none;
+}

@@ -203,14 +203,27 @@ pub async fn update_model_pricing(
     Path(model_key): Path<String>,
     Json(pricing): Json<ModelTokenPricing>,
 ) -> Result<Json<TokenPricingSettings>> {
-    Ok(Json(service.set_model_pricing(&model_key, pricing).await?))
+    let saved = service.set_model_pricing(&model_key, pricing).await?;
+    if let Err(error) = service.store.unmark_pricing_model_deleted(&model_key).await {
+        tracing::warn!(%error, model_key, "failed to remove model from pricing delete blacklist");
+    }
+    Ok(Json(saved))
 }
 
 pub async fn delete_model_pricing(
     State(service): State<ControlService>,
     Path(model_key): Path<String>,
 ) -> Result<Json<TokenPricingSettings>> {
-    Ok(Json(service.remove_model_pricing(&model_key).await?))
+    let (saved, removed) = service
+        .store
+        .remove_model_pricing_checked(&model_key)
+        .await?;
+    if removed {
+        if let Err(error) = service.store.mark_pricing_model_deleted(&model_key).await {
+            tracing::warn!(%error, model_key, "failed to record model in pricing delete blacklist");
+        }
+    }
+    Ok(Json(saved))
 }
 
 fn requested_commit_locale(headers: &HeaderMap) -> CommitPromptLocale {

@@ -1,7 +1,6 @@
 import type { IconifyIcon } from "@iconify/react";
 import cursorIconUrl from "../../shared/assets/icons/cursor.svg";
-import { navCodexIcon } from "../../shared/ui/navIcons";
-import { terminalIcon } from "../../shared/ui/icons";
+import { claudeIcon, openAiIcon } from "../../shared/ui/icons";
 import type { ClaudeStatus, ClaudeTakeover, CodexStatus, CursorHarnessStatus } from "../../shared/api";
 import type { EntryStatus, StatusTone } from "../../shell/connectionStatus";
 import { cursorEntryStatus } from "../../shell/connectionStatus";
@@ -51,7 +50,7 @@ export const harnessClients: HarnessClient[] = [
     id: "codex",
     path: "/harness/codex",
     label: "Codex",
-    icon: navCodexIcon,
+    icon: openAiIcon,
     entry: ({ codexStatus }) => {
       const status = codexConnectionView(codexStatus);
       return { active: status.state === "taken-over", status };
@@ -61,8 +60,7 @@ export const harnessClients: HarnessClient[] = [
     id: "claude",
     path: "/harness/claude",
     label: "Claude",
-    // 通用终端图标：这里不打包 Anthropic / Claude 的商标 Logo。
-    icon: terminalIcon,
+    icon: claudeIcon,
     entry: ({ claudeStatus, claudeTakeover }) => {
       const status = claudeConnectionView(claudeStatus, claudeTakeover);
       return { active: status.state === "taken-over", status };

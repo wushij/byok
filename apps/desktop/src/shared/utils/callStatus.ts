@@ -1,11 +1,7 @@
 import type { StatusTone } from "../ui/StatusPill";
 
 /**
- * 一次调用的状态：颜色和文字只在这里定义。
- *
- * 「调用」表格和调用详情页各自写过一份同样的映射，而且都把数据库里的英文状态
- * 原样显示在中文界面上——筛选条写着「成功 / 失败」，同一屏的每一行却写着
- * "completed"。两处现在共用这一个函数，改词也只改一处。
+ * 一次调用的状态：颜色和文字统一在这里定义。
  */
 const TONES: Record<string, StatusTone> = {
   completed: "ok",
@@ -19,7 +15,6 @@ export function callStatusTone(status: string): StatusTone {
   return TONES[status] ?? "idle";
 }
 
-/** 未知状态保留原文：宁可露出英文，也不要给它安一个不准确的词。 */
 export function callStatusLabel(status: string): string {
   switch (status) {
     case "completed": return t("成功");
@@ -31,44 +26,56 @@ export function callStatusLabel(status: string): string {
   }
 }
 
-/**
- * 一次调用的客户端来源。
- *
- * 这个字段以前有两套说法：调用页的筛选条写「内部调用」，展开行和详情页直接显示
- * 数据库里的 `internal`／`cursor`——同一屏里同一个字段，一处中文一处英文。这里
- * 收成一处：筛选条和明细都从这里取名字。
- *
- * 客户端名是固定产品名，不参与翻译；未知来源保留原文。
- */
 export function callClientLabel(source: string): string {
   switch (source) {
     case "cursor": return "Grok Build";
+    case "grok_build": return "Grok Build";
     case "codex": return "Codex";
     case "claude": return "Claude";
+    case "claude_code": return "Claude Code";
+    case "claude_desktop": return "Claude Desktop";
+    case "opencode": return "OpenCode";
+    case "deepseek_harness": return "DeepSeek Harness";
+    case "antigravity": return "Antigravity";
+    case "workbuddy": return "WorkBuddy";
+    case "zcode": return "ZCode";
+    case "qoder_cli": return "Qoder CLI";
+    case "gemini_cli": return "Gemini CLI";
+    case "pi": return "Pi";
+    case "minimax_code": return "MiniMax Code";
+    case "kimi_code": return "Kimi Code";
+    case "oh_my_pi": return "Oh My Pi";
+    case "github_copilot_cli": return "GitHub Copilot CLI";
+    case "codebuddy_cli": return "CodeBuddy CLI";
+    case "step_code": return "Step Code";
+    case "openclaw": return "OpenClaw";
+    case "hermes": return "Hermes";
     case "external_api": return t("外部 API");
     case "internal": return t("内部调用");
     default: return source;
   }
 }
 
-/**
- * 调用页来源筛选的取值顺序；新增客户端只改这一处。
- *
- * 与 `callClientLabel` 放一起，避免筛选项和表格/明细的称呼各自漂移。
- */
-export const callClientSources = ["cursor", "codex", "claude", "external_api", "internal"] as const;
+export const callClientSources = [
+  "cursor",
+  "codex",
+  "claude",
+  "external_api",
+  "internal",
+] as const;
 
 export function isOfficialRoute(route: string): boolean {
   return route === "official" || route === "cursor_official";
 }
 
-/**
- * 路由列：客户端来源 + 路由类型。
- *
- * Claude、Codex、Grok Build 都经由本机网关，必须有独立标签；落到通用 `BYOK` 会让
- * 不同的接入路径在表格里看起来是同一条。
- */
+export function isSessionLogRoute(route: string): boolean {
+  return route === "session_log";
+}
+
 export function callRouteLabel(call: { client_source: string; route: string }): string {
+  if (isSessionLogRoute(call.route)) {
+    return `${callClientLabel(call.client_source)} · ${t("会话日志")}`;
+  }
   const official = isOfficialRoute(call.route);
   switch (call.client_source) {
     case "cursor": return official ? `Grok · ${t("官方")}` : "Grok · BYOK";

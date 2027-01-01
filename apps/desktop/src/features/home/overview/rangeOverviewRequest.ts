@@ -19,7 +19,7 @@ export type RangeOverviewHandlers = {
  * 从 HomePage 的 effect 里抽出来就是为了能在 Node 里把它钉住：组件本身没有 DOM 跑不了。
  */
 export function requestRangeOverview(
-  input: { range: TimeRange; modelHashes: string[] },
+  input: { range: TimeRange; modelHashes: string[]; sources?: string[]; tzOffsetMs?: number },
   handlers: RangeOverviewHandlers,
 ): () => void {
   const controller = new AbortController();
@@ -28,6 +28,8 @@ export function requestRangeOverview(
     startMs: input.range.startMs,
     endMs: input.range.endMs,
     modelHashes: input.modelHashes,
+    sources: input.sources,
+    tzOffsetMs: input.tzOffsetMs,
   }, controller.signal).then((overview) => {
     if (current) handlers.onLoaded(overview, input.range);
   }).catch((cause) => {

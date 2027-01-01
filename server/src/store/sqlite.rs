@@ -18,6 +18,8 @@ pub struct Store {
     /// 不参与主池配额。
     pub(crate) maintenance_pool: SqlitePool,
     pub(crate) writes: WriteCoordinator,
+    /// 代际号无锁设置读缓存（热路径读取定价与外部同步设置零 SQLite IO）。
+    pub(crate) settings_cache: std::sync::Arc<super::read_cache::SettingsReadCache>,
     /// 后台清理、压缩与页回收的共享进度。
     pub(crate) storage_maintenance: std::sync::Arc<super::storage::StorageMaintenanceState>,
 }
@@ -67,6 +69,7 @@ impl Store {
             pool,
             maintenance_pool,
             writes: WriteCoordinator::default(),
+            settings_cache: std::sync::Arc::new(super::read_cache::SettingsReadCache::default()),
             storage_maintenance: std::sync::Arc::new(
                 super::storage::StorageMaintenanceState::default(),
             ),

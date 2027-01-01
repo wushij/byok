@@ -89,11 +89,11 @@ fn merge_bucket_model(
         .cache_write_tokens
         .saturating_add(model.cache_write_tokens);
     bucket.output_tokens = bucket.output_tokens.saturating_add(model.output_tokens);
-    if let Some(existing) = bucket
-        .models
-        .iter_mut()
-        .find(|entry| entry.model_hash == model.model_hash && entry.model_id == model.model_id)
-    {
+    if let Some(existing) = bucket.models.iter_mut().find(|entry| {
+        entry.model_hash == model.model_hash
+            && entry.model_id == model.model_id
+            && entry.pricing_tier == model.pricing_tier
+    }) {
         existing.llm_calls = existing.llm_calls.saturating_add(model.llm_calls);
         existing.input_tokens = existing.input_tokens.saturating_add(model.input_tokens);
         existing.cache_read_tokens = existing
@@ -102,6 +102,9 @@ fn merge_bucket_model(
         existing.cache_write_tokens = existing
             .cache_write_tokens
             .saturating_add(model.cache_write_tokens);
+        existing.cache_write_1h_tokens = existing
+            .cache_write_1h_tokens
+            .saturating_add(model.cache_write_1h_tokens);
         existing.output_tokens = existing.output_tokens.saturating_add(model.output_tokens);
     } else {
         bucket.models.push(model);
@@ -116,8 +119,45 @@ impl Store {
         model_hashes: Option<&str>,
         bucket_ms: Option<i64>,
     ) -> Result<Overview> {
+        self.overview_tz(start_ms, end_ms, model_hashes, bucket_ms, 0)
+            .await
+    }
+
+    pub async fn overview_tz(
+        &self,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        model_hashes: Option<&str>,
+        bucket_ms: Option<i64>,
+        tz_offset_ms: i64,
+    ) -> Result<Overview> {
+        self.overview_filtered(
+            start_ms,
+            end_ms,
+            model_hashes,
+            bucket_ms,
+            tz_offset_ms,
+            None,
+            true,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn overview_filtered(
+        &self,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        model_hashes: Option<&str>,
+        bucket_ms: Option<i64>,
+        tz_offset_ms: i64,
+        client_sources_json: Option<&str>,
+        include_cursor_official: bool,
+    ) -> Result<Overview> {
+        let clamped_tz = tz_offset_ms.clamp(-14 * HOUR_MS, 14 * HOUR_MS);
         let (token_usage_granularity, bucket_ms, series_start_ms, bucket_count) =
-            token_usage_buckets(start_ms, end_ms, bucket_ms);
+            token_usage_buckets(start_ms, end_ms, bucket_ms, clamped_tz);
+        let effective_tz = if bucket_ms >= DAY_MS { clamped_tz } else { 0 };
         // 当有序的时间序列范围与指标范围完全重合时（常见于「今天」「7天」「30天」及分块小时查询），
         // 直接复用一次带索引的范围扫描 + 分组，同时得出 metrics 与分桶序列，避免重复扫表。
         let series_covers_range =
@@ -141,7 +181,11 @@ impl Store {
                 (None, Some(end_ms)) => Some((earliest_call_ms(&self.pool).await?, end_ms)),
                 (None, None) => None,
             };
-            let aggregate = aggregate_predicates(range.is_some(), model_hashes.is_some());
+            let aggregate = aggregate_predicates(
+                range.is_some(),
+                model_hashes.is_some(),
+                client_sources_json.is_some(),
+            );
             // 把调用状态计数与 Token 求和合并到同一条查询中，减少一次全表或索引回表扫描。
             let metrics_sql = format!(
                 "SELECT
@@ -163,12 +207,15 @@ impl Store {
             if let Some(model_hashes) = model_hashes {
                 metrics_query = metrics_query.bind(model_hashes);
             }
+            if let Some(clients) = client_sources_json {
+                metrics_query = metrics_query.bind(clients);
+            }
             let mut totals = AggregateTotals::default();
             totals.add_row(&metrics_query.fetch_one(&self.pool).await?)?;
 
             // Cursor / Grok 官方透传调用仅落在 `cursor_run_traces`（`route = 'cursor_official'`），
-            // `model_hash` 恒为 NULL：未按模型哈希筛选时合入概览汇总，保持与调用页一致。
-            if model_hashes.is_none() {
+            // `model_hash` 恒为 NULL：未按模型哈希筛选且来源包含官方透传时合入概览汇总。
+            if model_hashes.is_none() && include_cursor_official {
                 let official_predicates =
                     cursor_official_predicates(start_ms.is_some(), end_ms.is_some());
                 let official_sql = format!(
@@ -202,9 +249,11 @@ impl Store {
         let series_window_start = start_ms.unwrap_or(series_start_ms).max(series_start_ms);
         let series_sql = format!(
             "SELECT
-                (created_at_ms / {bucket_ms}) * {bucket_ms} AS bucket_start_ms,
+                (((created_at_ms + {effective_tz}) / {bucket_ms}) * {bucket_ms} - {effective_tz}) AS bucket_start_ms,
                 model_hash,
                 model_id,
+                CASE WHEN client_source = 'codex' AND fast = 1 THEN 1 ELSE 0 END AS codex_fast,
+                CASE WHEN client_source = 'codex' AND ({fresh_input} + COALESCE(cache_read_tokens, 0) + COALESCE(cache_write_tokens, 0)) > {long_ctx} THEN 1 ELSE 0 END AS codex_long_ctx,
                 MAX(display_name) AS display_name,
                 COALESCE(SUM(status != 'running'), 0) AS llm_calls,
                 COALESCE(SUM(status = 'completed'), 0) AS successful_calls,
@@ -214,16 +263,24 @@ impl Store {
                 COALESCE(SUM(COALESCE(cache_write_tokens, 0)), 0) AS cache_write_tokens,
                 COALESCE(SUM(COALESCE(output_tokens, 0)), 0) AS output_tokens
              FROM llm_calls{}
-             GROUP BY bucket_start_ms, model_hash, model_id
-             ORDER BY bucket_start_ms, model_hash, model_id",
-            where_clause(&aggregate_predicates(true, model_hashes.is_some())),
+             GROUP BY bucket_start_ms, model_hash, model_id, codex_fast, codex_long_ctx
+             ORDER BY bucket_start_ms, model_hash, model_id, codex_fast, codex_long_ctx",
+            where_clause(&aggregate_predicates(
+                true,
+                model_hashes.is_some(),
+                client_sources_json.is_some(),
+            )),
             fresh_input = fresh_input_sql(),
+            long_ctx = crate::external_usage::codex_pricing::LONG_CONTEXT_THRESHOLD,
         );
         let mut series_query = sqlx::query(&series_sql)
             .bind(series_window_start)
             .bind(end_ms.unwrap_or(i64::MAX));
         if let Some(model_hashes) = model_hashes {
             series_query = series_query.bind(model_hashes);
+        }
+        if let Some(clients) = client_sources_json {
+            series_query = series_query.bind(clients);
         }
         let rows = series_query.fetch_all(&self.pool).await?;
         let mut recorded = BTreeMap::<i64, TokenUsageBucket>::new();
@@ -233,24 +290,51 @@ impl Store {
                 series_totals.add_row(&row)?;
             }
             let bucket_start_ms: i64 = row.try_get("bucket_start_ms")?;
+            let model_id: String = row.try_get("model_id")?;
+            let codex_fast: i64 = row.try_get("codex_fast")?;
+            let codex_long_ctx: i64 = row.try_get("codex_long_ctx")?;
+            let pricing_tier = if codex_fast != 0 || codex_long_ctx != 0 {
+                let speed = if codex_fast != 0 {
+                    crate::external_usage::codex_pricing::SpeedTier::Fast
+                } else {
+                    crate::external_usage::codex_pricing::SpeedTier::Standard
+                };
+                let total_input = if codex_long_ctx != 0 {
+                    crate::external_usage::codex_pricing::LONG_CONTEXT_THRESHOLD + 1
+                } else {
+                    0
+                };
+                crate::external_usage::codex_pricing::compute_pricing_tier(
+                    "codex",
+                    &model_id,
+                    speed,
+                    bucket_start_ms,
+                    total_input,
+                )
+                .map(str::to_owned)
+            } else {
+                None
+            };
             let model = ModelTokenUsage {
                 model_hash: row.try_get("model_hash")?,
-                model_id: row.try_get("model_id")?,
+                model_id,
                 display_name: row.try_get("display_name")?,
                 llm_calls: non_negative(row.try_get("llm_calls")?),
                 input_tokens: non_negative(row.try_get("input_tokens")?),
                 cache_read_tokens: non_negative(row.try_get("cache_read_tokens")?),
                 cache_write_tokens: non_negative(row.try_get("cache_write_tokens")?),
                 output_tokens: non_negative(row.try_get("output_tokens")?),
+                pricing_tier,
+                cache_write_1h_tokens: 0,
             };
             merge_bucket_model(&mut recorded, bucket_start_ms, model);
         }
 
-        if model_hashes.is_none() {
+        if model_hashes.is_none() && include_cursor_official {
             let official_predicates = cursor_official_predicates(true, end_ms.is_some());
             let official_series_sql = format!(
                 "SELECT
-                    (received_at_ms / {bucket_ms}) * {bucket_ms} AS bucket_start_ms,
+                    (((received_at_ms + {effective_tz}) / {bucket_ms}) * {bucket_ms} - {effective_tz}) AS bucket_start_ms,
                     {model_id} AS normalized_model_id,
                     COALESCE(SUM(status != 'running'), 0) AS llm_calls,
                     COALESCE(SUM(status = 'completed'), 0) AS successful_calls,
@@ -287,6 +371,8 @@ impl Store {
                     cache_read_tokens: non_negative(row.try_get("cache_read_tokens")?),
                     cache_write_tokens: non_negative(row.try_get("cache_write_tokens")?),
                     output_tokens: non_negative(row.try_get("output_tokens")?),
+                    pricing_tier: None,
+                    cache_write_1h_tokens: 0,
                 };
                 merge_bucket_model(&mut recorded, bucket_start_ms, model);
             }
@@ -331,13 +417,20 @@ async fn earliest_call_ms(pool: &sqlx::SqlitePool) -> Result<i64> {
 /// `created_at_ms >= ? AND created_at_ms < ?` 对 `llm_calls_created` 是可 sarg 的范围条件；
 /// 模型筛选只在请求真的带了筛选时才拼。两者都缺时谓词表为空，SQL 里连 `WHERE` 都不出现
 /// ——合计要读整行，绑一个覆盖全表的宽区间反而会把计划推成"索引 + 回表"。
-fn aggregate_predicates(has_range: bool, has_model_filter: bool) -> Vec<&'static str> {
+fn aggregate_predicates(
+    has_range: bool,
+    has_model_filter: bool,
+    has_client_filter: bool,
+) -> Vec<&'static str> {
     let mut predicates: Vec<&'static str> = Vec::new();
     if has_range {
         predicates.push("created_at_ms >= ? AND created_at_ms < ?");
     }
     if has_model_filter {
         predicates.push("model_hash IN (SELECT value FROM json_each(?))");
+    }
+    if has_client_filter {
+        predicates.push("client_source IN (SELECT value FROM json_each(?))");
     }
     predicates
 }
@@ -366,6 +459,7 @@ fn token_usage_buckets(
     start_ms: Option<i64>,
     end_ms: Option<i64>,
     requested_bucket_ms: Option<i64>,
+    tz_offset_ms: i64,
 ) -> (TokenUsageGranularity, i64, i64, i64) {
     if let (Some(start_ms), Some(end_ms)) = (start_ms, end_ms) {
         let duration_ms = end_ms.saturating_sub(start_ms).max(1);
@@ -391,8 +485,15 @@ fn token_usage_buckets(
         } else {
             MAX_RANGE_BUCKETS
         };
-        let last_bucket_ms = end_ms.saturating_sub(1).div_euclid(bucket_ms) * bucket_ms;
-        let first_bucket_ms = start_ms.div_euclid(bucket_ms) * bucket_ms;
+        let effective_tz = if bucket_ms >= DAY_MS { tz_offset_ms } else { 0 };
+        let last_bucket_ms = end_ms
+            .saturating_sub(1)
+            .saturating_add(effective_tz)
+            .div_euclid(bucket_ms)
+            * bucket_ms
+            - effective_tz;
+        let first_bucket_ms =
+            start_ms.saturating_add(effective_tz).div_euclid(bucket_ms) * bucket_ms - effective_tz;
         let bucket_count =
             ((last_bucket_ms - first_bucket_ms).div_euclid(bucket_ms) + 1).clamp(1, max_buckets);
         let series_start_ms =
@@ -400,11 +501,8 @@ fn token_usage_buckets(
         return (granularity, bucket_ms, series_start_ms, bucket_count);
     }
 
-    let today_start_ms = Utc::now()
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .map(|value| value.and_utc().timestamp_millis())
-        .unwrap_or(0);
+    let now_shifted = Utc::now().timestamp_millis().saturating_add(tz_offset_ms);
+    let today_start_ms = now_shifted.div_euclid(DAY_MS) * DAY_MS - tz_offset_ms;
     let series_start_ms = today_start_ms.saturating_sub(
         i64::try_from(OVERVIEW_DAYS - 1)
             .unwrap_or(0)
@@ -915,12 +1013,15 @@ mod tests {
     /// 从顺序扫推成"索引 + 回表"（实测 13.2ms vs 8.2ms）。
     #[test]
     fn aggregate_predicates_appear_only_when_they_can_be_sarged() {
-        assert_eq!(aggregate_predicates(false, false), Vec::<&str>::new());
-        assert_eq!(where_clause(&aggregate_predicates(false, false)), "");
+        assert_eq!(
+            aggregate_predicates(false, false, false),
+            Vec::<&str>::new()
+        );
+        assert_eq!(where_clause(&aggregate_predicates(false, false, false)), "");
 
-        assert!(aggregate_predicates(true, false)[0].starts_with("created_at_ms >= ?"));
-        assert!(aggregate_predicates(true, true)[1].starts_with("model_hash IN"));
-        assert_eq!(aggregate_predicates(true, true).len(), 2);
+        assert!(aggregate_predicates(true, false, false)[0].starts_with("created_at_ms >= ?"));
+        assert!(aggregate_predicates(true, true, false)[1].starts_with("model_hash IN"));
+        assert_eq!(aggregate_predicates(true, true, false).len(), 2);
     }
 
     /// 时间条件必须真的落到 `llm_calls_created` 上（有人把可选区间写回 `? IS NULL OR …`
@@ -931,7 +1032,7 @@ mod tests {
 
         let ranged_sql = format!(
             "EXPLAIN QUERY PLAN SELECT COALESCE(SUM(status != 'running'), 0) FROM llm_calls{}",
-            where_clause(&aggregate_predicates(true, false))
+            where_clause(&aggregate_predicates(true, false, false))
         );
         let ranged = sqlx::query(&ranged_sql).bind(START_MS).bind(i64::MAX);
         let ranged_plan = ranged
@@ -949,7 +1050,7 @@ mod tests {
 
         let default_sql = format!(
             "EXPLAIN QUERY PLAN SELECT COALESCE(SUM(status != 'running'), 0) FROM llm_calls{}",
-            where_clause(&aggregate_predicates(false, false))
+            where_clause(&aggregate_predicates(false, false, false))
         );
         let default_plan = sqlx::query(&default_sql)
             .fetch_all(store.pool())
@@ -1215,5 +1316,80 @@ mod tests {
             plan.contains("cursor_run_traces_route_received"),
             "cursor_official 聚合必须命中 route + received_at_ms 复合索引：{plan}"
         );
+    }
+
+    #[tokio::test]
+    async fn overview_tags_byok_codex_fast_and_long_context_tiers() {
+        let (_dir, store) = temp_store().await;
+        let ts = 1_790_000_000_000_i64;
+        sqlx::query(
+            "INSERT INTO llm_calls(call_id, run_id, conversation_id, provider_call_index, \
+             client_source, route, request_type, provider_type, provider_url, request_url, \
+             model_id, display_name, status, created_at_ms, input_tokens, output_tokens, \
+             cache_read_tokens, cache_write_tokens, message_count, tool_count, detailed, \
+             purpose, fast) VALUES ('fast-1', 'r1', 'c1', 1, 'codex', 'local_byok', 'responses', \
+             'openai', 'https://api.openai.com', 'https://api.openai.com/v1/responses', \
+             'gpt-6.3-astra', 'GPT-6.3 Astra', 'completed', ?, 300000, 100, 0, 0, 1, 0, 0, 'chat', 1)",
+        )
+        .bind(ts)
+        .execute(store.pool())
+        .await
+        .unwrap();
+
+        let overview = store
+            .overview(Some(ts - HOUR_MS), Some(ts + HOUR_MS), None, Some(HOUR_MS))
+            .await
+            .unwrap();
+        let entry = overview
+            .token_usage_series
+            .iter()
+            .flat_map(|bucket| bucket.models.iter())
+            .find(|model| model.model_id == "gpt-6.3-astra")
+            .unwrap();
+        assert_eq!(entry.pricing_tier.as_deref(), Some("fast,long_context"));
+    }
+
+    #[tokio::test]
+    async fn overview_tz_buckets_local_days_accurately() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("tz.db").display());
+        let store = Store::connect(&url).await.unwrap();
+        let tz_plus8 = 8 * HOUR_MS;
+        // 北京时间 2026-10-19 01:00（UTC 为 2026-10-18 17:00）
+        let ts = 1_792_342_800_000i64;
+        let cst_day_start = 1_792_339_200_000i64;
+        let cst_day_end = cst_day_start + DAY_MS;
+
+        sqlx::query(
+            "INSERT INTO llm_calls(call_id, run_id, conversation_id, provider_call_index, \
+             client_source, route, request_type, provider_type, provider_url, request_url, \
+             model_id, display_name, status, created_at_ms, input_tokens, output_tokens, \
+             cache_read_tokens, cache_write_tokens, message_count, tool_count, detailed, \
+             purpose, fast) VALUES ('tz-1', 'r1', 'c1', 1, 'codex', 'local_byok', 'anthropic', \
+             'openai', 'https://api.openai.com', 'https://api.openai.com/v1/messages', \
+             'gpt-6.3-astra', 'GPT-6.3 Astra', 'completed', ?, 100, 50, 0, 0, 1, 0, 0, 'chat', 0)",
+        )
+        .bind(ts)
+        .execute(store.pool())
+        .await
+        .unwrap();
+
+        let local_day = store
+            .overview_tz(
+                Some(cst_day_start),
+                Some(cst_day_end),
+                None,
+                Some(DAY_MS),
+                tz_plus8,
+            )
+            .await
+            .unwrap();
+        assert_eq!(local_day.metrics.token_usage, 150);
+        assert_eq!(local_day.token_usage_series.len(), 1);
+        assert_eq!(
+            local_day.token_usage_series[0].bucket_start_ms,
+            cst_day_start
+        );
+        assert_eq!(local_day.token_usage_series[0].input_tokens, 100);
     }
 }

@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useKeepAliveContext } from "keepalive-for-react";
 import { Clock3, SlidersHorizontal } from "lucide-react";
-import { api, pluginText, type Overview, type OverviewTokenUsageBucket } from "../../shared/api";
+import { api, pluginText, type ExternalUsageStatus, type LlmCall, type Overview, type OverviewTokenUsageBucket } from "../../shared/api";
+import { CurrencySwitch, useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
+import { SourceFilterBar } from "./SourceFilterBar";
 import { requestRangeOverview } from "./overview/rangeOverviewRequest";
 import { ContributionCalendarChart } from "./charts/ContributionCalendarChart";
 import { DailyTokenUsageChart } from "./charts/DailyTokenUsageChart";
 import { UsageEmptyState } from "./charts/UsageEmptyState";
 import { HomeMetrics } from "./metrics/HomeMetrics";
 import { fetchHourlyUsage, hasPeakOffPeakPricing, sumHourlyCost } from "./metrics/peakOffPeakPricing";
-import { currencyOf } from "./metrics/tokenCost";
 import { PageContent } from "../../shell/layout/PageContent";
 import type { VirtualPageSection } from "../../shell/layout/VirtualPage";
 import { ModelUsageList } from "./overview/ModelUsageList";
@@ -21,6 +22,12 @@ import { appStore, useAppStoreSelector } from "../../shared/store/appStore";
 import { formatTimeInput, parseTimeInput } from "../../shared/utils/parseTimeInput";
 import { modelProviderName } from "../../shared/utils/modelProvider";
 import { formatCompactInteger } from "../../shared/utils/numberFormat";
+import {
+  DEFAULT_FOREGROUND_SYNC_SECONDS,
+  EXTERNAL_USAGE_UPDATED_EVENT,
+  useExternalUsageAutoSync,
+} from "../../shared/utils/externalUsageSync";
+import { useUsageLogRecorded } from "../../shared/utils/usageEvents";
 import { PageTitle } from "../../shared/ui/PageTitle";
 import { Button } from "../../shared/ui/Button";
 import { TitledCard } from "../../shared/ui/TitledCard";
@@ -111,17 +118,23 @@ export function HomePage() {
   const [customEnd, setCustomEnd] = useState("");
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
   const [appliedModels, setAppliedModels] = useState<string[]>([]);
+  const [selectedSource, setSelectedSource] = useState<string | null>(null);
+  const [externalStatus, setExternalStatus] = useState<ExternalUsageStatus | null>(null);
   const [rangeOverview, setRangeOverview] = useState<Overview | null>(null);
+  const [calendarOverview, setCalendarOverview] = useState<Overview | null>(null);
+  const [recentCalls, setRecentCalls] = useState<LlmCall[] | null>(null);
   const [loadedRange, setLoadedRange] = useState<TimeRange | null>(null);
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [rangeBusy, setRangeBusy] = useState(false);
   const rangeBusyRef = useRef(false);
   const lastRangeRefreshRef = useRef(Date.now());
+  const lastCallsRefreshRef = useRef(0);
   const lastOverviewRefreshRef = useRef(Date.now());
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [pricingSeries, setPricingSeries] = useState<OverviewTokenUsageBucket[] | null>(null);
-  const [pricingSource, setPricingSource] = useState<TimeRange | null>(null);
+  const [pricingSourceKey, setPricingSourceKey] = useState<string | null>(null);
   const [pricingFailure, setPricingFailure] = useState<"range" | "read" | null>(null);
+  const pricingKeyRef = useRef<string | null>(null);
   // 概览的默认范围不是持久化偏好：每次从其它页面切回来都重新从「今日」开始。
   // 页面被 keepalive 缓存，仅靠 useState 初值只在进程启动时生效，所以盯住 active 的上升沿。
   const { active } = useKeepAliveContext();
@@ -138,21 +151,60 @@ export function HomePage() {
   const selectedRange = preset === "custom" ? customRange : presetRange(preset);
 
   useEffect(() => {
-    setRangeOverview(null);
-    setLoadedRange(null);
     setRangeError(null);
-  }, [preset, customRange, appliedModels]);
+  }, [preset, customRange, appliedModels, selectedSource]);
+
+  const showExternalBarEarly = Boolean(
+    externalStatus?.settings.enabled
+    && externalStatus.settings.merge_into_overview,
+  );
+  // 若用户关闭了外部总开关、合并开关或当前选中来源，自动回退到「全部」，防止首页永久空数据且无处取消。
+  useEffect(() => {
+    if (!externalStatus || !selectedSource || selectedSource === "byok") return;
+    if (!showExternalBarEarly) {
+      setSelectedSource(null);
+      return;
+    }
+    const stillVisible = externalStatus.sources.some(
+      s => s.id === selectedSource && (s.calls > 0 || (s.enabled && s.implemented && s.detected)),
+    );
+    if (!stillVisible) setSelectedSource(null);
+  }, [externalStatus, showExternalBarEarly, selectedSource]);
+
+  useEffect(() => {
+    let active = true;
+    const loadExt = () => {
+      void api.externalUsageStatus()
+        .then(next => { if (active) setExternalStatus(next); })
+        .catch(() => { });
+    };
+    loadExt();
+    window.addEventListener(EXTERNAL_USAGE_UPDATED_EVENT, loadExt);
+    return () => {
+      active = false;
+      window.removeEventListener(EXTERNAL_USAGE_UPDATED_EVENT, loadExt);
+    };
+  }, []);
+
+  useExternalUsageAutoSync({
+    active: location.pathname === "/",
+    enabled: Boolean(externalStatus?.settings.enabled),
+    intervalSeconds: externalStatus?.settings.foreground_sync_interval_seconds ?? DEFAULT_FOREGROUND_SYNC_SECONDS,
+  });
+
+  const tzOffsetMs = useMemo(() => -new Date().getTimezoneOffset() * 60_000, []);
 
   useEffect(() => {
     if (!selectedRange) return;
     lastRangeRefreshRef.current = Date.now();
     rangeBusyRef.current = true;
     setRangeBusy(true);
-    // 区间请求的代际管理在 rangeOverviewRequest.ts：快速切换尺度/刷新时 abort 上一发，
-    // 并且让旧的那一发回来后不再落地（失败时清掉区间数据并留下错误：`overview` 是全量
-    // 数据，拿它兜底会把"近30天"的徽标挂到全量数字上——宁可什么都不显示，也不能显示
-    // 错口径的数字）。
-    return requestRangeOverview({ range: selectedRange, modelHashes: appliedModels }, {
+    return requestRangeOverview({
+      range: selectedRange,
+      modelHashes: appliedModels,
+      sources: selectedSource ? [selectedSource] : undefined,
+      tzOffsetMs,
+    }, {
       onLoaded: (next, range) => {
         setRangeOverview(next);
         setLoadedRange(range);
@@ -167,9 +219,66 @@ export function HomePage() {
         setRangeBusy(false);
       },
     });
-    // overview 只在渲染里当兜底数据用，不参与这次请求；把它列进依赖会让每次
-    // store 刷新都重复抓同一段范围。
-  }, [preset, customRange, refreshVersion, appliedModels]);
+  }, [preset, customRange, refreshVersion, appliedModels, selectedSource, tzOffsetMs]);
+
+  const calendarDays = calendarSpan === "year" ? CALENDAR_DAYS_YEAR : CALENDAR_DAYS_HALF_YEAR;
+  const todayKey = localDateKey(Date.now());
+
+  // 每日用量热力图独立按本地时区自然日与当前来源/模型筛选拉取，确保点击任意一天与顶部 Token 总量精确一致。
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const endDay = new Date();
+    endDay.setHours(0, 0, 0, 0);
+    const startMs = endDay.getTime() - (calendarDays - 1) * DAY_MS;
+    const endMs = endDay.getTime() + DAY_MS;
+    void api.overview({
+      startMs,
+      endMs,
+      modelHashes: appliedModels,
+      sources: selectedSource ? [selectedSource] : undefined,
+      bucketMs: DAY_MS,
+      tzOffsetMs,
+    }, controller.signal)
+      .then((next) => {
+        if (active) setCalendarOverview(next);
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [calendarDays, todayKey, appliedModels, selectedSource, refreshVersion, tzOffsetMs, externalStatus?.settings.enabled]);
+
+  // 最近调用随顶部时间范围、工具来源与单模型筛选同步，并包含外部会话日志与官方透传调用。
+  // 注意：依赖 `[preset, customRange]` 而非 `selectedRange?.endMs`，避免每次渲染因 `now.getTime()` 变化重复请求。
+  const recentModel = appliedModels.length === 1 ? appliedModels[0] : undefined;
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const range = preset === "custom" ? customRange : presetRange(preset);
+    const route = selectedSource === "byok" ? "byok_all" : undefined;
+    const source = selectedSource && selectedSource !== "byok" ? selectedSource : undefined;
+    void api.callsPage({
+      page: 1,
+      pageSize: 6,
+      source,
+      route,
+      model: recentModel,
+      startMs: range?.startMs,
+      endMs: range?.endMs,
+    }, controller.signal)
+      .then((page) => {
+        if (active) setRecentCalls(page.items);
+      })
+      .catch(() => {
+        if (active) setRecentCalls([]);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [preset, customRange, selectedSource, recentModel, refreshVersion, externalStatus?.settings.enabled]);
 
   useEffect(() => {
     if (location.pathname !== "/") return;
@@ -206,6 +315,20 @@ export function HomePage() {
     };
   }, [location.pathname]);
 
+  // 订阅服务端 200ms 防抖推送的实时落盘事件：调用列表 1 秒节流、区间汇总 5 秒节流，避免高频写入放大重查询 IO。
+  useUsageLogRecorded(location.pathname === "/", () => {
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (now - lastCallsRefreshRef.current >= 1_000) {
+      lastCallsRefreshRef.current = now;
+      void appStore.refreshCalls();
+    }
+    if (now - lastRangeRefreshRef.current >= 5_000 && !rangeBusyRef.current) {
+      lastRangeRefreshRef.current = now;
+      setRefreshVersion((version) => version + 1);
+    }
+  });
+
   const hasPeakOffPeak = useMemo(() => hasPeakOffPeakPricing(pricing), [pricing]);
   const daySeriesTruncated = Boolean(
     loadedRange?.startMs != null
@@ -219,13 +342,32 @@ export function HomePage() {
     && (hasPeakOffPeak || daySeriesTruncated),
   );
 
+  const pricingRangeKey = loadedRange ? `${loadedRange.startMs ?? "all"}:${loadedRange.endMs ?? "all"}` : "none";
+  const pricingQueryKey = [
+    needsSecondaryPricingRead ? 1 : 0,
+    hasPeakOffPeak ? 1 : 0,
+    pricingRangeKey,
+    selectedSource ?? "",
+    appliedModels.join(","),
+  ].join("|");
+
   // 未启用分时定价且日序列完整覆盖所选区间时，直接复用主概览序列计算费用，跳过耗时的二次拉取；
   // 仅在启用峰谷分时计价或自定义范围超过 60 天被截断时才按需补全明细桶。
+  // 自动同步刷新 rangeOverview 时静默保留旧估算金额直到新数据抵达，仅在筛选条件或时间范围切换时才重置为计算中。
   useEffect(() => {
-    setPricingSeries(null);
-    setPricingSource(null);
-    setPricingFailure(null);
-    if (!needsSecondaryPricingRead || !loadedRange || !rangeOverview) return;
+    if (!needsSecondaryPricingRead || !loadedRange || !rangeOverview) {
+      pricingKeyRef.current = pricingQueryKey;
+      setPricingSeries(null);
+      setPricingSourceKey(null);
+      setPricingFailure(null);
+      return;
+    }
+    if (pricingKeyRef.current !== pricingQueryKey) {
+      pricingKeyRef.current = pricingQueryKey;
+      setPricingSeries(null);
+      setPricingSourceKey(null);
+      setPricingFailure(null);
+    }
     let pricingRange: { startMs: number; endMs: number };
     if (loadedRange.startMs != null && loadedRange.endMs != null) {
       pricingRange = { startMs: loadedRange.startMs, endMs: loadedRange.endMs };
@@ -233,25 +375,29 @@ export function HomePage() {
       const firstActive = rangeOverview.token_usage_series.find(isActiveBucket);
       if (!firstActive) {
         setPricingSeries([]);
-        setPricingSource(loadedRange);
+        setPricingSourceKey(pricingQueryKey);
         return;
       }
       pricingRange = { startMs: firstActive.bucket_start_ms, endMs: Date.now() };
     }
     let active = true;
+    const sourcesFilter = selectedSource ? [selectedSource] : undefined;
     const readSeries = !hasPeakOffPeak && pricingRange.endMs - pricingRange.startMs <= 1440 * DAY_MS
       ? api.overview({
         startMs: pricingRange.startMs,
         endMs: pricingRange.endMs,
         modelHashes: appliedModels,
+        sources: sourcesFilter,
         bucketMs: DAY_MS,
+        tzOffsetMs,
       }).then((next) => next.token_usage_series)
-      : fetchHourlyUsage(pricingRange, appliedModels);
+      : fetchHourlyUsage(pricingRange, appliedModels, sourcesFilter);
     void readSeries
       .then(series => {
         if (active) {
           setPricingSeries(series);
-          setPricingSource(loadedRange);
+          setPricingSourceKey(pricingQueryKey);
+          setPricingFailure(null);
         }
       })
       .catch((cause: unknown) => {
@@ -259,7 +405,7 @@ export function HomePage() {
         if (active) setPricingFailure(cause instanceof RangeError ? "range" : "read");
       });
     return () => { active = false; };
-  }, [rangeOverview, loadedRange, appliedModels, needsSecondaryPricingRead, hasPeakOffPeak]);
+  }, [rangeOverview, loadedRange, appliedModels, selectedSource, needsSecondaryPricingRead, hasPeakOffPeak, pricingQueryKey, tzOffsetMs]);
 
   const filteredOverview = rangeOverview ?? overview;
   const granularity = filteredOverview.token_usage_granularity;
@@ -270,21 +416,10 @@ export function HomePage() {
     if (firstActiveIdx === -1) return raw.slice(-30);
     return raw.slice(Math.max(0, firstActiveIdx - 1));
   }, [filteredOverview.token_usage_series, preset]);
-  const dailyTokenUsage = useMemo(() => displaySeries.map((bucket) => ({
-    bucketStartMs: bucket.bucket_start_ms,
-    inputTokens: bucket.input_tokens,
-    cacheReadTokens: bucket.cache_read_tokens,
-    cacheWriteTokens: bucket.cache_write_tokens,
-    outputTokens: bucket.output_tokens,
-  })), [displaySeries]);
-  // The calendar is labelled as the past year, so it reads the unfiltered overview.
-  // Feeding it the range-filtered series left eleven of the twelve months empty
-  // whenever a short range was selected, which is the default.
-  const todayKey = localDateKey(Date.now());
-  const calendarDays = calendarSpan === "year" ? CALENDAR_DAYS_YEAR : CALENDAR_DAYS_HALF_YEAR;
+  // 热力图展示近半年/近一年每日用量，按本地自然日与当前来源/模型筛选同步。
   const contribution = useMemo(
-    () => contributionCalendarData(overview, Date.now(), calendarDays),
-    [overview, todayKey, calendarDays],
+    () => contributionCalendarData(calendarOverview ?? overview, Date.now(), calendarDays),
+    [calendarOverview, overview, todayKey, calendarDays],
   );
   const metrics = {
     llmCalls: filteredOverview.metrics.llm_calls,
@@ -295,19 +430,25 @@ export function HomePage() {
     cacheReadTokens: filteredOverview.metrics.cache_read_tokens,
     cacheWriteTokens: filteredOverview.metrics.cache_write_tokens,
   };
-  const currency = currencyOf(locale);
+  const currency = useDisplayCurrency();
   const pricingInput = !rangeOverview
     ? null
     : needsSecondaryPricingRead
-      ? (pricingSource === loadedRange ? pricingSeries : null)
+      ? (pricingSourceKey === pricingQueryKey ? pricingSeries : null)
       : rangeOverview.token_usage_series;
   const estimate = useMemo(
     () => (pricingInput === null
       ? null
       : sumHourlyCost(pricingInput, pricing, currency, {
-        bucketMs: granularity === "minute" ? 60_000 : 3_600_000,
+        bucketMs: needsSecondaryPricingRead
+          ? (hasPeakOffPeak ? 3_600_000 : DAY_MS)
+          : granularity === "minute"
+            ? 60_000
+            : granularity === "hour"
+              ? 3_600_000
+              : DAY_MS,
       })),
-    [pricingInput, pricing, currency, granularity],
+    [pricingInput, pricing, currency, granularity, needsSecondaryPricingRead, hasPeakOffPeak],
   );
   const costs = useMemo(() => {
     const result = new Map<number, number>();
@@ -317,6 +458,14 @@ export function HomePage() {
     }
     return result;
   }, [estimate, granularity]);
+  const dailyTokenUsage = useMemo(() => displaySeries.map((bucket) => ({
+    bucketStartMs: bucket.bucket_start_ms,
+    inputTokens: bucket.input_tokens,
+    cacheReadTokens: bucket.cache_read_tokens,
+    cacheWriteTokens: bucket.cache_write_tokens,
+    outputTokens: bucket.output_tokens,
+    cost: estimate ? (costs.get(bucketStart(bucket.bucket_start_ms, granularity)) ?? null) : null,
+  })), [costs, displaySeries, estimate, granularity]);
   const stats = useMemo(() => bucketStats(displaySeries, costs), [displaySeries, costs]);
   const callCounts = useMemo(() => callsPerBucket(displaySeries), [displaySeries]);
   const modelRows = useMemo(() => estimate ? estimate.models.map(row => ({ ...row, share: estimate.totalTokens > 0 ? row.tokens / estimate.totalTokens : 0 })) : modelUsage(filteredOverview.token_usage_series), [estimate, filteredOverview.token_usage_series]);
@@ -481,7 +630,7 @@ export function HomePage() {
         estimate={estimate}
         pricingFailure={granularity === "day" ? pricingFailure : null}
         refreshVersion={refreshVersion}
-        onOpenPricing={() => void navigate("/settings?section=usage")}
+        onOpenPricing={() => void navigate("/pricing?tab=pricing")}
       />,
     },
     {
@@ -511,6 +660,7 @@ export function HomePage() {
             <DailyTokenUsageChart
               data={dailyTokenUsage}
               granularity={granularity}
+              currency={currency}
               onSelectBucket={(bucketStartMs) => zoomToRange(bucketStartMs, bucketStartMs + bucketSpan(bucketStartMs, granularity))}
             />
           </div>}
@@ -530,7 +680,7 @@ export function HomePage() {
           </div>
           <Button size="small" onClick={() => {
             setOnboardingDismissed(true);
-            try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "1"); } catch {}
+            try { localStorage.setItem(ONBOARDING_DISMISSED_KEY, "1"); } catch { }
           }}>{t("不再提示")}</Button>
         </div>
         <ol className={styles.onboardingSteps}>
@@ -598,10 +748,15 @@ export function HomePage() {
       content: <div className={styles.twoColumn}>
         <TitledCard
           title={t("最近调用")}
-          description={t("按时间倒序，点击一行查看完整请求。")}
+          description={modelEmptyScopeLabel
+            ? t("按 {scope} 倒序，点击一行查看完整请求。", { scope: modelEmptyScopeLabel })
+            : t("按时间倒序，点击一行查看完整请求。")}
           action={<button type="button" className={styles.linkButton} onClick={() => void navigate("/calls")}>{t("全部记录")}</button>}
         >
-          <RecentCalls calls={calls} onOpen={(call) => void appStore.openCallDetails(call.call_id)} />
+          <RecentCalls
+            calls={recentCalls ?? (!selectedSource && !recentModel && preset !== "custom" ? calls : [])}
+            onOpen={(call) => void appStore.openCallDetails(call.call_id)}
+          />
         </TitledCard>
         <TitledCard
           title={t("模型用量")}
@@ -610,35 +765,50 @@ export function HomePage() {
           {rangeError
             ? <div className={styles.emptyBlock}><small>{t("范围数据加载失败，暂时无法按模型统计。")}</small></div>
             : <ModelUsageList
-                rows={modelRows}
-                currency={currency}
-                emptyScopeLabel={modelEmptyScopeLabel}
-                onOpenPricing={() => void navigate("/settings?section=usage")}
-              />}
+              rows={modelRows}
+              currency={currency}
+              emptyScopeLabel={modelEmptyScopeLabel}
+              onOpenPricing={() => void navigate("/pricing?tab=pricing")}
+            />}
         </TitledCard>
       </div>,
     },
   ];
 
+  const showExternalBar = Boolean(
+    externalStatus?.settings.enabled
+    && externalStatus.settings.merge_into_overview,
+  );
+
   return <>
-    <PageActions><OverviewTimeRangeFilter
-      value={preset}
-      quick={quick}
-      customOpen={customOpen}
-      customStart={customStart}
-      customEnd={customEnd}
-      modelOptions={modelOptions}
-      selectedModels={selectedModels}
-      busy={busy || rangeBusy}
-      onSelect={selectPreset}
-      onQuickSelect={selectQuick}
-      onCustomOpenChange={openCustom}
-      onCustomStartChange={setCustomStart}
-      onCustomEndChange={setCustomEnd}
-      onSelectedModelsChange={setSelectedModels}
-      onCustomApply={applyCustom}
-      onRefresh={() => void refresh()}
-    /></PageActions>
+    <PageActions>
+      {showExternalBar && externalStatus && (
+        <SourceFilterBar
+          sources={externalStatus.sources}
+          selected={selectedSource}
+          onSelect={setSelectedSource}
+        />
+      )}
+      <CurrencySwitch compact />
+      <OverviewTimeRangeFilter
+        value={preset}
+        quick={quick}
+        customOpen={customOpen}
+        customStart={customStart}
+        customEnd={customEnd}
+        modelOptions={modelOptions}
+        selectedModels={selectedModels}
+        busy={busy || rangeBusy}
+        onSelect={selectPreset}
+        onQuickSelect={selectQuick}
+        onCustomOpenChange={openCustom}
+        onCustomStartChange={setCustomStart}
+        onCustomEndChange={setCustomEnd}
+        onSelectedModelsChange={setSelectedModels}
+        onCustomApply={applyCustom}
+        onRefresh={() => void refresh()}
+      />
+    </PageActions>
     <PageContent
       title={<PageTitle title={t("概览")} meta={t("用量、费用与调用，按 {range} 汇总", { range: rangeLabel })} />}
       sections={sections}
@@ -649,15 +819,15 @@ export function HomePage() {
 function bucketSpan(bucketStartMs: number, granularity: "minute" | "hour" | "day") {
   if (granularity === "minute") return 60_000;
   if (granularity === "hour") return 3_600_000;
-  // 日分桶按 UTC 对齐，用下一天的起点相减可避开夏令时。
+  // 日分桶已按本地自然日对齐，用下一本地日的起点相减可避开夏令时。
   const next = new Date(bucketStartMs);
-  next.setUTCDate(next.getUTCDate() + 1);
+  next.setDate(next.getDate() + 1);
   return next.getTime() - bucketStartMs;
 }
 
 function formatBucketLabel(bucketStartMs: number, granularity: "minute" | "hour" | "day", locale: string) {
   const date = new Date(bucketStartMs);
-  if (granularity === "day") return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
+  if (granularity === "day") return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(date);
   return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 

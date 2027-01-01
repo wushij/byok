@@ -631,7 +631,7 @@ mod tests {
                 versions,
                 vec![
                     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-                    23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+                    23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38
                 ]
             );
             assert_eq!(cursor_trace_usage_columns_exist, 6);
@@ -1072,8 +1072,9 @@ mod tests {
                 "llm_calls_created",
                 "llm_calls_model",
                 "llm_calls_run",
+                "llm_calls_status_created",
             ],
-            "重建后六个索引一个都不能少"
+            "重建与状态索引一个都不能少"
         );
 
         // 新来源可写、未知来源仍被 CHECK 拒绝。

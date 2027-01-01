@@ -1,0 +1,50 @@
+@use "../../styles/typography" as type;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 300px;
+  padding: 56px var(--oa-space-5);
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-card-radius);
+  box-shadow: var(--oa-shadow-card);
+}
+
+.iconBadge {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--oa-space-3);
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-md);
+}
+
+.title {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-base;
+  font-weight: type.$font-weight-semibold;
+  letter-spacing: type.$letter-spacing-tight;
+  line-height: type.$line-height-snug;
+}
+
+.description {
+  margin: 6px 0 0;
+  max-width: 56ch;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  line-height: type.$line-height-normal;
+}
+
+@media (max-width: 640px) {
+  .panel {
+    min-height: 220px;
+    padding: 40px var(--oa-space-4);
+  }
+}

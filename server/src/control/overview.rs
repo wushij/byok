@@ -17,6 +17,10 @@ pub struct OverviewRange {
     end_ms: Option<i64>,
     model_hashes: Option<String>,
     bucket_ms: Option<i64>,
+    /// 逗号分隔的来源过滤器（`"byok"` 表示 BYOK 自身出口，其余为外部 Agent ID）。
+    sources: Option<String>,
+    /// 客户端本地时区相对 UTC 的偏移（毫秒，例如东八区为 `+28800000`），仅作用于日粒度分桶。
+    tz_offset_ms: Option<i64>,
 }
 
 pub async fn get(
@@ -25,11 +29,13 @@ pub async fn get(
 ) -> Result<Json<Overview>> {
     Ok(Json(
         service
-            .overview(
+            .overview_with_sources_tz(
                 range.start_ms,
                 range.end_ms,
                 range.model_hashes.as_deref(),
                 range.bucket_ms,
+                range.sources.as_deref(),
+                range.tz_offset_ms.unwrap_or(0),
             )
             .await?,
     ))

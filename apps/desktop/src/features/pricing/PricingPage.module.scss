@@ -1,0 +1,77 @@
+@use "../../styles/typography" as type;
+
+.pageContent {
+  height: 100%;
+}
+
+.page {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oa-space-4);
+}
+
+.tabBar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-pill);
+}
+
+.tab {
+  height: 30px;
+  padding: 0 14px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast),
+    box-shadow var(--oa-transition-fast);
+
+  &:hover {
+    color: var(--vscode-foreground);
+  }
+
+  &[aria-selected="true"] {
+    color: var(--vscode-foreground);
+    background: var(--oa-surface-raised);
+    font-weight: type.$font-weight-semibold;
+    box-shadow: var(--oa-shadow-card);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.contentInner {
+  display: grid;
+  gap: var(--oa-space-4);
+  padding-bottom: var(--app-dock-clearance, 100px);
+
+  > section[hidden] {
+    display: none;
+  }
+}

@@ -101,6 +101,7 @@ impl Store {
         .bind(call.purpose.as_str())
         .execute(&self.pool)
         .await?;
+        crate::usage_events::notify_log_recorded();
         Ok(())
     }
 }
@@ -327,6 +328,7 @@ impl Store {
             .bind(call_id)
             .execute(&self.pool)
             .await?;
+        crate::usage_events::notify_log_recorded();
         Ok(())
     }
 

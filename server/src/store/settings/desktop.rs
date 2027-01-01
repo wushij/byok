@@ -38,6 +38,8 @@ pub struct DesktopSettings {
     /// 取值词汇表（`midnight` / `default-dark` / `system` / `zh-CN`…）由前端拥有，服务端只存不判。
     pub theme: Option<String>,
     pub locale: Option<String>,
+    /// 全局展示币种（`"CNY"` / `"USD"`）；缺省跟随界面语言。
+    pub display_currency: Option<String>,
     pub tutorial_read: Option<bool>,
     pub pending_update: Option<PendingUpdate>,
     /// 折叠状态：卡片键 → 是否展开。见 [`DesktopSettingsPatch::disclosure`] 的合并语义。
@@ -61,6 +63,7 @@ impl Default for DesktopSettings {
             show_cursor_model_badges: false,
             theme: None,
             locale: None,
+            display_currency: None,
             tutorial_read: None,
             pending_update: None,
             disclosure: BTreeMap::new(),
@@ -93,6 +96,8 @@ pub struct DesktopSettingsPatch {
     pub theme: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub locale: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub display_currency: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub tutorial_read: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -133,6 +138,9 @@ impl DesktopSettingsPatch {
         }
         if let Some(locale) = self.locale {
             settings.locale = locale;
+        }
+        if let Some(display_currency) = self.display_currency {
+            settings.display_currency = display_currency;
         }
         if let Some(tutorial_read) = self.tutorial_read {
             settings.tutorial_read = tutorial_read;

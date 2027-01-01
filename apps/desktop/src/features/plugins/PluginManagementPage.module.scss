@@ -18,15 +18,15 @@
 
 .pluginFilters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--oa-space-2);
+  gap: var(--oa-space-3);
   padding: var(--oa-space-3) var(--oa-card-padding);
 }
 
 .pluginSearch {
   width: 260px;
-  flex: 0 1 260px;
+  flex: 0 0 260px;
 }
 
 .pluginGrid {
@@ -35,12 +35,25 @@
   gap: var(--oa-space-3);
 }
 
-/* 订阅账号不是官方支持的接入方式；这句话要在插件卡片之前出现，不能只藏在某个弹窗里。 */
+/* 订阅账号不是官方支持的接入方式；紧跟搜索栏右侧单行常驻展示并配感叹号图标。 */
 .riskNote {
-  margin: calc(var(--oa-space-2) * -1) 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   color: var(--oa-warn);
   font-size: type.$font-size-2xs;
-  line-height: 1.5;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  svg {
+    flex: 0 0 auto;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .pluginCard {
@@ -260,8 +273,16 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
+  .pluginFilters {
+    flex-wrap: wrap;
+  }
+
   .pluginSearch {
     flex: 1 1 100%;
+  }
+
+  .riskNote {
+    white-space: normal;
   }
 }

@@ -215,6 +215,40 @@
   color: var(--vscode-descriptionForeground);
   font-size: type.$font-size-xs;
 }
+.movedBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--oa-space-3);
+  padding: 12px var(--oa-card-padding);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-lg);
+
+  > div:first-child {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+
+  strong {
+    font-size: type.$font-size-base;
+    font-weight: type.$font-weight-semibold;
+    color: var(--vscode-foreground);
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+  }
+}
+.movedBannerActions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 @media (max-width: 1000px) {
   .category { padding-inline: 8px; }

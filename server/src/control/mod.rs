@@ -3,23 +3,30 @@ mod app_info;
 mod calls;
 pub mod claude;
 pub mod codex;
+mod external_usage;
 mod harness;
+mod mcp;
 mod models;
 mod overview;
 mod plugins;
 mod ports;
 mod service;
 mod settings;
+mod skills;
 
 use axum::{
     body::{to_bytes, Body},
     extract::{DefaultBodyLimit, State},
     http::{header, header::CONTENT_TYPE, HeaderValue, Method, Request, Response, StatusCode},
     middleware::{self, Next},
-    response::IntoResponse,
+    response::{
+        sse::{Event, KeepAlive, Sse},
+        IntoResponse,
+    },
     routing::{any, get, post, put},
     Router,
 };
+use futures_util::stream;
 use tower_http::{
     cors::{AllowOrigin, CorsLayer},
     services::ServeDir,
@@ -142,9 +149,45 @@ async fn prepare_update_exit() -> StatusCode {
     StatusCode::NO_CONTENT
 }
 
+/// 实时事件推送 SSE 通道：广播 200ms 防抖后的 `usage-log-recorded` 失效信号，
+/// 驱动桌面端与 Web 端调用页 / 概览页无感即时刷新。
+async fn usage_events_sse(
+) -> Sse<impl futures_util::Stream<Item = std::result::Result<Event, std::convert::Infallible>>> {
+    let event_rx = crate::usage_events::subscribe();
+    let shutdown_rx = crate::usage_events::subscribe_shutdown();
+    let init_shutdown = *shutdown_rx.borrow();
+    let stream = stream::unfold(
+        (event_rx, shutdown_rx, init_shutdown),
+        |(mut event_rx, mut shutdown_rx, init_shutdown)| async move {
+            loop {
+                tokio::select! {
+                    changed = event_rx.changed() => {
+                        changed.ok()?;
+                        return Some((
+                            Ok(Event::default().event("usage-log-recorded").data("{}")),
+                            (event_rx, shutdown_rx, init_shutdown),
+                        ));
+                    }
+                    changed = shutdown_rx.changed() => {
+                        if changed.is_err() || *shutdown_rx.borrow() != init_shutdown {
+                            return None;
+                        }
+                    }
+                }
+            }
+        },
+    );
+    Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(std::time::Duration::from_secs(15))
+            .text("keepalive"),
+    )
+}
+
 pub fn api_router(service: ControlService) -> Router {
     Router::new()
         .route("/__byok-api__/api/app-info", get(app_info::get))
+        .route("/__byok-api__/api/events", get(usage_events_sse))
         .route(
             "/__byok-api__/api/app/prepare-update-exit",
             post(prepare_update_exit),
@@ -169,7 +212,109 @@ pub fn api_router(service: ControlService) -> Router {
             post(models::test).delete(models::cancel),
         )
         .route("/__byok-api__/api/llm-calls", get(calls::list))
+        .route("/__byok-api__/api/calls/page", get(calls::page))
         .route("/__byok-api__/api/llm-calls/{call_id}", get(calls::detail))
+        .route(
+            "/__byok-api__/api/external-usage/status",
+            get(external_usage::status),
+        )
+        .route(
+            "/__byok-api__/api/external-usage/settings",
+            get(external_usage::get_settings).put(external_usage::update_settings),
+        )
+        .route(
+            "/__byok-api__/api/external-usage/sync",
+            post(external_usage::sync_now),
+        )
+        .route(
+            "/__byok-api__/api/external-usage/clear",
+            post(external_usage::clear),
+        )
+        .route(
+            "/__byok-api__/api/external-usage/observed-models",
+            get(external_usage::observed_models),
+        )
+        .route(
+            "/__byok-api__/api/external-usage/pricing-sync/preview",
+            post(external_usage::preview_pricing_sync),
+        )
+        .route(
+            "/__byok-api__/api/external-usage/pricing-sync/apply",
+            post(external_usage::apply_pricing_sync),
+        )
+        .route("/__byok-api__/api/mcp", get(mcp::overview).post(mcp::upsert))
+        .route("/__byok-api__/api/mcp/bulk", post(mcp::bulk_toggle))
+        .route("/__byok-api__/api/mcp/discover", get(mcp::discover))
+        .route("/__byok-api__/api/mcp/import", post(mcp::import_discovered))
+        .route(
+            "/__byok-api__/api/mcp/ignored",
+            post(mcp::ignore_discovered).delete(mcp::clear_ignored),
+        )
+        .route(
+            "/__byok-api__/api/mcp/{id}",
+            axum::routing::delete(mcp::remove),
+        )
+        .route(
+            "/__byok-api__/api/mcp/{id}/apps/{app_id}",
+            put(mcp::toggle_app),
+        )
+        .route("/__byok-api__/api/skills", get(skills::overview))
+        .route("/__byok-api__/api/skills/local", post(skills::create_local))
+        .route(
+            "/__byok-api__/api/skills/local/import-path",
+            post(skills::import_local_path),
+        )
+        .route(
+            "/__byok-api__/api/skills/local/import-zip",
+            post(skills::import_local_zip),
+        )
+        .route("/__byok-api__/api/skills/bulk", post(skills::bulk_toggle))
+        .route(
+            "/__byok-api__/api/skills/discover",
+            get(skills::discover_local),
+        )
+        .route(
+            "/__byok-api__/api/skills/import",
+            post(skills::import_local_discovered),
+        )
+        .route(
+            "/__byok-api__/api/skills/ignored",
+            post(skills::ignore_discovered).delete(skills::clear_ignored),
+        )
+        .route(
+            "/__byok-api__/api/skills/repos",
+            post(skills::add_repo)
+                .put(skills::toggle_repo)
+                .delete(skills::remove_repo),
+        )
+        .route(
+            "/__byok-api__/api/skills/repos/discover",
+            get(skills::discover_repos),
+        )
+        .route(
+            "/__byok-api__/api/skills/marketplace/search",
+            get(skills::search_skills_sh),
+        )
+        .route(
+            "/__byok-api__/api/skills/repos/install",
+            post(skills::install_from_repo),
+        )
+        .route(
+            "/__byok-api__/api/skills/check-updates",
+            post(skills::check_updates),
+        )
+        .route(
+            "/__byok-api__/api/skills/{id}",
+            axum::routing::delete(skills::uninstall),
+        )
+        .route(
+            "/__byok-api__/api/skills/{id}/update",
+            post(skills::update_skill),
+        )
+        .route(
+            "/__byok-api__/api/skills/{id}/apps/{app_id}",
+            put(skills::toggle_app),
+        )
         .route("/__byok-api__/api/plugins", get(plugins::list))
         .route(
             "/__byok-api__/api/plugins/runtime",

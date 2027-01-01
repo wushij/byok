@@ -22,6 +22,8 @@ export type AppSnapshot = {
   showCursorModelBadges: boolean;
   ports: PortSettings;
   pricing: TokenPricingSettings;
+  /** 第一次定价规则请求是否已经成功返回；区分“还没加载”与“确实没有配置定价”。 */
+  pricingLoaded: boolean;
   busy: boolean;
   error: string | null;
   /** 本地管理服务连不上时为 true；界面据此持续重试并明确说明状态。 */
@@ -69,6 +71,7 @@ let snapshot: AppSnapshot = {
   showCursorModelBadges: false,
   ports: { proxy_port: 0, service_port: 0 },
   pricing: DEFAULT_TOKEN_PRICING,
+  pricingLoaded: false,
   busy: false,
   error: null,
   offline: false,
@@ -154,7 +157,7 @@ function commitPricingWrite(modelHash: string, saved: TokenPricingSettings, star
   }
   pricingWrites.set(modelHash, (pricingWrites.get(modelHash) ?? 0) + 1);
   markSettingsWritten("pricing");
-  update({ pricing: { models } });
+  update({ pricing: { models }, pricingLoaded: true });
 }
 
 export const appStore = {
@@ -186,7 +189,7 @@ export const appStore = {
     const results = await Promise.allSettled([
       api.models(signal),
       api.calls(signal),
-      api.overview(undefined, signal),
+      api.overview({ tzOffsetMs: -new Date().getTimezoneOffset() * 60_000 }, signal),
       api.observability(signal),
       api.ports(signal),
       api.pricingSettings(signal),
@@ -221,7 +224,10 @@ export const appStore = {
     if (overview.status === "fulfilled") patch.overview = overview.value;
     if (observability.status === "fulfilled" && !writtenSince("detailed")) patch.detailed = observability.value.detailed;
     if (ports.status === "fulfilled" && !writtenSince("ports")) patch.ports = ports.value;
-    if (pricing.status === "fulfilled" && !writtenSince("pricing")) patch.pricing = pricing.value;
+    if (pricing.status === "fulfilled") {
+      if (!writtenSince("pricing")) patch.pricing = pricing.value;
+      patch.pricingLoaded = true;
+    }
     if (cursorHarness.status === "fulfilled") patch.cursorHarness = cursorHarness.value;
     if (codexStatus.status === "fulfilled") patch.codexStatus = codexStatus.value;
     if (claudeStatus.status === "fulfilled") patch.claudeStatus = claudeStatus.value;
@@ -443,7 +449,7 @@ export const appStore = {
   /** Refresh the overview without pulling every unrelated desktop endpoint. */
   async refreshOverview() {
     try {
-      update({ overview: await api.overview(), offline: false });
+      update({ overview: await api.overview({ tzOffsetMs: -new Date().getTimezoneOffset() * 60_000 }), offline: false });
     } catch (cause) {
       if (cause instanceof ServiceUnreachableError) update({ offline: true });
       else update({ error: cause instanceof Error ? cause.message : String(cause) });
@@ -533,6 +539,15 @@ export const appStore = {
       return true;
     } catch (cause) {
       update({ error: cause instanceof Error ? cause.message : String(cause) });
+      return false;
+    }
+  },
+  async refreshPricing() {
+    try {
+      const next = await api.pricingSettings();
+      update({ pricing: next });
+      return true;
+    } catch {
       return false;
     }
   },

@@ -5,6 +5,7 @@ mod commit;
 mod compaction;
 mod desktop;
 mod external_api;
+mod external_usage;
 mod ports;
 mod pricing;
 mod proxy;
@@ -15,12 +16,16 @@ pub use commit::{CommitPromptLocale, CommitSettings};
 pub use compaction::CompactionSettings;
 pub use desktop::{DesktopSettings, DesktopSettingsPatch, PendingUpdate};
 pub use external_api::ExternalApiSettings;
+pub use external_usage::{
+    validate_pricing_source_url, validate_public_https_dns, ExternalUsageSettings,
+    ALL_EXTERNAL_SOURCES, DEFAULT_PRICING_SOURCE_URL, DEFAULT_SYNC_INTERVAL_MINUTES,
+};
 
 pub(crate) use ports::migrate_cursor_mode;
 pub use ports::{CursorMode, PortSettings, TabMode, TabSettings};
 pub use pricing::{
     CurrencyPricing, ModelTokenPricing, PeakSchedule, PeakTimeWindow, PricingMode, TokenPrice,
-    TokenPricingSettings,
+    TokenPricingSettings, USD_TO_CNY_RATE,
 };
 #[cfg(test)]
 pub(crate) use proxy::read_proxy_settings;
@@ -39,6 +44,8 @@ const CURSOR_MODE_KEY: &str = "cursor_mode";
 const LEGACY_CURSOR_TAKEOVER_KEY: &str = "cursor_takeover_enabled";
 /// 每个模型的单价规则表。
 const MODEL_PRICING_SETTINGS_KEY: &str = "model_token_pricing";
+/// 外部 Agent 会话日志同步开关与来源列表。
+const EXTERNAL_USAGE_SETTINGS_KEY: &str = "external_usage_settings";
 /// 每个模型偏离缺省值的能力声明（目前只有图片输入），见 `capabilities.rs`。
 pub(super) const MODEL_CAPABILITIES_SETTINGS_KEY: &str = "model_capabilities";
 /// 旧版的全套全局价。只读键已不存在；唯一剩下的用途是用户成功保存第一条

@@ -4,6 +4,12 @@ import { currencySymbol, type Currency } from "../home/metrics/tokenCost";
 /** 首字延迟超过该阈值（毫秒）时高亮提示慢响应。 */
 export const SLOW_FIRST_TOKEN_MS = 3_000;
 
+/** 可用于计算有效流式输出速度的最短生成耗时（毫秒），避免整包缓冲或时间戳重合算出百万级瞬时速率。 */
+export const MIN_OUTPUT_GENERATION_MS = 50;
+
+/** 输出速度合理上限（tokens/s）；超过该值视为突发缓冲/测速失真样本，不参与展示与均值统计。 */
+export const MAX_OUTPUT_TOKENS_PER_SEC = 1_000;
+
 export type CacheHitSummary = {
   hit: boolean;
   percent: number;
@@ -23,7 +29,7 @@ export type CallInputBreakdown = {
 };
 
 export type CallInputFields = Pick<LlmCall, "input_tokens" | "cache_read_tokens">
-  & Partial<Pick<LlmCall, "request_type" | "provider_type" | "context_input_tokens" | "cache_write_tokens" | "usage">>;
+  & Partial<Pick<LlmCall, "request_type" | "provider_type" | "context_input_tokens" | "cache_write_tokens" | "usage" | "input_token_semantics">>;
 
 function nonNegativeTokenCount(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : null;
@@ -42,7 +48,11 @@ export function callInputTokens(call: CallInputFields): CallInputBreakdown {
   const cachedSum = cacheReadTokens + cacheWriteTokens;
   const explicitContext = nonNegativeTokenCount(call.context_input_tokens)
     ?? nonNegativeTokenCount(call.usage?.context_input_tokens);
-  const isAnthropic = call.request_type === "anthropic" || call.provider_type === "anthropic";
+  const isFreshInput = call.request_type === "anthropic"
+    || call.provider_type === "anthropic"
+    || call.request_type === "session_log"
+    || call.input_token_semantics === 0
+    || call.input_token_semantics === 2;
 
   if (explicitContext !== null) {
     const totalInputTokens = Math.max(explicitContext, cachedSum);
@@ -63,7 +73,7 @@ export function callInputTokens(call: CallInputFields): CallInputBreakdown {
     };
   }
 
-  if (isAnthropic) {
+  if (isFreshInput) {
     return {
       freshInputTokens: rawInput,
       cacheReadTokens,
@@ -113,8 +123,8 @@ export function outputGenerationMs(
 }
 
 /**
- * 输出速度（tokens/s）：仅统计成功请求，且若存在首字时间戳但总耗时不大于首字则视为异常不计算，
- * 避免得出失真的极高瞬时速率。
+ * 输出速度（tokens/s）：仅统计成功请求，并剔除生成窗口过短（< 50ms）或速率超标（> 1000 t/s）
+ * 的失真样本（如上游整包缓冲下发导致首字与总耗时几乎重合），避免拉爆单行展示与平均速度。
  */
 export function outputTokensPerSec(
   call: Pick<LlmCall, "status" | "output_tokens" | "duration_ms" | "ttfr_ms" | "ttfb_ms">,
@@ -131,10 +141,11 @@ export function outputTokensPerSec(
     return null;
   }
   const genMs = outputGenerationMs(call);
-  if (genMs === null || !Number.isFinite(genMs) || genMs <= 0) {
+  if (genMs === null || !Number.isFinite(genMs) || genMs < MIN_OUTPUT_GENERATION_MS) {
     return null;
   }
-  return (call.output_tokens / genMs) * 1000;
+  const speed = (call.output_tokens / genMs) * 1000;
+  return Number.isFinite(speed) && speed <= MAX_OUTPUT_TOKENS_PER_SEC ? speed : null;
 }
 
 /** 速度展示格式：≥ 100 取整（148），其余保留一位小数（38.6）。 */

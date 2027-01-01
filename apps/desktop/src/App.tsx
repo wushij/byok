@@ -13,7 +13,10 @@ const CursorSettingsPage = lazy(() => import("./features/models/CursorSettingsPa
 const CodexSettingsPage = lazy(() => import("./features/codex/CodexSettingsPage").then((m) => ({ default: m.CodexSettingsPage })));
 const ClaudeSettingsPage = lazy(() => import("./features/claude/ClaudeSettingsPage").then((m) => ({ default: m.ClaudeSettingsPage })));
 const PluginManagementPage = lazy(() => import("./features/plugins/PluginManagementPage").then((m) => ({ default: m.PluginManagementPage })));
+const McpManagementPage = lazy(() => import("./features/mcp/McpManagementPage").then((m) => ({ default: m.McpManagementPage })));
+const SkillsManagementPage = lazy(() => import("./features/skills/SkillsManagementPage").then((m) => ({ default: m.SkillsManagementPage })));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const PricingPage = lazy(() => import("./features/pricing/PricingPage").then((m) => ({ default: m.PricingPage })));
 const TutorialPage = lazy(() => import("./features/tutorial/TutorialPage").then((m) => ({ default: m.TutorialPage })));
 
 export function App() {
@@ -30,10 +33,13 @@ export function App() {
                 <Route element={<AppLayout />}>
                   <Route index element={<HomePage />} />
                   <Route path="calls" element={<CallsPage />} />
+                  <Route path="pricing" element={<PricingPage />} />
                   <Route path="models" element={<ModelLibraryPage />} />
                   <Route path="harness/cursor" element={<CursorSettingsPage />} />
                   <Route path="harness/codex" element={<CodexSettingsPage />} />
                   <Route path="harness/claude" element={<ClaudeSettingsPage />} />
+                  <Route path="mcp" element={<McpManagementPage />} />
+                  <Route path="skills" element={<SkillsManagementPage />} />
                   <Route path="plugins" element={<PluginManagementPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="tutorial" element={<TutorialPage />} />

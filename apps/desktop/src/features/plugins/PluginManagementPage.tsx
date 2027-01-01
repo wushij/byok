@@ -133,11 +133,16 @@ export function PluginManagementPage() {
               ariaLabel={t("搜索插件")}
               placeholder={t("搜插件名称或作者…")}
             />
+            {visiblePlugins.length > 0 && (
+              <span className={styles.riskNote}>
+                <Icon icon={alertCircleIcon} size="1.15em" aria-hidden="true" />
+                <span>{t("订阅账号接入可能违反服务条款，风险由使用者承担。")}</span>
+              </span>
+            )}
             <span className={toolbar.spacer} />
             <span className={toolbar.count}>{t("共 {count} 个插件", { count: plugins.length })}</span>
           </div>
         </Card>
-        {visiblePlugins.length > 0 && <p className={styles.riskNote}>{t("订阅账号接入可能违反服务条款，风险由使用者承担。")}</p>}
         <PluginCards plugins={visiblePlugins} searching={Boolean(query)} onOpen={(pluginId, mode) => setSelected({ pluginId, mode })} />
       </div>
     : offline

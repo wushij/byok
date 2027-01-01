@@ -23,9 +23,217 @@ impl ControlService {
         model_hashes: Option<&str>,
         bucket_ms: Option<i64>,
     ) -> Result<Overview> {
-        self.store
-            .overview(start_ms, end_ms, model_hashes, bucket_ms)
+        self.overview_with_sources(start_ms, end_ms, model_hashes, bucket_ms, None)
             .await
+    }
+
+    pub async fn overview_with_sources(
+        &self,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        model_hashes: Option<&str>,
+        bucket_ms: Option<i64>,
+        sources: Option<&str>,
+    ) -> Result<Overview> {
+        self.overview_with_sources_tz(start_ms, end_ms, model_hashes, bucket_ms, sources, 0)
+            .await
+    }
+
+    pub async fn overview_with_sources_tz(
+        &self,
+        start_ms: Option<i64>,
+        end_ms: Option<i64>,
+        model_hashes: Option<&str>,
+        bucket_ms: Option<i64>,
+        sources: Option<&str>,
+        tz_offset_ms: i64,
+    ) -> Result<Overview> {
+        let settings = self.store.external_usage_settings().await?;
+        let requested_sources: Option<Vec<String>> = sources.and_then(|raw| {
+            let list: Vec<String> = raw
+                .split(',')
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty() && s != "all")
+                .collect();
+            (!list.is_empty()).then_some(list)
+        });
+        let include_all_byok = requested_sources
+            .as_ref()
+            .is_none_or(|list| list.iter().any(|s| s == "byok"));
+        // 外部来源筛选 `codex` / `claude_code` 同时合入 BYOK 转发的 `llm_calls`（已通过消影去重），
+        // 避免用户点击 Codex / Claude 图标时看不到经过本机网关转发的调用。
+        let byok_clients: Vec<&str> = match &requested_sources {
+            None => Vec::new(),
+            Some(list) if include_all_byok => Vec::new(),
+            Some(list) => {
+                let mut mapped = Vec::new();
+                for s in list {
+                    match s.as_str() {
+                        "codex" if !mapped.contains(&"codex") => mapped.push("codex"),
+                        "claude_code" | "claude" if !mapped.contains(&"claude") => {
+                            mapped.push("claude")
+                        }
+                        "cursor" | "grok_build" if !mapped.contains(&"cursor") => {
+                            mapped.push("cursor")
+                        }
+                        _ => {}
+                    }
+                }
+                mapped
+            }
+        };
+        let include_cursor_official = include_all_byok
+            || requested_sources
+                .as_ref()
+                .is_some_and(|list| list.iter().any(|s| s == "cursor" || s == "grok_build"));
+        let client_sources_json = (!include_all_byok && !byok_clients.is_empty())
+            .then(|| serde_json::to_string(&byok_clients).unwrap_or_else(|_| "[]".into()));
+        let include_llm_calls = include_all_byok || !byok_clients.is_empty();
+        let external_sources: Vec<String> = if model_hashes.is_some() || !settings.merges_external()
+        {
+            Vec::new()
+        } else if let Some(list) = &requested_sources {
+            list.iter()
+                .filter_map(|s| match s.as_str() {
+                    "byok" => None,
+                    "claude" => Some("claude_code"),
+                    other => Some(other),
+                })
+                .filter(|s| settings.enabled_sources.iter().any(|en| en == s))
+                .map(str::to_owned)
+                .collect()
+        } else {
+            settings.enabled_sources.clone()
+        };
+
+        let mut base = if include_llm_calls {
+            self.store
+                .overview_filtered(
+                    start_ms,
+                    end_ms,
+                    model_hashes,
+                    bucket_ms,
+                    tz_offset_ms,
+                    client_sources_json.as_deref(),
+                    include_cursor_official,
+                )
+                .await?
+        } else {
+            let empty_series = self
+                .store
+                .overview_filtered(
+                    start_ms,
+                    end_ms,
+                    Some("[]"),
+                    bucket_ms,
+                    tz_offset_ms,
+                    None,
+                    false,
+                )
+                .await?;
+            Overview {
+                metrics: crate::model::OverviewMetrics::default(),
+                token_usage_granularity: empty_series.token_usage_granularity,
+                token_usage_series: empty_series.token_usage_series,
+            }
+        };
+
+        if !external_sources.is_empty() {
+            // `store/overview.rs` 仅在 start_ms 与 end_ms 同时给出时才尊重自定义 `bucket_ms`，否则回退按本地自然日/粒度分桶。
+            let has_full_range = start_ms.is_some() && end_ms.is_some();
+            let step_ms = if has_full_range {
+                bucket_ms.filter(|ms| *ms >= 60_000)
+            } else {
+                None
+            }
+            .unwrap_or(match base.token_usage_granularity {
+                crate::model::TokenUsageGranularity::Minute => 60_000,
+                crate::model::TokenUsageGranularity::Hour => 3_600_000,
+                crate::model::TokenUsageGranularity::Day => 86_400_000,
+            });
+            let (ext_totals, mut ext_buckets) = self
+                .store
+                .external_overview_data_tz(
+                    start_ms,
+                    end_ms,
+                    &external_sources,
+                    step_ms,
+                    tz_offset_ms,
+                )
+                .await?;
+            let ext_metrics = ext_totals.into_metrics();
+            base.metrics.llm_calls = base.metrics.llm_calls.saturating_add(ext_metrics.llm_calls);
+            base.metrics.successful_calls = base
+                .metrics
+                .successful_calls
+                .saturating_add(ext_metrics.successful_calls);
+            base.metrics.failed_calls = base
+                .metrics
+                .failed_calls
+                .saturating_add(ext_metrics.failed_calls);
+            base.metrics.token_usage = base
+                .metrics
+                .token_usage
+                .saturating_add(ext_metrics.token_usage);
+            base.metrics.prompt_tokens = base
+                .metrics
+                .prompt_tokens
+                .saturating_add(ext_metrics.prompt_tokens);
+            base.metrics.input_tokens = base
+                .metrics
+                .input_tokens
+                .saturating_add(ext_metrics.input_tokens);
+            base.metrics.cache_read_tokens = base
+                .metrics
+                .cache_read_tokens
+                .saturating_add(ext_metrics.cache_read_tokens);
+            base.metrics.cache_write_tokens = base
+                .metrics
+                .cache_write_tokens
+                .saturating_add(ext_metrics.cache_write_tokens);
+            base.metrics.output_tokens = base
+                .metrics
+                .output_tokens
+                .saturating_add(ext_metrics.output_tokens);
+
+            for bucket in &mut base.token_usage_series {
+                if let Some(ext) = ext_buckets.remove(&bucket.bucket_start_ms) {
+                    bucket.input_tokens = bucket.input_tokens.saturating_add(ext.input_tokens);
+                    bucket.cache_read_tokens = bucket
+                        .cache_read_tokens
+                        .saturating_add(ext.cache_read_tokens);
+                    bucket.cache_write_tokens = bucket
+                        .cache_write_tokens
+                        .saturating_add(ext.cache_write_tokens);
+                    bucket.output_tokens = bucket.output_tokens.saturating_add(ext.output_tokens);
+                    for m in ext.models {
+                        if let Some(existing) = bucket.models.iter_mut().find(|e| {
+                            e.model_hash == m.model_hash
+                                && e.model_id == m.model_id
+                                && e.pricing_tier == m.pricing_tier
+                        }) {
+                            existing.llm_calls = existing.llm_calls.saturating_add(m.llm_calls);
+                            existing.input_tokens =
+                                existing.input_tokens.saturating_add(m.input_tokens);
+                            existing.cache_read_tokens = existing
+                                .cache_read_tokens
+                                .saturating_add(m.cache_read_tokens);
+                            existing.cache_write_tokens = existing
+                                .cache_write_tokens
+                                .saturating_add(m.cache_write_tokens);
+                            existing.cache_write_1h_tokens = existing
+                                .cache_write_1h_tokens
+                                .saturating_add(m.cache_write_1h_tokens);
+                            existing.output_tokens =
+                                existing.output_tokens.saturating_add(m.output_tokens);
+                        } else {
+                            bucket.models.push(m);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(base)
     }
 
     pub async fn calls(&self, limit: i64) -> Result<Vec<CallSummary>> {
@@ -34,10 +242,7 @@ impl ControlService {
             .llm_calls(limit)
             .await?
             .into_iter()
-            .map(|call| CallSummary {
-                call,
-                call_kind: "provider_llm",
-            })
+            .map(|call| CallSummary::plain(call, "provider_llm"))
             .collect::<Vec<_>>();
         calls.extend(
             self.store
@@ -58,14 +263,34 @@ impl ControlService {
             .llm_calls_per_client(&HARNESS_CLIENTS, limit_per_client)
             .await?
             .into_iter()
-            .map(|call| CallSummary {
-                call,
-                call_kind: "provider_llm",
-            })
+            .map(|call| CallSummary::plain(call, "provider_llm"))
             .collect())
     }
 
     pub async fn call(&self, call_id: &str) -> Result<CallDetail> {
+        if let Some(entry_id) = call_id.strip_prefix("ext:") {
+            let entry = self
+                .store
+                .external_usage_entry(entry_id)
+                .await?
+                .ok_or_else(|| Error::RunNotFound(format!("call {call_id}")))?;
+            return Ok(CallDetail {
+                call: CallSummary {
+                    call: entry.call,
+                    call_kind: "session_log",
+                    pricing_model: entry.pricing_model,
+                    input_token_semantics: entry.input_token_semantics,
+                    service_tier: entry.service_tier,
+                    pricing_tier: entry.pricing_tier,
+                    cache_write_1h_tokens: Some(entry.cache_write_1h_tokens),
+                },
+                request: None,
+                response_chunks: Vec::new(),
+                cursor_trace: None,
+                truncated: false,
+                compaction: None,
+            });
+        }
         if let Some(call) = self.store.llm_call(call_id).await? {
             let cursor_trace = self.cursor_trace_detail(&call.run_id).await?;
             let trace_truncated = cursor_trace.as_ref().is_some_and(|trace| trace.truncated);
@@ -87,10 +312,7 @@ impl ControlService {
                 request: self.store.llm_call_request(call_id).await?,
                 response_chunks,
                 truncated: chunks_truncated || trace_truncated,
-                call: CallSummary {
-                    call,
-                    call_kind: "provider_llm",
-                },
+                call: CallSummary::plain(call, "provider_llm"),
                 cursor_trace,
                 compaction,
             });
@@ -203,7 +425,17 @@ fn official_call(trace: CursorRunTraceSummary) -> CallSummary {
             ttft_ms: None,
             ttfr_ms: None,
             duration_ms: duration,
-            input_tokens: trace.input_tokens,
+            // 与 `unified_calls_page` / `overview` 对齐：标记 semantics=2 时必须先扣减缓存读/写为净输入，避免前端双算缓存。
+            input_tokens: trace.input_tokens.map(|input| {
+                input
+                    .saturating_sub(
+                        trace
+                            .cache_read_tokens
+                            .unwrap_or(0)
+                            .saturating_add(trace.cache_write_tokens.unwrap_or(0)),
+                    )
+                    .max(0)
+            }),
             context_input_tokens: None,
             output_tokens: trace.output_tokens,
             total_tokens: trace.total_tokens,
@@ -223,6 +455,11 @@ fn official_call(trace: CursorRunTraceSummary) -> CallSummary {
             purpose: "chat".into(),
         },
         call_kind: "cursor_official",
+        pricing_model: None,
+        input_token_semantics: Some(2),
+        service_tier: None,
+        pricing_tier: None,
+        cache_write_1h_tokens: None,
     }
 }
 
@@ -380,7 +617,8 @@ mod tests {
         assert_eq!(summary.call.route, "cursor_official");
         assert_eq!(summary.call.ttfb_ms, Some(250));
         assert_eq!(summary.call.duration_ms, Some(1_250));
-        assert_eq!(summary.call.input_tokens, Some(10_000));
+        assert_eq!(summary.call.input_tokens, Some(2_000));
+        assert_eq!(summary.input_token_semantics, Some(2));
         assert_eq!(summary.call.output_tokens, Some(400));
         assert_eq!(summary.call.total_tokens, Some(10_400));
         assert_eq!(summary.call.cache_read_tokens, Some(8_000));

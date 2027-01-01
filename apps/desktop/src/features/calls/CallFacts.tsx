@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, type LlmCall } from "../../shared/api";
-import { useI18n } from "../../i18n/store";
 import { Button } from "../../shared/ui/Button";
+import { useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
 import { estimateCallCost } from "../home/metrics/peakOffPeakPricing";
-import { currencyOf } from "../home/metrics/tokenCost";
-import { callClientLabel } from "../../shared/utils/callStatus";
+import { callClientLabel, isSessionLogRoute } from "../../shared/utils/callStatus";
 import { useAppStoreSelector } from "../../shared/store/appStore";
 import { formatCompactInteger } from "../../shared/utils/numberFormat";
 import { formatDuration } from "../../shared/utils/relativeTime";
@@ -34,10 +33,10 @@ function readAppVersion(): Promise<string | null> {
  * 报错时上游地址仍留在错误块里——"打到哪个上游失败"是排查的第一步。
  */
 export function CallFacts({ call }: { call: LlmCall }) {
-  const { locale } = useI18n();
-  const currency = currencyOf(locale);
+  const currency = useDisplayCurrency();
   const developerMode = useAppStoreSelector((state) => state.developerMode);
   const pricing = useAppStoreSelector((state) => state.pricing);
+  const isSessionLog = isSessionLogRoute(call.route);
   const tokens = call.total_tokens ?? callInputTokens(call).totalInputTokens + (call.output_tokens ?? 0);
   const speed = outputTokensPerSec(call);
   const speedText = speed !== null ? `${formatTokenSpeed(speed)} tokens/s` : "-";
@@ -48,10 +47,15 @@ export function CallFacts({ call }: { call: LlmCall }) {
   const costText = costEstimate
     ? formatCallCostExact(costEstimate.cost, currency)
     : t("未定价（需在设置中配置单价）");
+  const sessionNote = isSessionLog
+    ? t("来源：本地会话日志（仅记录指标，不保存对话正文）")
+    : null;
   const identity: Array<[string, string]> = developerMode ? [
     ["Call ID", call.call_id],
     ["Run ID", call.run_id],
     ["Conversation ID", call.conversation_id],
+    ...(sessionNote ? [[t("说明"), sessionNote] as [string, string]] : []),
+    ...(call.pricing_model ? [[t("命中定价键"), call.pricing_model] as [string, string]] : []),
     [t("上游调用序号"), numberText(call.provider_call_index)],
     ["Model Hash", call.model_hash ?? "-"],
     ["Created At", Number.isFinite(call.created_at_ms) ? `${call.created_at_ms} · ${new Date(call.created_at_ms).toLocaleString()}` : "-"],

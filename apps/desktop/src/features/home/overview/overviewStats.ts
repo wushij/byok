@@ -42,18 +42,18 @@ export function bucketStats(series: OverviewTokenUsageBucket[], costs: ReadonlyM
   });
 }
 
-/** 把时间戳对齐到该粒度的分桶起点，与服务端的分桶口径一致。 */
+/** 把时间戳对齐到本地时区的该粒度分桶起点，与服务端 `tz_offset_ms` 分桶口径一致。 */
 export function bucketStart(epochMs: number, granularity: TokenUsageGranularity): number {
   const at = new Date(epochMs);
   if (granularity === "minute") {
-    at.setUTCSeconds(0, 0);
+    at.setSeconds(0, 0);
     return at.getTime();
   }
   if (granularity === "hour") {
-    at.setUTCMinutes(0, 0, 0);
+    at.setMinutes(0, 0, 0);
     return at.getTime();
   }
-  at.setUTCHours(0, 0, 0, 0);
+  at.setHours(0, 0, 0, 0);
   return at.getTime();
 }
 

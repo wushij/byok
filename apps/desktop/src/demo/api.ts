@@ -1,4 +1,5 @@
 import { version as appVersion } from "../../package.json";
+import { setUsageEventsDisabled } from "../shared/utils/usageEvents";
 import type {
   CallDetail,
   ClaudeSettings,
@@ -12,10 +13,13 @@ import type {
   CursorMode,
   DesktopSettings,
   ExternalApiSettings,
+  ExternalUsageSettings,
+  ExternalUsageStatus,
   LlmCall,
   Model,
   ModelTokenPricing,
   TokenPricingSettings,
+  UnifiedCallPage,
   VisionSettings,
   Overview,
   OverviewTokenUsageBucket,
@@ -197,6 +201,31 @@ let compactionSettings: CompactionSettings = {
 };
 let visionSettings: VisionSettings = { mode: "disabled" };
 let externalApiSettings: ExternalApiSettings = { enabled: false, api_key: "" };
+let externalUsageSettings: ExternalUsageSettings = {
+  enabled: false,
+  merge_into_overview: true,
+  sync_interval_minutes: 10,
+  foreground_sync_interval_seconds: 5,
+  enabled_sources: ["claude_code", "codex", "opencode", "gemini_cli", "deepseek_harness", "antigravity", "workbuddy", "zcode", "codebuddy_cli", "grok_build"],
+  auto_pricing_sync: false,
+  pricing_source_url: "https://models.dev/api.json",
+  last_pricing_sync_at_ms: null,
+  last_pricing_sync_error: null,
+  deleted_pricing_model_ids: [],
+};
+function demoExternalUsageStatus(): ExternalUsageStatus {
+  return {
+    settings: externalUsageSettings,
+    syncing: false,
+    last_synced_at_ms: null,
+    last_report: null,
+    storage: { rows: 0, shadowed_rows: 0, files: 0, dedup_rows: 0, rollup_rows: 0, estimated_bytes: 0 },
+    sources: [
+      { id: "claude_code", label: "Claude Code", implemented: true, enabled: externalUsageSettings.enabled_sources.includes("claude_code"), detected: false, detected_files: 0, synced_files: 0, calls: 0, shadowed_calls: 0, root_hint: "~/.claude/projects" },
+      { id: "codex", label: "Codex", implemented: true, enabled: externalUsageSettings.enabled_sources.includes("codex"), detected: false, detected_files: 0, synced_files: 0, calls: 0, shadowed_calls: 0, root_hint: "~/.codex/sessions" },
+    ],
+  };
+}
 // 演示数据：数据库文件大，但大头是已删除数据留下的空闲页；有效数据、调用明细、对话内容、
 // 抓取缓存与大工具结果各自单列，正好演示每项该用哪个动作。
 // `conversation_retention_days` 与真实服务端的回收常量一致（见 server/src/store/retention.rs）。
@@ -231,6 +260,7 @@ let storage: StatisticsStorage = {
 };
 
 export function installDemoApi() {
+  setUsageEventsDisabled(true);
   const nativeFetch = window.fetch.bind(window);
 
   window.fetch = async (input, init) => {
@@ -257,6 +287,18 @@ export function installDemoApi() {
     }
     if (path === "/overview") return json(createOverview(url.searchParams));
     if (path === "/llm-calls") return json(calls);
+    if (path === "/calls/page") {
+      const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+      const pageSize = Math.max(1, Math.min(200, Number(url.searchParams.get("page_size") ?? 20) || 20));
+      const start = (page - 1) * pageSize;
+      const result: UnifiedCallPage = {
+        items: calls.slice(start, start + pageSize),
+        total: calls.length,
+        page,
+        page_size: pageSize,
+      };
+      return json(result);
+    }
     if (path.startsWith("/llm-calls/")) return json(createCallDetail(path.slice("/llm-calls/".length)));
     if (path === "/harness/cursor/status") return json(harnessStatus);
     if (path === "/harness/cursor/ca/initialize") return json(harnessStatus);
@@ -368,6 +410,159 @@ export function installDemoApi() {
     if (path === "/settings/external-api" && method === "PUT") {
       externalApiSettings = body as ExternalApiSettings;
       return json(externalApiSettings);
+    }
+    if (path === "/external-usage/status" && method === "GET") return json(demoExternalUsageStatus());
+    if (path === "/external-usage/settings" && method === "PUT") {
+      externalUsageSettings = body as ExternalUsageSettings;
+      return json(externalUsageSettings);
+    }
+    if (path === "/external-usage/sync" && method === "POST") {
+      return json({ started_at_ms: FIXED_NOW, finished_at_ms: FIXED_NOW, scanned_files: 0, inserted: 0, dedup_skipped: 0, shadowed: 0, errors: [] });
+    }
+    if (path === "/external-usage/clear" && method === "POST") {
+      return json({ rows: 0, shadowed_rows: 0, files: 0, dedup_rows: 0, rollup_rows: 0, estimated_bytes: 0 });
+    }
+    if (path === "/external-usage/observed-models" && method === "GET") return json([]);
+    if (path === "/external-usage/pricing-sync/preview") {
+      return json({ fetched_at_ms: FIXED_NOW, source_url: externalUsageSettings.pricing_source_url, items: [], skipped_locked: 0, skipped_peak_off_peak: 0 });
+    }
+    if (path === "/external-usage/pricing-sync/apply" && method === "POST") {
+      return json({ applied: 0, skipped_locked: 0, skipped_peak_off_peak: 0 });
+    }
+    if (path === "/mcp" && method === "GET") {
+      return json({ servers: [], tools: [], unmanaged_count: 0, ignored_count: 0 });
+    }
+    if (path === "/mcp" && method === "POST") {
+      const input = (body as Record<string, unknown> | null) ?? {};
+      return json({
+        id: String(input.id ?? "demo"),
+        name: String(input.name ?? input.id ?? "demo"),
+        server_config: input.server_config ?? {},
+        transport_type: "stdio",
+        summary: "",
+        description: input.description ?? null,
+        homepage: null,
+        docs: null,
+        tags: [],
+        enabled_apps: Array.isArray(input.enabled_apps) ? input.enabled_apps : [],
+        created_at_ms: FIXED_NOW,
+        updated_at_ms: FIXED_NOW,
+      });
+    }
+    if (path === "/mcp/bulk" && method === "POST") return json({ updated: 0, failed: [] });
+    if (path === "/mcp/discover" && method === "GET") return json([]);
+    if (path === "/mcp/import" && method === "POST") return json({ imported: 0, merged: 0, skipped: [] });
+    if (path === "/mcp/ignored" && (method === "POST" || method === "DELETE")) return empty();
+    if (/^\/mcp\/[^/]+$/.test(path) && method === "DELETE") return empty();
+    if (/^\/mcp\/[^/]+\/apps\/[^/]+$/.test(path) && method === "PUT") {
+      return json({
+        server: {
+          id: "demo",
+          name: "demo",
+          server_config: {},
+          transport_type: "stdio",
+          summary: "",
+          description: null,
+          homepage: null,
+          docs: null,
+          tags: [],
+          enabled_apps: [],
+          created_at_ms: FIXED_NOW,
+          updated_at_ms: FIXED_NOW,
+        },
+      });
+    }
+    if (path === "/skills" && method === "GET") {
+      return json({ skills: [], tools: [], repos: [], ssot_dir: "~/.byok/skills", shared_skills_dir: null, shared_skill_dirs: [], unmanaged_count: 0, ignored_count: 0 });
+    }
+    if (path === "/skills/local/import-zip" && method === "POST") {
+      return json({ installed: [], skipped: [] });
+    }
+    if ((path === "/skills/local" || path === "/skills/local/import-path" || path === "/skills/repos/install") && method === "POST") {
+      return json({
+        id: "demo-skill",
+        name: "demo-skill",
+        description: null,
+        directory: "demo-skill",
+        source_kind: path === "/skills/repos/install" ? "repo" : "local",
+        repo_host: null,
+        repo_owner: null,
+        repo_name: null,
+        repo_branch: null,
+        repo_path: null,
+        readme_url: null,
+        content_hash: null,
+        enabled_apps: [],
+        installed_at_ms: FIXED_NOW,
+        updated_at_ms: FIXED_NOW,
+      });
+    }
+    if (path === "/skills/bulk" && method === "POST") return json({ updated: 0, failed: [] });
+    if (path === "/skills/discover" && method === "GET") return json([]);
+    if (path === "/skills/import" && method === "POST") return json({ imported: 0, merged: 0, skipped: [] });
+    if (path === "/skills/ignored" && (method === "POST" || method === "DELETE")) return empty();
+    if (path === "/skills/repos" && method === "POST") {
+      return json({ host: "github.com", owner: "demo", name: "skills", branch: "main", enabled: true, created_at_ms: FIXED_NOW });
+    }
+    if (path === "/skills/repos" && (method === "PUT" || method === "DELETE")) return empty();
+    if (path === "/skills/repos/discover" && method === "GET") return json({ skills: [], failures: [] });
+    if (path === "/skills/marketplace/search" && method === "GET") {
+      return json({
+        query: url.searchParams.get("q") ?? "",
+        skills: [
+          {
+            key: "vercel-labs/agent-skills/vercel-react-best-practices",
+            name: "vercel-react-best-practices",
+            directory: "vercel-react-best-practices",
+            repo_host: "github.com",
+            repo_owner: "vercel-labs",
+            repo_name: "agent-skills",
+            repo_branch: "main",
+            installs: 1031080,
+            readme_url: "https://github.com/vercel-labs/agent-skills",
+          },
+        ],
+      });
+    }
+    if (path === "/skills/check-updates" && method === "POST") return json([]);
+    if (/^\/skills\/[^/]+$/.test(path) && method === "DELETE") return empty();
+    if (/^\/skills\/[^/]+\/update$/.test(path) && method === "POST") {
+      return json({
+        id: "demo-skill",
+        name: "demo-skill",
+        description: null,
+        directory: "demo-skill",
+        source_kind: "repo",
+        repo_host: null,
+        repo_owner: null,
+        repo_name: null,
+        repo_branch: null,
+        repo_path: null,
+        readme_url: null,
+        content_hash: null,
+        enabled_apps: [],
+        installed_at_ms: FIXED_NOW,
+        updated_at_ms: FIXED_NOW,
+      });
+    }
+    if (/^\/skills\/[^/]+\/apps\/[^/]+$/.test(path) && method === "PUT") {
+      return json({
+        id: "demo-skill",
+        name: "demo-skill",
+        description: null,
+        directory: "demo-skill",
+        source_kind: "local",
+        repo_host: null,
+        repo_owner: null,
+        repo_name: null,
+        repo_branch: null,
+        repo_path: null,
+        readme_url: null,
+        content_hash: null,
+        enabled_apps: [],
+        installed_at_ms: FIXED_NOW,
+        updated_at_ms: FIXED_NOW,
+      });
     }
     if (path === "/settings/pricing" && method === "GET") return json(pricingSettings);
     if (path.startsWith("/settings/pricing/")) {

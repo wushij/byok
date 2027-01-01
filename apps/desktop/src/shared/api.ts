@@ -454,6 +454,8 @@ export interface DesktopUiPreferences {
   theme?: string | null;
   /** "system" | "zh-CN" | "en-US" | "ru-RU" */
   locale?: string | null;
+  /** "CNY" | "USD"（缺省跟随界面语言，按 1 USD = 6.7 CNY 双向折算） */
+  display_currency?: "CNY" | "USD" | null;
   tutorial_read?: boolean | null;
   pending_update?: PendingUpdateRecord | null;
   /** 折叠状态：卡片键 → 是否展开。 */
@@ -517,6 +519,8 @@ export interface TokenPrice {
   output_per_million: number;
   /** 输入价格（缓存命中）。 */
   cache_read_per_million: number;
+  /** 输入价格（缓存写入，缺省为 0）。 */
+  cache_write_per_million?: number;
 }
 
 /** 单一币种下的整套价格。 */
@@ -541,6 +545,8 @@ export interface PeakSchedule {
   weekdays: number[];
   /** 高峰时间窗口列表。 */
   peak_windows: PeakTimeWindow[];
+  /** 是否跳过中国法定节假日（2026–2027 落在周一至周五的节假日全天按低谷价计算）。 */
+  exclude_cn_holidays?: boolean;
 }
 
 /** 首页「价值估算」的计价模式。 */
@@ -559,6 +565,105 @@ export interface ModelTokenPricing {
   usd: CurrencyPricing | null;
   /** 高峰时段配置（缺省按东八区工作日 09:00-12:00、14:00-18:00 处理）。 */
   schedule?: PeakSchedule;
+  /** 开启后外部参考价同步（如 models.dev）不会覆盖该规则。 */
+  locked?: boolean;
+  /** 规则来源标记：manual / preset / models_dev。 */
+  source?: string | null;
+}
+
+/** 外部 Agent 日志同步设置与状态。 */
+export interface ExternalUsageSettings {
+  enabled: boolean;
+  merge_into_overview: boolean;
+  sync_interval_minutes: number;
+  foreground_sync_interval_seconds: number;
+  enabled_sources: string[];
+  auto_pricing_sync: boolean;
+  pricing_source_url: string;
+  /** 最近一次自动定价同步成功时间（毫秒时间戳）。 */
+  last_pricing_sync_at_ms?: number | null;
+  /** 最近一次自动定价同步失败原因。 */
+  last_pricing_sync_error?: string | null;
+  /** 用户手动删除过的定价模型 ID 黑名单（小写）。 */
+  deleted_pricing_model_ids?: string[];
+}
+
+export interface ExternalSourceStatus {
+  id: string;
+  label: string;
+  implemented: boolean;
+  enabled: boolean;
+  detected: boolean;
+  detected_files: number;
+  synced_files: number;
+  calls: number;
+  shadowed_calls: number;
+  root_hint: string;
+}
+
+export interface SyncRunReport {
+  started_at_ms: number;
+  finished_at_ms: number;
+  scanned_files: number;
+  inserted: number;
+  dedup_skipped: number;
+  shadowed: number;
+  errors: string[];
+  busy_skipped?: boolean;
+}
+
+export interface ExternalStorageStats {
+  rows: number;
+  shadowed_rows: number;
+  files: number;
+  dedup_rows: number;
+  rollup_rows: number;
+  estimated_bytes: number;
+}
+
+export interface ExternalUsageStatus {
+  settings: ExternalUsageSettings;
+  syncing: boolean;
+  last_synced_at_ms: number | null;
+  last_report: SyncRunReport | null;
+  storage: ExternalStorageStats;
+  sources: ExternalSourceStatus[];
+}
+
+export interface ObservedExternalModel {
+  model_id: string;
+  source: string;
+  calls: number;
+}
+
+export interface ExternalPricingCandidate {
+  model_id: string;
+  display_name: string;
+  vendor: string;
+  input_per_million: number;
+  output_per_million: number;
+  cache_read_per_million: number;
+  cache_write_per_million: number;
+  status: "new" | "update";
+  previous_input: number | null;
+  previous_output: number | null;
+  previous_cache_read: number | null;
+  previous_cache_write: number | null;
+}
+
+export interface ExternalPricingPreview {
+  fetched_at_ms: number;
+  source_url: string;
+  items: ExternalPricingCandidate[];
+  skipped_locked: number;
+  skipped_peak_off_peak: number;
+}
+
+export interface UnifiedCallPage {
+  items: LlmCall[];
+  total: number;
+  page: number;
+  page_size: number;
 }
 
 /** 单价按模型的稳定标识保存，缺失条目表示未定价。 */
@@ -764,6 +869,8 @@ export interface ModelTokenUsage {
   cache_read_tokens: number;
   cache_write_tokens: number;
   output_tokens: number;
+  pricing_tier?: string | null;
+  cache_write_1h_tokens?: number;
 }
 
 export interface OverviewTokenUsageBucket {
@@ -782,9 +889,14 @@ export interface Overview {
 }
 
 export interface LlmCall {
-  client_source: "cursor" | "codex" | "claude" | "external_api" | "internal";
-  call_kind: "provider_llm" | "cursor_official";
-  route: "local_byok" | "official" | "cursor_official";
+  client_source: string;
+  call_kind: "provider_llm" | "cursor_official" | "session_log";
+  route: string;
+  pricing_model?: string | null;
+  input_token_semantics?: number | null;
+  service_tier?: string | null;
+  pricing_tier?: string | null;
+  cache_write_1h_tokens?: number | null;
   call_id: string;
   run_id: string;
   conversation_id: string;
@@ -879,6 +991,198 @@ export interface CallDetail {
   } | null;
   /** 这个 run 触发过上下文压缩时的记录。 */
   compaction: CompactionRecord | null;
+}
+
+export interface ToolTargetStatus {
+  id: string;
+  label: string;
+  supports_mcp: boolean;
+  supports_skills: boolean;
+  supports_sse: boolean;
+  sse_as_http?: boolean;
+  detected: boolean;
+  reads_shared_skills?: boolean;
+  mcp_path: string | null;
+  skills_dir: string | null;
+}
+
+export interface McpServerView {
+  id: string;
+  name: string;
+  server_config: Record<string, unknown>;
+  transport_type: "stdio" | "http" | "sse" | string;
+  summary: string;
+  description: string | null;
+  homepage: string | null;
+  docs: string | null;
+  tags: string[];
+  enabled_apps: string[];
+  created_at_ms: number;
+  updated_at_ms: number;
+}
+
+export interface McpOverview {
+  servers: McpServerView[];
+  tools: ToolTargetStatus[];
+  unmanaged_count: number;
+  ignored_count: number;
+}
+
+export interface DiscoveredMcpItem {
+  id: string;
+  spec: Record<string, unknown>;
+  transport_type: string;
+  summary: string;
+  sources: string[];
+  already_managed: boolean;
+  conflict: boolean;
+  ignored: boolean;
+}
+
+export interface UpsertMcpInput {
+  id: string;
+  name?: string;
+  server_config: Record<string, unknown>;
+  description?: string | null;
+  homepage?: string | null;
+  docs?: string | null;
+  tags?: string[];
+  enabled_apps?: string[];
+  sync_enabled_apps?: boolean;
+}
+
+export interface ImportMcpResult {
+  imported: number;
+  merged: number;
+  skipped: string[];
+}
+
+export interface BulkToggleResult {
+  updated: number;
+  failed: string[];
+}
+
+export interface SkillView {
+  id: string;
+  name: string;
+  description: string | null;
+  directory: string;
+  source_kind: "local" | "repo" | string;
+  repo_host: string | null;
+  repo_owner: string | null;
+  repo_name: string | null;
+  repo_branch: string | null;
+  repo_path: string | null;
+  readme_url: string | null;
+  content_hash: string | null;
+  enabled_apps: string[];
+  installed_at_ms: number;
+  updated_at_ms: number;
+}
+
+export interface SkillRepoRecord {
+  host: string;
+  owner: string;
+  name: string;
+  branch: string;
+  enabled: boolean;
+  created_at_ms: number;
+}
+
+export interface SkillsOverview {
+  skills: SkillView[];
+  tools: ToolTargetStatus[];
+  repos: SkillRepoRecord[];
+  ssot_dir: string;
+  shared_skills_dir?: string | null;
+  shared_skill_dirs?: string[];
+  unmanaged_count: number;
+  ignored_count: number;
+}
+
+export interface SkillConflictDetail {
+  app_id: string;
+  app_label: string;
+  files: string[];
+}
+
+export type SkillImportConflictPolicy = "preserve" | "overwrite" | "skip";
+
+export interface DiscoveredSkillItem {
+  directory: string;
+  name: string;
+  description: string | null;
+  sources: string[];
+  shared_sources?: string[];
+  has_shared_copy?: boolean;
+  baseline_source?: string | null;
+  baseline_label?: string | null;
+  conflicts?: SkillConflictDetail[];
+  sample_path: string;
+  already_managed: boolean;
+  ignored: boolean;
+}
+
+export interface ImportSkillResult {
+  imported: number;
+  merged: number;
+  skipped: string[];
+}
+
+export interface ImportZipResult {
+  installed: SkillView[];
+  skipped: string[];
+}
+
+export interface DiscoverableRepoSkill {
+  key: string;
+  name: string;
+  description: string | null;
+  directory: string;
+  repo_host: string;
+  repo_owner: string;
+  repo_name: string;
+  repo_branch: string;
+  repo_path: string;
+  readme_url: string | null;
+}
+
+export interface RepoFailure {
+  host: string;
+  owner: string;
+  name: string;
+  branch: string;
+  error: string;
+}
+
+export interface RepoDiscoveryResult {
+  skills: DiscoverableRepoSkill[];
+  failures: RepoFailure[];
+}
+
+export interface SkillsShItem {
+  key: string;
+  name: string;
+  directory: string;
+  repo_host: string;
+  repo_owner: string;
+  repo_name: string;
+  repo_branch: string;
+  installs: number;
+  readme_url: string;
+}
+
+export interface SkillsShSearchResult {
+  query: string;
+  skills: SkillsShItem[];
+}
+
+export interface SkillUpdateCheckItem {
+  id: string;
+  name: string;
+  directory: string;
+  has_update: boolean;
+  error: string | null;
 }
 
 const packagedDesktop = "__TAURI_INTERNALS__" in window
@@ -1377,13 +1681,15 @@ export const api = {
   // 连通性测试可能跑几十秒，关掉默认超时，沿用调用方传进来的取消信号。
   testModel: (hash: string, testId: string, signal?: AbortSignal) => request<ModelConnectivityResult>(`/models/${encodeURIComponent(hash)}/test/${encodeURIComponent(testId)}`, { method: "POST", signal, timeoutMs: null }),
   cancelModelTest: (hash: string, testId: string) => request<void>(`/models/${encodeURIComponent(hash)}/test/${encodeURIComponent(testId)}`, { method: "DELETE" }),
-  overview: (filter?: { startMs?: number; endMs?: number; modelHashes?: string[]; bucketMs?: number }, signal?: AbortSignal) => {
+  overview: (filter?: { startMs?: number; endMs?: number; modelHashes?: string[]; bucketMs?: number; sources?: string[]; tzOffsetMs?: number }, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (filter) {
       if (typeof filter.startMs === "number") params.set("start_ms", String(filter.startMs));
       if (typeof filter.endMs === "number") params.set("end_ms", String(filter.endMs));
       if (filter.modelHashes?.length) params.set("model_hashes", JSON.stringify(filter.modelHashes));
       if (filter.bucketMs) params.set("bucket_ms", String(filter.bucketMs));
+      if (filter.sources?.length) params.set("sources", filter.sources.join(","));
+      if (typeof filter.tzOffsetMs === "number") params.set("tz_offset_ms", String(filter.tzOffsetMs));
     }
     const query = params.toString();
     return request<Overview>(`/overview${query ? `?${query}` : ""}`, { signal }).then(report => {
@@ -1482,6 +1788,27 @@ export const api = {
   },
   setCursorMode: (mode: CursorMode, force = false) => request<CursorHarnessStatus>("/harness/cursor/mode", { method: "PUT", body: JSON.stringify({ mode, force }) }),
   calls: (signal?: AbortSignal) => request<unknown>("/llm-calls?limit=200", { signal }).then(rows => usableRows<LlmCall>(rows, "call_id", "调用记录").map(normalizeLlmCall)),
+  /** 仅拉取最新 1 条 BYOK 调用的 call_id，用于外部合并模式下低开销探测新调用。 */
+  latestCallId: (signal?: AbortSignal) => request<unknown>("/llm-calls?limit=1", { signal }).then(rows => {
+    const first = Array.isArray(rows) ? rows[0] : null;
+    return first && typeof first === "object" && typeof (first as { call_id?: unknown }).call_id === "string"
+      ? (first as { call_id: string }).call_id
+      : null;
+  }),
+  callsPage: (query: { page: number; pageSize: number; source?: string; route?: string; model?: string; status?: string; q?: string; startMs?: number; endMs?: number }, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ page: String(query.page), page_size: String(query.pageSize) });
+    if (query.source && query.source !== "all") params.set("source", query.source);
+    if (query.route && query.route !== "all") params.set("route", query.route);
+    if (query.model && query.model !== "all") params.set("model", query.model);
+    if (query.status && query.status !== "all") params.set("status", query.status);
+    if (query.q?.trim()) params.set("q", query.q.trim());
+    if (typeof query.startMs === "number") params.set("start_ms", String(query.startMs));
+    if (typeof query.endMs === "number") params.set("end_ms", String(query.endMs));
+    return request<UnifiedCallPage>(`/calls/page?${params.toString()}`, { signal }).then(page => ({
+      ...page,
+      items: Array.isArray(page.items) ? page.items.map(normalizeLlmCall) : [],
+    }));
+  },
   harnessCalls: (signal?: AbortSignal) => request<unknown>("/llm-calls?limit=200&per_client=true", { signal }).then(rows => usableRows<LlmCall>(rows, "call_id", "调用记录").map(normalizeLlmCall)),
   /**
    * 一次调用的完整记录。
@@ -1542,4 +1869,74 @@ export const api = {
   pricingSettings: (signal?: AbortSignal) => request<TokenPricingSettings>("/settings/pricing", { signal }).then(usablePricing),
   setModelPricing: (modelKey: string, pricing: ModelTokenPricing) => request<TokenPricingSettings>(`/settings/pricing/${encodeURIComponent(modelKey)}`, { method: "PUT", body: JSON.stringify(pricing) }).then(usablePricing),
   removeModelPricing: (modelKey: string) => request<TokenPricingSettings>(`/settings/pricing/${encodeURIComponent(modelKey)}`, { method: "DELETE" }).then(usablePricing),
+  externalUsageStatus: (signal?: AbortSignal) => request<ExternalUsageStatus>("/external-usage/status", { signal }),
+  setExternalUsageSettings: (settings: ExternalUsageSettings) => request<ExternalUsageSettings>("/external-usage/settings", { method: "PUT", body: JSON.stringify(settings) }),
+  syncExternalUsage: () => request<SyncRunReport>("/external-usage/sync", { method: "POST", timeoutMs: null }),
+  clearExternalUsage: (resetCursors: boolean) => request<ExternalStorageStats>("/external-usage/clear", { method: "POST", body: JSON.stringify({ reset_cursors: resetCursors }) }),
+  observedExternalModels: (signal?: AbortSignal) => request<ObservedExternalModel[]>("/external-usage/observed-models", { signal }),
+  previewExternalPricing: () => request<ExternalPricingPreview>("/external-usage/pricing-sync/preview", { method: "POST", timeoutMs: 30_000 }),
+  applyExternalPricing: (items: Array<{ model_id: string; input_per_million: number; output_per_million: number; cache_read_per_million: number; cache_write_per_million: number }>) =>
+    request<{ applied: number; skipped_locked: number; skipped_peak_off_peak: number }>("/external-usage/pricing-sync/apply", { method: "POST", body: JSON.stringify({ items }) }),
+  mcpOverview: (signal?: AbortSignal) => request<McpOverview>("/mcp", { signal }),
+  upsertMcp: (input: UpsertMcpInput) => request<McpServerView>("/mcp", { method: "POST", body: JSON.stringify(input) }),
+  removeMcp: (id: string, removeFromApps = true) =>
+    request<void>(`/mcp/${encodeURIComponent(id)}?remove_from_apps=${removeFromApps ? "true" : "false"}`, { method: "DELETE" }),
+  toggleMcpApp: (id: string, appId: string, enabled: boolean) =>
+    request<{ server: McpServerView }>(`/mcp/${encodeURIComponent(id)}/apps/${encodeURIComponent(appId)}`, { method: "PUT", body: JSON.stringify({ enabled }) }),
+  bulkToggleMcp: (appId: string, serverIds: string[], enabled: boolean) =>
+    request<BulkToggleResult>("/mcp/bulk", { method: "POST", body: JSON.stringify({ app_id: appId, server_ids: serverIds, enabled }) }),
+  discoverMcp: (includeIgnored = false) =>
+    request<DiscoveredMcpItem[]>(`/mcp/discover?include_ignored=${includeIgnored ? "true" : "false"}`),
+  importMcp: (ids: string[]) => request<ImportMcpResult>("/mcp/import", { method: "POST", body: JSON.stringify({ ids }) }),
+  ignoreMcp: (ids: string[]) => request<void>("/mcp/ignored", { method: "POST", body: JSON.stringify({ ids }) }),
+  clearIgnoredMcp: () => request<void>("/mcp/ignored", { method: "DELETE" }),
+  skillsOverview: (signal?: AbortSignal) => request<SkillsOverview>("/skills", { signal }),
+  createLocalSkill: (input: { directory: string; name?: string; description?: string; content?: string; enabled_apps?: string[] }) =>
+    request<SkillView>("/skills/local", { method: "POST", body: JSON.stringify(input) }),
+  importLocalSkillPath: (input: { path: string; enabled_apps?: string[] }) =>
+    request<SkillView>("/skills/local/import-path", { method: "POST", body: JSON.stringify(input) }),
+  importLocalSkillZip: (input: { filename: string; base64: string; enabled_apps?: string[] }) =>
+    request<ImportZipResult>("/skills/local/import-zip", { method: "POST", body: JSON.stringify(input), timeoutMs: 60_000 }),
+  toggleSkillApp: (id: string, appId: string, enabled: boolean) =>
+    request<SkillView>(`/skills/${encodeURIComponent(id)}/apps/${encodeURIComponent(appId)}`, { method: "PUT", body: JSON.stringify({ enabled }) }),
+  bulkToggleSkills: (appId: string, skillIds: string[], enabled: boolean) =>
+    request<BulkToggleResult>("/skills/bulk", { method: "POST", body: JSON.stringify({ app_id: appId, skill_ids: skillIds, enabled }) }),
+  uninstallSkill: (id: string, deleteFiles = true) =>
+    request<void>(`/skills/${encodeURIComponent(id)}?delete_files=${deleteFiles ? "true" : "false"}`, { method: "DELETE" }),
+  discoverLocalSkills: (includeIgnored = false) =>
+    request<DiscoveredSkillItem[]>(`/skills/discover?include_ignored=${includeIgnored ? "true" : "false"}`),
+  importLocalSkills: (
+    directories: string[],
+    options?: { conflict_policy?: SkillImportConflictPolicy; include_shared_sources?: boolean },
+  ) =>
+    request<ImportSkillResult>("/skills/import", {
+      method: "POST",
+      body: JSON.stringify({
+        directories,
+        conflict_policy: options?.conflict_policy ?? "preserve",
+        include_shared_sources: options?.include_shared_sources ?? false,
+      }),
+    }),
+  ignoreSkills: (directories: string[]) =>
+    request<void>("/skills/ignored", { method: "POST", body: JSON.stringify({ directories }) }),
+  clearIgnoredSkills: () => request<void>("/skills/ignored", { method: "DELETE" }),
+  addSkillRepo: (url: string, branch?: string) =>
+    request<SkillRepoRecord>("/skills/repos", { method: "POST", body: JSON.stringify({ url, branch }) }),
+  toggleSkillRepo: (host: string, owner: string, name: string, enabled: boolean) =>
+    request<void>("/skills/repos", { method: "PUT", body: JSON.stringify({ host, owner, name, enabled }) }),
+  removeSkillRepo: (host: string, owner: string, name: string) =>
+    request<void>("/skills/repos", { method: "DELETE", body: JSON.stringify({ host, owner, name }) }),
+  discoverRepoSkills: (force = false) =>
+    request<RepoDiscoveryResult>(`/skills/repos/discover?force=${force ? "true" : "false"}`, { timeoutMs: 60_000 }),
+  searchSkillsSh: (query: string, limit = 40, signal?: AbortSignal) =>
+    request<SkillsShSearchResult>(
+      `/skills/marketplace/search?q=${encodeURIComponent(query)}&limit=${encodeURIComponent(String(limit))}`,
+      { timeoutMs: 15_000, signal },
+    ),
+  installRepoSkill: (input: { host: string; owner: string; name: string; branch: string; repo_path: string; directory: string; enabled_apps?: string[] }) =>
+    request<SkillView>("/skills/repos/install", { method: "POST", body: JSON.stringify(input), timeoutMs: 60_000 }),
+  checkSkillUpdates: () =>
+    request<SkillUpdateCheckItem[]>("/skills/check-updates", { method: "POST", timeoutMs: 60_000 }),
+  updateSkill: (id: string) =>
+    request<SkillView>(`/skills/${encodeURIComponent(id)}/update`, { method: "POST", timeoutMs: 60_000 }),
 };

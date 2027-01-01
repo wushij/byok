@@ -6,7 +6,7 @@ import { appStore } from "../shared/store/appStore";
 import { themeOptions, type ThemeId } from "../shared/theme/theme";
 import { callStatusLabel } from "../shared/utils/callStatus";
 import { activityIcon, eyeIcon, refreshIcon } from "../shared/ui/icons";
-import { navCallsIcon, navHarnessIcon, navModelsIcon, navOverviewIcon, navPluginsIcon, navSettingsIcon, navTutorialIcon } from "../shared/ui/navIcons";
+import { navCallsIcon, navHarnessIcon, navMcpIcon, navModelsIcon, navOverviewIcon, navPluginsIcon, navPricingIcon, navSettingsIcon, navSkillsIcon, navTutorialIcon } from "../shared/ui/navIcons";
 
 export type PaletteCommand = {
   id: string;
@@ -68,6 +68,14 @@ export function commandPaletteCommands(input: {
       run: go("/calls"),
     },
     {
+      id: "page-pricing",
+      group: t("页面"),
+      label: t("计价"),
+      icon: navPricingIcon,
+      keywords: "计价 定价 价格 费用 用量 同步 币种 人民币 美元 汇率 峰谷 models.dev pricing cost currency",
+      run: go("/pricing"),
+    },
+    {
       id: "page-harness",
       group: t("页面"),
       label: t("接入"),
@@ -82,6 +90,22 @@ export function commandPaletteCommands(input: {
       icon: navModelsIcon,
       keywords: "模型 添加 导入 密钥 测试 模型管理 models library",
       run: go("/models"),
+    },
+    {
+      id: "page-mcp",
+      group: t("页面"),
+      label: "MCP",
+      icon: navMcpIcon,
+      keywords: "mcp model context protocol 服务器 工具 stdio http sse 同步",
+      run: go("/mcp"),
+    },
+    {
+      id: "page-skills",
+      group: t("页面"),
+      label: "Skills",
+      icon: navSkillsIcon,
+      keywords: "skills 技能 skill 仓库 符号链接 目录联接 同步",
+      run: go("/skills"),
     },
     {
       id: "page-plugins",
@@ -131,7 +155,30 @@ export function commandPaletteCommands(input: {
     })),
   ];
 
-  // 索引设置分类下的所有具体设置项（定价、代理、外部 API、压缩、存储、更新等）。
+  // 索引计价页面的子页签直达项，以及设置分类下的所有具体设置项。
+  const pricingSubPages: PaletteCommand[] = [
+    {
+      id: "pricing-rules",
+      group: t("计价"),
+      label: t("模型定价"),
+      hint: t("计价"),
+      icon: navPricingIcon,
+      keywords: "价格 定价 费用 币种 人民币 美元 汇率 高峰 低谷 models.dev token pricing cost currency цена тариф стоимость валюта",
+      searchOnly: true,
+      run: go("/pricing?tab=pricing"),
+    },
+    {
+      id: "pricing-sources",
+      group: t("计价"),
+      label: t("外部 Agent 用量同步"),
+      hint: t("计价"),
+      icon: navPricingIcon,
+      keywords: "外部 agent 用量 同步 codex claude opencode antigravity zcode workbuddy gemini dsh sync session usage",
+      searchOnly: true,
+      run: go("/pricing?tab=sources"),
+    },
+  ];
+
   const settings: PaletteCommand[] = settingsSections(developerMode).flatMap((section) =>
     section.items.map((item) => ({
       id: `setting-${item.id}`,
@@ -230,7 +277,7 @@ export function commandPaletteCommands(input: {
     run: () => { void appStore.openCallDetails(call.call_id); close(); },
   }));
 
-  return [...pages, ...clients, ...settings, ...actions, ...pluginCommands, ...modelCommands, ...callCommands];
+  return [...pages, ...clients, ...pricingSubPages, ...settings, ...actions, ...pluginCommands, ...modelCommands, ...callCommands];
 }
 
 function themeName(id: string) {

@@ -33,7 +33,16 @@ function demoPatterns() {
     patterns.add(`${match[1]}*`);
   }
   // 模型相关端点用正则匹配；形状变了必须同步这里，否则下面的覆盖断言会失明。
-  for (const shape of ["/models/*/duplicate", "/models/*/test/*", "/models/*"]) {
+  for (const shape of [
+    "/models/*/duplicate",
+    "/models/*/test/*",
+    "/models/*",
+    "/mcp/*",
+    "/mcp/*/apps/*",
+    "/skills/*",
+    "/skills/*/update",
+    "/skills/*/apps/*",
+  ]) {
     patterns.add(shape);
   }
   return [...patterns];
@@ -54,6 +63,7 @@ function matches(pattern, route) {
  * 悄悄 404：服务端新增路由时，测试会失败，必须选择“做进 Demo”或“写明不支持”。
  */
 const UNSUPPORTED = new Set([
+  "/events",
   "/plugins/*",
   "/plugins/oauth/*/poll",
   "/plugins/*/providers/*/models/enabled",

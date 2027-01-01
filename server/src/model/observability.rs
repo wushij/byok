@@ -327,6 +327,16 @@ mod overview {
         pub cache_read_tokens: i64,
         pub cache_write_tokens: i64,
         pub output_tokens: i64,
+        /// 特殊计价档位（如 Codex `fast,long_context`、`ultrafast_x3`），`None` 表示标准档。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub pricing_tier: Option<String>,
+        /// `cache_write_tokens` 中按 1 小时 TTL 写入的部分（Anthropic 1.6× 计价）。
+        #[serde(default, skip_serializing_if = "is_zero_i64")]
+        pub cache_write_1h_tokens: i64,
+    }
+
+    fn is_zero_i64(value: &i64) -> bool {
+        *value == 0
     }
 
     impl TokenUsageBucket {

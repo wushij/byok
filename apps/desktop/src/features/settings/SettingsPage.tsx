@@ -19,7 +19,6 @@ import { ExternalApiSettingsCard } from "./ExternalApiSettingsCard";
 import { HarnessHealthCard } from "./HarnessHealthCard";
 import { NetworkSettingsCard } from "./NetworkSettingsCard";
 import { PortSettingsCard } from "./PortSettingsCard";
-import { PricingSettingsCard } from "./PricingSettingsCard";
 import { StorageSettingsCard } from "./StorageSettingsCard";
 import { UpdateCard } from "./UpdateCard";
 import { VisionSettingsCard } from "./VisionSettingsCard";
@@ -110,7 +109,6 @@ export function SettingsPage() {
         <Switch checked={detailed} disabled={saving !== null} label={t("保存请求与响应")} onChange={value => void updateRecording(value)} />
       </div>
     </TitledCard>,
-    pricing: <PricingSettingsCard />,
     compaction: <CompactionSettingsCard visible={visibleItems.has("compaction")} />,
     storage: <StorageSettingsCard visible={visibleItems.has("storage")} />,
     developer: <TitledCard title={t("开发者模式")}>
@@ -137,6 +135,16 @@ export function SettingsPage() {
           分区里所有卡片各发一轮请求。 */}
       {sections.map(section => <section key={section.id} hidden={!shown.some(item => item.id === section.id)} className={styles.cards} aria-label={section.label}>
         {query.trim() && <h2 className={styles.resultsHeading}>{section.label}</h2>}
+        {section.id === "usage" && !query.trim() && <div className={styles.movedBanner}>
+          <div>
+            <strong>{t("模型定价与用量同步已移至「计价」页面")}</strong>
+            <small>{t("可从底部导航栏「计价」入口直接管理模型单价与外部工具用量同步来源。")}</small>
+          </div>
+          <div className={styles.movedBannerActions}>
+            <Button size="small" onClick={() => void navigate("/pricing?tab=pricing")}>{t("模型定价")}</Button>
+            <Button size="small" onClick={() => void navigate("/pricing?tab=sources")}>{t("用量同步")}</Button>
+          </div>
+        </div>}
         {section.items.map(item => <div key={item.id} hidden={!visibleItems.has(item.id)}>{items[item.id]}</div>)}
       </section>)}
       {destinations.map(item => <div key={item.label} className={styles.settingRow}><strong>{item.label}</strong><Button size="small" onClick={() => void navigate(item.path)}>{t("打开对应页面")}</Button></div>)}

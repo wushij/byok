@@ -5,6 +5,7 @@ import { Button } from "../../shared/ui/Button";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { StatusPill } from "../../shared/ui/StatusPill";
 import { TitledCard } from "../../shared/ui/TitledCard";
+import { useMessage } from "../../shared/ui/message";
 import { browserTimers, type PollTimers } from "../../shared/utils/pollTimers";
 import { loadWhenVisible } from "../../shared/utils/visibleLoad";
 import { loadStatisticsStorage } from "./settingsLoaders";
@@ -15,6 +16,7 @@ import styles from "./SettingsPage.module.scss";
 const CLEAR_POLL_MS = 1_500;
 
 export function StorageSettingsCard({ visible, timers = browserTimers }: { visible: boolean; timers?: PollTimers }) {
+  const message = useMessage();
   const developerMode = useAppStoreSelector((state) => state.developerMode);
   const [storage, setStorage] = useState<StatisticsStorage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +33,8 @@ export function StorageSettingsCard({ visible, timers = browserTimers }: { visib
   const [busy, setBusy] = useState(false);
   const [clearingScope, setClearingScope] = useState<StatisticsStorageScope>("details");
   const clearing = storage?.clearing ?? null;
+  const compactionBeforeRef = useRef<number | null>(null);
+  const wasCompactingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -83,16 +87,41 @@ export function StorageSettingsCard({ visible, timers = browserTimers }: { visib
     finally { setBusy(false); }
   };
 
+  const notifyCompactionFinished = (next: StatisticsStorage, beforeTotal: number | null) => {
+    if (next.compaction_failed) return;
+    const afterTotal = (Number.isFinite(next.database_bytes) ? next.database_bytes : 0)
+      + (Number.isFinite(next.wal_bytes) ? next.wal_bytes : 0);
+    const freed = beforeTotal !== null ? Math.max(0, beforeTotal - afterTotal) : 0;
+    if (freed > 0) {
+      message(t("数据库压缩完成，已释放 {size}", { size: formatBytes(freed) }));
+    } else {
+      message(t("数据库压缩完成"));
+    }
+  };
+
   const compact = async () => {
     setBusy(true);
     setError(null);
     setPollError(null);
+    const beforeTotal = storage
+      ? (Number.isFinite(storage.database_bytes) ? storage.database_bytes : 0)
+        + (Number.isFinite(storage.wal_bytes) ? storage.wal_bytes : 0)
+      : null;
     try {
-      setStorage(await api.compactStatisticsStorage());
+      const next = await api.compactStatisticsStorage();
+      setStorage(next);
       setCompactOpen(false);
       setFailedAction(null);
+      if (next.compaction_requested || next.compacting) {
+        compactionBeforeRef.current = beforeTotal;
+        message(t("已开始后台压缩，完成后会提醒你。"));
+      } else {
+        compactionBeforeRef.current = null;
+        notifyCompactionFinished(next, beforeTotal);
+      }
       await appStore.refresh();
     } catch (cause) {
+      compactionBeforeRef.current = null;
       setFailedAction({ kind: "compact" });
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -103,7 +132,8 @@ export function StorageSettingsCard({ visible, timers = browserTimers }: { visib
   const callDetailDays = retentionDays(storage?.call_detail_retention_days);
   const artifactDays = retentionDays(storage?.artifact_retention_days);
   const progress = clearing ? clearingCounter(clearingScope, clearing) : 0;
-  const maintenanceActive = Boolean(clearing || storage?.compaction_requested || storage?.compacting);
+  const compactionActive = Boolean(storage?.compaction_requested || storage?.compacting);
+  const maintenanceActive = Boolean(clearing || compactionActive);
   const wasMaintenanceActiveRef = useRef(false);
   useEffect(() => {
     if (wasMaintenanceActiveRef.current && !maintenanceActive) {
@@ -111,6 +141,13 @@ export function StorageSettingsCard({ visible, timers = browserTimers }: { visib
     }
     wasMaintenanceActiveRef.current = maintenanceActive;
   }, [maintenanceActive]);
+  useEffect(() => {
+    if (wasCompactingRef.current && !compactionActive && storage) {
+      notifyCompactionFinished(storage, compactionBeforeRef.current);
+      compactionBeforeRef.current = null;
+    }
+    wasCompactingRef.current = compactionActive;
+  }, [compactionActive, storage]);
   const actionBlocked = busy || maintenanceActive;
   const canCompact = Boolean(storage && Number.isFinite(storage.database_free_bytes) && storage.database_free_bytes > 0 && !actionBlocked);
   const usedBytes = storage && Number.isFinite(storage.database_used_bytes) ? storage.database_used_bytes : 0;

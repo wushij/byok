@@ -119,6 +119,8 @@ impl App {
             plugins,
             clients.clone(),
         )?;
+        control.external_usage().spawn_scheduler();
+        control.spawn_pricing_sync_scheduler();
         let harness = control.cursor_harness().clone();
         let mut router = api::router(registry.clone(), clients.clone(), harness.clone())?;
         router = router.merge(external_api);
@@ -296,6 +298,7 @@ impl App {
                     }
                     codex_cleaned = true;
                     registry.shutdown().await;
+                    crate::usage_events::notify_shutdown();
                     drain_server(&mut server, DRAIN_BUDGET).await?;
                     Ok(())
                 }

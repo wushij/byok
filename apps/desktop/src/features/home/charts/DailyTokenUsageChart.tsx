@@ -4,6 +4,7 @@ import type { TokenUsageGranularity } from "../../../shared/api";
 import { useAppStoreSelector } from "../../../shared/store/appStore";
 import { useI18n } from "../../../i18n/store";
 import { formatCompactInteger } from "../../../shared/utils/numberFormat";
+import { formatCost, type Currency } from "../metrics/tokenCost";
 import { EChart } from "./EChart";
 import { chartPalette } from "./chartTheme";
 import styles from "./DailyTokenUsageChart.module.scss";
@@ -14,6 +15,8 @@ export type DailyTokenUsage = {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
+  /** 该时段已定价模型的估算费用；未算出或无定价时为 `null`。 */
+  cost?: number | null;
 };
 
 type TooltipItem = {
@@ -76,7 +79,7 @@ function pad(value: number) {
 }
 
 function formatDay(value: Date) {
-  return `${value.getUTCMonth() + 1}/${value.getUTCDate()}`;
+  return `${value.getMonth() + 1}/${value.getDate()}`;
 }
 
 function totalTokens(day: DailyTokenUsage) {
@@ -95,10 +98,12 @@ function niceMaximum(value: number) {
 export function DailyTokenUsageChart({
   data,
   granularity,
+  currency = "CNY",
   onSelectBucket,
 }: {
   data: DailyTokenUsage[];
   granularity: TokenUsageGranularity;
+  currency?: Currency;
   /** 点击柱子可将首页时间范围收窄到该时段。 */
   onSelectBucket?: (bucketStartMs: number) => void;
 }) {
@@ -111,7 +116,7 @@ export function DailyTokenUsageChart({
     cacheWrite: palette.cacheWrite,
     output: palette.output,
   };
-  const monthFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }), [locale]);
+  const monthFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { month: "short" }), [locale]);
   const maximumTotal = data.reduce((maximum, day) => Math.max(maximum, totalTokens(day)), 0);
   const axisMaximum = niceMaximum(maximumTotal);
   const emptyBarHeight = axisMaximum * EMPTY_BAR_RATIO;
@@ -181,17 +186,40 @@ export function DailyTokenUsageChart({
           const day = first ? data[first.dataIndex] : undefined;
           if (!day) return "";
           const total = totalTokens(day);
+          const totalInput = day.inputTokens + day.cacheReadTokens + day.cacheWriteTokens;
+          const cacheHitRate = totalInput > 0 ? (day.cacheReadTokens / totalInput) * 100 : null;
+          const cacheTone = cacheHitRate === null
+            ? "var(--vscode-descriptionForeground)"
+            : cacheHitRate >= 50
+              ? "var(--oa-ok)"
+              : cacheHitRate > 0
+                ? "var(--oa-warn)"
+                : "var(--vscode-descriptionForeground)";
           const row = (color: string, label: string, value: number) => {
             const pct = total > 0 && value > 0 ? ` <span style="opacity:.65">(${((value / total) * 100).toFixed(0)}%)</span>` : "";
             return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><span>${colorMark(color)}${label}</span><span style="font-variant-numeric:tabular-nums;font-weight:500">${formatCompactInteger(value)}${pct}</span></div>`;
           };
+          const metaRows: string[] = [];
+          if (cacheHitRate !== null) {
+            metaRows.push(
+              `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><span style="opacity:.82">${t("缓存命中率")}</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:${cacheTone}">${cacheHitRate.toFixed(1)}%</span></div>`,
+            );
+          }
+          if (typeof day.cost === "number" && Number.isFinite(day.cost)) {
+            metaRows.push(
+              `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><span style="opacity:.82">${t("估算费用")}</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:var(--oa-ok)">${formatCost(day.cost, currency)}</span></div>`,
+            );
+          }
           return [
             `<div style="font-weight:600;margin-bottom:2px">${formatTooltipTime(day.bucketStartMs, granularity, locale)}</div>`,
-            `<div style="opacity:.82;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--oa-border-subtle)">${t("总 Token：{tokens}", { tokens: formatCompactInteger(total) })}</div>`,
+            `<div style="color:var(--vscode-descriptionForeground);padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--oa-border-subtle)">${t("总 Token：{tokens}", { tokens: `<strong style="font-weight:600;color:var(--vscode-foreground);font-variant-numeric:tabular-nums">${formatCompactInteger(total)}</strong>` })}</div>`,
             row(seriesColors.input, t("输入（非缓存）"), day.inputTokens),
             row(seriesColors.cacheRead, t("缓存输入"), day.cacheReadTokens),
             row(seriesColors.cacheWrite, t("缓存写入"), day.cacheWriteTokens),
             row(seriesColors.output, t("模型输出"), day.outputTokens),
+            metaRows.length > 0
+              ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--oa-border-subtle)">${metaRows.join("")}</div>`
+              : "",
           ].join("");
         },
       },
@@ -256,7 +284,7 @@ export function DailyTokenUsageChart({
         } : series),
       ],
     };
-  }, [averageLevel, axisMaximum, clickable, data, emptyBarHeight, granularity, locale, meanLineColor, monthFormatter, palette.axis, palette.grid, pointerColor, seriesColors.cacheRead, seriesColors.cacheWrite, seriesColors.input, seriesColors.output, theme, topBandPerBucket, topRadius]);
+  }, [averageLevel, axisMaximum, clickable, currency, data, emptyBarHeight, granularity, locale, meanLineColor, monthFormatter, palette.axis, palette.grid, pointerColor, seriesColors.cacheRead, seriesColors.cacheWrite, seriesColors.input, seriesColors.output, theme, topBandPerBucket, topRadius]);
 
   return <div className={styles.root}>
     <EChart
@@ -281,14 +309,14 @@ function formatAxisLabel(bucketStartMs: number, granularity: TokenUsageGranulari
   const value = new Date(bucketStartMs);
   if (granularity === "minute") return `${pad(value.getHours())}:${pad(value.getMinutes())}`;
   if (granularity === "hour") return `${pad(value.getHours())}:00`;
-  if (value.getUTCDate() === 1) return monthFormatter.format(value);
+  if (value.getDate() === 1) return monthFormatter.format(value);
   return formatDay(value);
 }
 
 function formatTooltipTime(bucketStartMs: number, granularity: TokenUsageGranularity, locale: string) {
   const value = new Date(bucketStartMs);
   if (granularity === "day") {
-    return new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(value);
+    return new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(value);
   }
   return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(value);
 }

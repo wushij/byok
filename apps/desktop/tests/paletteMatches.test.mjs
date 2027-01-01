@@ -66,8 +66,8 @@ test("the empty-query list shows complete core navigation without model, plugin,
 
   assert.deepEqual(
     pageIds,
-    ["page-overview", "page-calls", "page-harness", "page-models", "page-plugins", "page-settings", "page-tutorial"],
-    "默认列表必须保留全部 7 个一级页面，不能被截断",
+    ["page-overview", "page-calls", "page-pricing", "page-harness", "page-models", "page-mcp", "page-skills", "page-plugins", "page-settings", "page-tutorial"],
+    "默认列表必须保留全部 10 个一级页面，不能被截断",
   );
   assert.equal(rows.some((command) => command.id === "theme-midnight"), false, "当前已是该主题时不再展示冗余的切换项");
   assert.equal(rows.some((command) => command.id.startsWith("model-")), false, "空搜索时不把底层模型列进默认列表");
@@ -82,14 +82,19 @@ test("the empty-query list shows complete core navigation without model, plugin,
   assert.equal(new Set(seen).size, seen.length, "同一组的命令不能被别的组隔开");
 });
 
-test("search finds settings items like pricing and navigates straight to the target section", async () => {
+test("search finds pricing subpages and settings items and navigates straight to the target view", async () => {
   const { commands, paletteMatches, visited } = await palette();
 
   const pricingHits = paletteMatches(commands, "定价");
-  assert.equal(pricingHits[0]?.id, "setting-pricing", "搜「定价」必须命中模型定价设置项");
-  assert.equal(pricingHits[0]?.hint, "记录与定价");
+  assert.equal(pricingHits[0]?.id, "pricing-rules", "搜「定价」必须命中模型定价入口");
+  assert.equal(pricingHits[0]?.hint, "计价");
   pricingHits[0].run();
-  assert.equal(visited.at(-1), "/settings?section=usage");
+  assert.equal(visited.at(-1), "/pricing?tab=pricing");
+
+  const sourceHits = paletteMatches(commands, "用量同步");
+  assert.ok(sourceHits.some((item) => item.id === "pricing-sources"), "搜「用量同步」要命中外部 Agent 用量同步入口");
+  sourceHits.find((item) => item.id === "pricing-sources").run();
+  assert.equal(visited.at(-1), "/pricing?tab=sources");
 
   const apiHits = paletteMatches(commands, "外部 API");
   assert.ok(apiHits.some((item) => item.id === "setting-external-api"), "搜「外部 API」要命中对应设置项");

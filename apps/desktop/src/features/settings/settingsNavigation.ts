@@ -1,5 +1,5 @@
 export type SettingsSectionId = "general" | "network" | "usage" | "advanced" | "about";
-export type SettingsItemId = "appearance" | "app" | "api-keys" | "cursor-badges" | "vision" | "proxy" | "external-api" | "recording" | "pricing" | "storage" | "compaction" | "developer" | "harness-health" | "ports" | "diagnostics" | "update";
+export type SettingsItemId = "appearance" | "app" | "api-keys" | "cursor-badges" | "vision" | "proxy" | "external-api" | "recording" | "storage" | "compaction" | "developer" | "harness-health" | "ports" | "diagnostics" | "update";
 export type SettingsSection = {
   id: SettingsSectionId;
   label: string;
@@ -20,9 +20,8 @@ export function settingsSections(developerMode: boolean): SettingsSection[] {
       { id: "proxy", label: t("出网代理"), keywords: "网络 代理 proxy network address auth 认证 прокси сеть авторизация" },
       { id: "external-api", label: t("外部 API"), keywords: "外部 api openai anthropic 接口 api key 密钥 external внешний ключ" },
     ] },
-    { id: "usage", label: t("记录与定价"), items: [
+    { id: "usage", label: t("记录与存储"), items: [
       { id: "recording", label: t("调用记录"), keywords: "详细 请求 响应 隐私 detailed recording request response подробности запрос ответ" },
-      { id: "pricing", label: t("模型定价"), keywords: "价格 定价 费用 币种 高峰 低谷 token pricing cost currency цена тариф стоимость валюта" },
       { id: "compaction", label: t("上下文压缩"), keywords: "压缩 上下文 摘要 保留 compact compression summary context сжатие контекст сводка" },
       { id: "storage", label: t("存储管理"), keywords: "存储 空间 清理 删除 磁盘 storage cleanup disk хранилище очистка диск" },
     ] },
@@ -46,6 +45,8 @@ export function settingsDestinations(query: string) {
   return [
     { label: t("Tab 补全"), keywords: "tab 补全 autocomplete автодополнение", path: "/harness/cursor?section=tools" },
     { label: t("提交信息模型"), keywords: "commit 提交 prompt 提示词 коммит промпт", path: "/harness/cursor?section=tools" },
+    { label: t("模型定价"), keywords: "计价 价格 定价 费用 币种 人民币 美元 汇率 高峰 低谷 models.dev token pricing cost currency цена тариф стоимость валюта", path: "/pricing?tab=pricing" },
+    { label: t("外部 Agent 用量同步"), keywords: "外部 agent 用量 同步 codex claude opencode antigravity zcode workbuddy gemini dsh sync session usage", path: "/pricing?tab=sources" },
     { label: t("导入模型"), keywords: "import 导入 模型 импорт модель", path: "/models" },
   ].filter(item => matchesWords(`${item.label} ${item.keywords}`, words));
 }

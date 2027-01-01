@@ -6,8 +6,8 @@
   flex-direction: column;
   gap: var(--oa-space-2);
 
-  /* Pagination is a sibling of the viewport in this layout. */
-  > :last-child {
+  /* 分页条存在时紧跟视口之后且不参与伸缩；隐藏内部分页时避免误伤 .viewport。 */
+  > :not(:first-child) {
     flex: 0 0 auto;
   }
 }
@@ -22,9 +22,9 @@
 }
 
 /* 与表头和每一行共用的列模板（12 列：展开、状态、模型、思考强度、时间、路由、首字、总耗时、速度、Token、费用、操作）。
-   在 1280px 常规窗口下无需横向滚动；更窄窗口下通过 ScrollableContent horizontal 横向滚动，
-   避免压扁数字或把右侧操作列挤出视野。 */
-$columns: 24px 78px minmax(148px, 1.35fr) 76px 78px 86px 64px 68px 82px minmax(160px, 1.15fr) 78px 32px;
+   在 1280px 常规窗口下尽量一屏完整呈现；更窄窗口下通过 ScrollableContent horizontal 横向滚动，
+   避免压扁数字、路由标签溢出重叠或把右侧操作列挤出视野。 */
+$columns: 24px 74px minmax(148px, 1.35fr) 72px 76px minmax(126px, 148px) 62px 66px 78px minmax(160px, 1.15fr) 78px 32px;
 
 .table {
   width: 100%;
@@ -221,14 +221,38 @@ $columns: 24px 78px minmax(148px, 1.35fr) 76px 78px 86px 64px 68px 82px minmax(1
   opacity: 0.78;
 }
 
+.routeIcon {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+}
+
+.routeCell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.routeText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .time { color: var(--vscode-foreground); }
 
 .route {
+  max-width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   height: 22px;
-  padding: 0 9px;
+  padding: 0 9px 0 6px;
   white-space: nowrap;
+  overflow: hidden;
   color: var(--oa-accent);
   background: var(--oa-accent-soft);
   border-radius: var(--oa-radius-pill);
@@ -371,5 +395,69 @@ $columns: 24px 78px minmax(148px, 1.35fr) 76px 78px 86px 64px 68px 82px minmax(1
   /* 展开面板的缩进跟着展开按钮走：12px 内边距 + 22px 按钮 + 8px 间距。 */
   .expansion {
     padding-left: calc(var(--oa-space-3) + 22px + var(--oa-space-2));
+  }
+}
+
+/* 首屏骨架屏：保持与真实表头相同的列模板与行高，数据返回时原地切换无抖动。 */
+@keyframes callSkeletonShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+.skeletonRow {
+  pointer-events: none;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
+.skeletonBlock {
+  display: block;
+  height: 12px;
+  border-radius: var(--oa-radius-xs);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--vscode-foreground) 6%, transparent) 25%,
+    color-mix(in srgb, var(--vscode-foreground) 12%, transparent) 50%,
+    color-mix(in srgb, var(--vscode-foreground) 6%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: callSkeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.skeletonDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.skeletonPill {
+  width: 58px;
+  height: 22px;
+  border-radius: var(--oa-radius-pill);
+}
+
+.skeletonPillSm {
+  width: 48px;
+  height: 20px;
+  border-radius: var(--oa-radius-pill);
+}
+
+.skeletonPillWide {
+  width: 108px;
+  height: 22px;
+  border-radius: var(--oa-radius-pill);
+}
+
+.skeletonTokenCol {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonBlock {
+    animation: none;
   }
 }

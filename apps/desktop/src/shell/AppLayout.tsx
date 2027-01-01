@@ -5,11 +5,14 @@ import {
   Blocks,
   BookOpen,
   Boxes,
+  Coins,
   Link2,
   Moon,
   ScrollText,
   Search,
+  Server,
   Settings,
+  Sparkles,
   Sun,
 } from "lucide-react";
 import { useLocation } from "react-router-dom";
@@ -33,7 +36,7 @@ import { OfflineBanner } from "./OfflineBanner";
 import { PageActionsTarget } from "./PageActions";
 import { PageCacheErrorBoundary, PageErrorBoundary } from "./PageErrorBoundary";
 
-const keptAlivePages = ["/", "/calls", "/models", "/settings", "/harness/cursor", "/harness/codex", "/harness/claude", "/plugins", "/tutorial"];
+const keptAlivePages = ["/", "/calls", "/pricing", "/models", "/settings", "/harness/cursor", "/harness/codex", "/harness/claude", "/mcp", "/skills", "/plugins", "/tutorial"];
 
 export function AppLayout() {
   const busy = useAppStoreSelector((state) => state.busy);
@@ -125,6 +128,13 @@ export function AppLayout() {
       groupKey: "overview",
     },
     {
+      id: "pricing",
+      title: t("计价"),
+      icon: <Coins strokeWidth={1.85} />,
+      to: "/pricing",
+      groupKey: "overview",
+    },
+    {
       id: "harness",
       title: t("接入"),
       tooltip: harnessEntry ? `${t("接入")} · ${harnessEntry.label}` : t("接入"),
@@ -144,12 +154,26 @@ export function AppLayout() {
       groupKey: "workspace",
     },
     {
+      id: "mcp",
+      title: "MCP",
+      icon: <Server strokeWidth={1.85} />,
+      to: "/mcp",
+      groupKey: "system",
+      groupLabel: t("扩展与系统"),
+    },
+    {
+      id: "skills",
+      title: "Skills",
+      icon: <Sparkles strokeWidth={1.85} />,
+      to: "/skills",
+      groupKey: "system",
+    },
+    {
       id: "plugins",
       title: t("插件配置"),
       icon: <Blocks strokeWidth={1.85} />,
       to: "/plugins",
       groupKey: "system",
-      groupLabel: t("系统与插件"),
     },
     {
       id: "settings",

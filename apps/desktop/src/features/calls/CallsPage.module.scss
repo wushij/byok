@@ -58,16 +58,22 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   background: var(--oa-surface-raised);
   border: 1px solid var(--oa-border);
   border-radius: var(--oa-card-radius);
   box-shadow: var(--oa-shadow-card);
   overflow: hidden;
 
-  > * {
+  > :first-child {
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
+  }
+
+  > :not(:first-child) {
+    flex: 0 0 auto;
+    min-width: 0;
   }
 }
 
@@ -76,6 +82,33 @@
   display: grid;
   align-content: start;
   padding: var(--oa-space-4);
+}
+
+.factSkeleton {
+  display: inline-block;
+  width: 46px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: var(--oa-radius-xs);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--vscode-foreground) 6%, transparent) 25%,
+    color-mix(in srgb, var(--vscode-foreground) 12%, transparent) 50%,
+    color-mix(in srgb, var(--vscode-foreground) 6%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: callsFactShimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes callsFactShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .factSkeleton {
+    animation: none;
+  }
 }
 
 @media (max-width: 900px) {

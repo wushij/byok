@@ -7,12 +7,13 @@ import { Pagination } from "../../shared/ui/Pagination";
 import { Meter } from "../../shared/ui/ProgressRing";
 import { StatusPill } from "../../shared/ui/StatusPill";
 import { Icon } from "../../shared/ui/Icon";
+import { SourceIcon } from "../../shared/ui/SourceIcon";
 import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { CallFacts } from "./CallFacts";
 import { chartPalette } from "../home/charts/chartTheme";
+import { useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
 import { estimateCallCost } from "../home/metrics/peakOffPeakPricing";
-import { currencyOf } from "../home/metrics/tokenCost";
 import { callRouteLabel, callStatusLabel, callStatusTone } from "../../shared/utils/callStatus";
 import { formatInteger } from "../../shared/utils/numberFormat";
 import { formatDuration, formatRelativeTime } from "../../shared/utils/relativeTime";
@@ -51,15 +52,27 @@ export function callListEmptyCopy(noCallsYet: boolean) {
     };
 }
 
-export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: LlmCall[]; noCallsYet?: boolean; onDetails: (call: LlmCall) => void }) {
+export function CallTable({
+  calls,
+  noCallsYet = false,
+  hidePagination = false,
+  loading = false,
+  onDetails,
+}: {
+  calls: LlmCall[];
+  noCallsYet?: boolean;
+  hidePagination?: boolean;
+  loading?: boolean;
+  onDetails: (call: LlmCall) => void;
+}) {
   const { locale } = useI18n();
-  const currency = currencyOf(locale);
+  const currency = useDisplayCurrency();
   const pricing = useAppStoreSelector((state) => state.pricing);
   useAppStoreSelector((state) => state.theme);
   const palette = chartPalette();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(200);
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: "created_at", descending: true });
 
   const sorted = useMemo(() => {
@@ -93,7 +106,9 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
-  const rows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const rows = hidePagination
+    ? sorted
+    : sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const toggleSort = (key: SortKey) => setSort((current) => current.key === key
     ? { key, descending: !current.descending }
@@ -101,7 +116,7 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
 
   // 一条记录都没有，和"被筛掉了"是两回事：第一种情况下让人去清筛选条件，是把用户
   // 支到一件不存在的事上（首屏就是这个状态）。
-  if (calls.length === 0) {
+  if (!loading && calls.length === 0) {
     const copy = callListEmptyCopy(noCallsYet);
     return <EmptyState icon={activityIcon} title={copy.title} description={copy.description} />;
   }
@@ -128,7 +143,29 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
           <SortHeader label={t("费用")} active={sort.key === "cost"} descending={sort.descending} onClick={() => toggleSort("cost")} />
           <span className={styles.actionsCell} role="columnheader">{t("操作")}</span>
         </div>
-        {rows.map((call) => {
+        {loading
+          ? Array.from({ length: 12 }, (_, index) => (
+            <div key={`sk-${index}`} className={styles.rowGroup} aria-hidden="true">
+              <div className={`${styles.row} ${styles.skeletonRow}`}>
+                <span className={`${styles.skeletonBlock} ${styles.skeletonDot}`} />
+                <span className={`${styles.skeletonBlock} ${styles.skeletonPill}`} />
+                <span className={styles.skeletonBlock} style={{ width: `${62 + (index % 3) * 14}%` }} />
+                <span className={`${styles.skeletonBlock} ${styles.skeletonPillSm}`} />
+                <span className={styles.skeletonBlock} style={{ width: "74%" }} />
+                <span className={`${styles.skeletonBlock} ${styles.skeletonPillWide}`} />
+                <span className={styles.skeletonBlock} style={{ width: "78%", justifySelf: "end" }} />
+                <span className={styles.skeletonBlock} style={{ width: "72%", justifySelf: "end" }} />
+                <span className={`${styles.skeletonBlock} ${styles.skeletonPill}`} style={{ justifySelf: "end" }} />
+                <span className={styles.skeletonTokenCol}>
+                  <span className={styles.skeletonBlock} style={{ width: `${56 + (index % 4) * 10}%`, height: 11 }} />
+                  <span className={styles.skeletonBlock} style={{ width: "100%", height: 4 }} />
+                </span>
+                <span className={styles.skeletonBlock} style={{ width: "82%", justifySelf: "end" }} />
+                <span className={`${styles.skeletonBlock} ${styles.skeletonDot}`} style={{ justifySelf: "center" }} />
+              </div>
+            </div>
+          ))
+          : rows.map((call) => {
           const inputBreakdown = callInputTokens(call);
           const total = call.total_tokens ?? (inputBreakdown.totalInputTokens + (call.output_tokens ?? 0));
           const isOpen = expanded === call.call_id;
@@ -139,11 +176,14 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
           const slowTtfb = isSlowFirstToken(call.ttfb_ms);
           const costEstimate = estimateCallCost(call, pricing, currency);
           const periodLabel = costEstimate
-            ? costEstimate.period === "peak"
-              ? t("高峰")
-              : costEstimate.period === "off_peak"
-                ? t("低谷")
-                : t("固定")
+            ? [
+              costEstimate.period === "peak"
+                ? t("高峰")
+                : costEstimate.period === "off_peak"
+                  ? t("低谷")
+                  : t("固定"),
+              ...(costEstimate.tierLabels ?? []),
+            ].join(" · ")
             : null;
 
           return <div key={call.call_id} className={styles.rowGroup}>
@@ -177,8 +217,11 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
               <span className={styles.time} role="cell" title={Number.isFinite(call.created_at_ms) ? new Date(call.created_at_ms).toLocaleString() : "-"}>
                 {formatRelativeTime(call.created_at_ms, locale)}
               </span>
-              <span role="cell">
-                <span className={styles.route} data-route={call.route}>{callRouteLabel(call)}</span>
+              <span className={styles.routeCell} role="cell">
+                <span className={styles.route} data-route={call.route} title={callRouteLabel(call)}>
+                  <SourceIcon sourceId={call.client_source} size="1em" className={styles.routeIcon} />
+                  <span className={styles.routeText}>{callRouteLabel(call)}</span>
+                </span>
               </span>
               <span
                 className={`${styles.number} ${slowTtfb ? styles.slowNumber : ""}`}
@@ -254,20 +297,29 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
                 {costEstimate ? (
                   <span
                     className={costEstimate.cost > 0 ? styles.costValue : styles.emptyValue}
-                    title={t("估算费用：{total}（输入 {input} · 输出 {output} · 缓存 {cacheRead} · {period}）", {
-                      total: formatCallCostExact(costEstimate.cost, currency),
-                      input: formatCallCostExact(costEstimate.input, currency),
-                      output: formatCallCostExact(costEstimate.output, currency),
-                      cacheRead: formatCallCostExact(costEstimate.cacheRead, currency),
-                      period: periodLabel ?? "",
-                    })}
+                    title={(costEstimate.cacheWrite ?? 0) > 0
+                      ? t("估算费用：{total}（输入 {input} · 输出 {output} · 缓存读 {cacheRead} · 缓存写 {cacheWrite} · {period}）", {
+                        total: formatCallCostExact(costEstimate.cost, currency),
+                        input: formatCallCostExact(costEstimate.input, currency),
+                        output: formatCallCostExact(costEstimate.output, currency),
+                        cacheRead: formatCallCostExact(costEstimate.cacheRead, currency),
+                        cacheWrite: formatCallCostExact(costEstimate.cacheWrite ?? 0, currency),
+                        period: periodLabel ?? "",
+                      })
+                      : t("估算费用：{total}（输入 {input} · 输出 {output} · 缓存 {cacheRead} · {period}）", {
+                        total: formatCallCostExact(costEstimate.cost, currency),
+                        input: formatCallCostExact(costEstimate.input, currency),
+                        output: formatCallCostExact(costEstimate.output, currency),
+                        cacheRead: formatCallCostExact(costEstimate.cacheRead, currency),
+                        period: periodLabel ?? "",
+                      })}
                   >
                     {formatCallCost(costEstimate.cost, currency)}
                   </span>
                 ) : total > 0 ? (
                   <span
                     className={styles.emptyValue}
-                    title={t("该模型未配置当前币种单价，如需查看费用请前往「设置 → 记录与定价 → 模型定价」配置")}
+                    title={t("该模型未配置当前币种单价，如需查看费用请前往「计价 → 模型定价」配置")}
                   >
                     {t("未定价")}
                   </span>
@@ -288,14 +340,17 @@ export function CallTable({ calls, noCallsYet = false, onDetails }: { calls: Llm
         })}
       </div>
     </ScrollableContent>
-    <Pagination
-      page={currentPage}
-      pageCount={pageCount}
-      pageSize={pageSize}
-      total={sorted.length}
-      onPageChange={setPage}
-      onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
-    />
+    {!hidePagination && !loading && (
+      <Pagination
+        page={currentPage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        pageSizes={[20, 50, 100, 200]}
+        total={sorted.length}
+        onPageChange={setPage}
+        onPageSizeChange={(next) => { setPageSize(next); setPage(1); }}
+      />
+    )}
   </div>;
 }
 

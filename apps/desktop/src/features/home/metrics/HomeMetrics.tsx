@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import type { PricingEstimate } from "./peakOffPeakPricing";
 import { formatCompactInteger, formatInteger } from "../../../shared/utils/numberFormat";
 import { useAppStore } from "../../../shared/store/appStore";
-import { useI18n } from "../../../i18n/store";
 import { Icon } from "../../../shared/ui/Icon";
 import { CountingNumber } from "../../../shared/ui/CountingNumber";
 import { ProgressRing } from "../../../shared/ui/ProgressRing";
@@ -10,7 +9,8 @@ import { Sparkline } from "../../../shared/ui/Sparkline";
 import { StatTile } from "../../../shared/ui/StatTile";
 import { useTooltip, type TooltipAnchor } from "../../../shared/ui/Tooltip";
 import { informationOutlineIcon } from "../../../shared/ui/icons";
-import { currencyOf, formatCost, formatMoney } from "./tokenCost";
+import { useDisplayCurrency } from "../../../shared/ui/CurrencySwitch";
+import { formatCost, formatMoney } from "./tokenCost";
 import type { BucketStat } from "../overview/overviewStats";
 import styles from "./HomeMetrics.module.scss";
 
@@ -78,9 +78,8 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
   onOpenPricing?: () => void;
 }) {
   const { developerMode } = useAppStore();
-  // 币种跟随界面语言：中文用人民币，其它语言用美元。
-  const { locale } = useI18n();
-  const currency = currencyOf(locale);
+  // 支持全局手动切换 CNY / USD（缺省跟随界面语言，按 1 USD = 6.7 CNY 折算）。
+  const currency = useDisplayCurrency();
   const inputTokens = Math.max(0, data.promptTokens - data.cacheReadTokens - data.cacheWriteTokens);
   const outputTokens = Math.max(0, data.tokenUsage - data.promptTokens);
   const defaultCacheHitRate = calculateRate(data.cacheReadTokens, data.cacheReadTokens + inputTokens);
@@ -92,7 +91,11 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
 
   const activeModels = estimate?.models.filter(row => row.tokens > 0) ?? [];
   const pricedModels = activeModels.filter(row => row.priced && row.cost !== undefined);
-  const unpricedModels = activeModels.filter(row => !row.priced || row.cost === undefined);
+  // 与 pricingModels.ts 的 observedSkip 对齐：占位符无法单独配置单价，不再在提示里误导用户去定价。
+  const ignoredUnpriced = new Set(["unknown", "cursor", "antigravity"]);
+  const unpricedModels = activeModels.filter(
+    row => (!row.priced || row.cost === undefined) && !ignoredUnpriced.has(row.label.trim().toLowerCase()),
+  );
   const totalCost = estimate?.total ?? 0;
   const cacheCost = estimate?.cacheRead ?? 0;
   const pricingAction = onOpenPricing
@@ -166,13 +169,16 @@ export function HomeMetrics({ data, stats, callCounts, estimate = null, pricingF
             count: unpricedModels.length,
             models: unpricedModels.map(row => row.label).join("、"),
           }),
-          t("如需查看费用，请前往「设置 → 记录与定价 → 模型定价」配置单价。"),
+          t("如需查看费用，请前往「计价 → 模型定价」配置单价。"),
         ]
       : []),
     ...(developerMode && estimate && pricedModels.length > 0 ? [
       t("输入估算：{cost}", { cost: formatMoney(estimate.input, currency) }),
       t("输出估算：{cost}", { cost: formatMoney(estimate.output, currency) }),
       t("缓存读取估算：{cost}", { cost: formatMoney(estimate.cacheRead, currency) }),
+      ...((estimate.cacheWrite ?? 0) > 0
+        ? [t("缓存写入估算：{cost}", { cost: formatMoney(estimate.cacheWrite ?? 0, currency) })]
+        : []),
     ] : []),
     ...(developerMode && estimate && !pricingFailure
       ? []

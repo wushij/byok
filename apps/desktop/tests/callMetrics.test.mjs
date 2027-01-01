@@ -80,6 +80,11 @@ test("output speed subtracts first-token latency and rejects failed or corrupted
   assert.equal(outputTokensPerSec(baseCall({ status: "failed" })), null);
   assert.equal(outputTokensPerSec(baseCall({ duration_ms: 1_000, ttfr_ms: 1_000 })), null);
   assert.equal(outputTokensPerSec(baseCall({ output_tokens: 0 })), null);
+  // 极短生成窗口（1ms）与明显超标的瞬时速度（> 1000 t/s）应剔除统计，正常高速（703 t/s）予以保留
+  assert.equal(outputTokensPerSec(baseCall({ ttfr_ms: null, ttfb_ms: 10_201, duration_ms: 10_202, output_tokens: 1_009 })), null);
+  assert.equal(outputTokensPerSec(baseCall({ ttfr_ms: null, ttfb_ms: 7_179, duration_ms: 7_323, output_tokens: 219 })), null);
+  assert.equal(outputTokensPerSec(baseCall({ ttfr_ms: null, ttfb_ms: 12_400, duration_ms: 13_400, output_tokens: 1_119 })), null);
+  assert.equal(formatTokenSpeed(outputTokensPerSec(baseCall({ ttfr_ms: null, ttfb_ms: 7_806, duration_ms: 8_196, output_tokens: 274 }))), "703");
 });
 
 test("cache hit summary distinguishes OpenAI inclusive inputs vs Anthropic separate inputs and avoids 50% cap", () => {
@@ -148,9 +153,11 @@ test("single call cost matches peak/off-peak pricing rules by model_id", () => {
   assert.ok(Math.abs(est.cost - 0.0266698) < 1e-10);
   assert.equal(formatCallCost(est.cost, "CNY"), "¥0.0267");
 
-  // 美元侧没有配价：返回 null，不再回退系统默认价
+  // 美元侧未独立配价时，按参考汇率 1 USD = 6.7 CNY 自动折算
   const usd = estimateCallCost(baseCall(), pricing, "USD");
-  assert.equal(usd, null);
+  assert.ok(usd !== null);
+  assert.equal(usd.period, "peak");
+  assert.ok(Math.abs(usd.cost - est.cost / 6.7) < 1e-10);
 
   // 全缓存命中（OpenAI prompt_tokens == cached_tokens == 83_000）：未缓存输入费必须为 0，不能双倍收取
   const fullCachedCost = estimateCallCost(
@@ -212,4 +219,21 @@ test("callsCacheHitSummary aggregates weighted hit rate across mixed calls while
     baseCall({ input_tokens: 5_000, context_input_tokens: 5_000, cache_read_tokens: null }),
   ]);
   assert.deepEqual(unreportedOnly, { rate: null, readTokens: 0, totalInputTokens: 0 });
+});
+
+test("session_log entries preserve normalized fresh input without subtracting cache twice", () => {
+  const sessionCall = baseCall({
+    request_type: "session_log",
+    provider_type: "session_log",
+    context_input_tokens: null,
+    input_tokens: 182,
+    cache_read_tokens: 9_984,
+    cache_write_tokens: 0,
+    output_tokens: 294,
+    input_token_semantics: 0,
+  });
+  const breakdown = callInputTokens(sessionCall);
+  assert.equal(breakdown.freshInputTokens, 182);
+  assert.equal(breakdown.cacheReadTokens, 9_984);
+  assert.equal(breakdown.totalInputTokens, 10_166);
 });
