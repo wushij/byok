@@ -7,7 +7,7 @@
 //! - 同源保护：禁用 HTTP 重定向，旧版 SSE 的 `endpoint` 必须与初始 URL 同源。
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::HashMap,
     convert::Infallible,
     io::ErrorKind,
     net::{IpAddr, SocketAddr},
@@ -609,6 +609,7 @@ async fn kill_process_tree_and_wait(pid: u32) {
 
 #[cfg(windows)]
 fn normalize_windows_env(env: &HashMap<String, String>) -> Vec<(String, String)> {
+    use std::collections::BTreeMap;
     // 按小写键排序并折叠重复，避免 HashMap 随机迭代顺序导致 PATH/PATHEXT 不一致。
     let mut entries: Vec<(&String, &String)> = env.iter().collect();
     entries.sort_by(|a, b| a.0.cmp(b.0));
