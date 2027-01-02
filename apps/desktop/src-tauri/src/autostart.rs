@@ -30,7 +30,7 @@ fn strip_windows_verbatim_prefix(path: &str) -> String {
 }
 
 /// 展开 `REG_EXPAND_SZ` 中的 `%VAR%` 环境变量（未知变量原样保留）。
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 fn expand_windows_env_vars(value: &str) -> String {
     expand_windows_env_vars_with(value, |name| std::env::var(name).ok())
 }
