@@ -450,6 +450,33 @@ export function installDemoApi() {
       });
     }
     if (path === "/mcp/bulk" && method === "POST") return json({ updated: 0, failed: [] });
+    if (path === "/mcp/check" && method === "POST") {
+      const input = (body as { server_ids?: string[] } | null) ?? {};
+      const ids = Array.isArray(input.server_ids) ? input.server_ids : [];
+      const batchId = "demo-batch";
+      const chunks = [
+        `event: started\ndata: ${JSON.stringify({ batch_id: batchId, total: ids.length })}\n\n`,
+        ...ids.map((serverId) =>
+          `event: result\ndata: ${JSON.stringify({ batch_id: batchId, server_id: serverId, status: "connected", latency_ms: 120, server_name: serverId })}\n\n`,
+        ),
+        `event: done\ndata: ${JSON.stringify({ batch_id: batchId, connected: ids.length, auth_required: 0, failed: 0, cancelled: 0 })}\n\n`,
+      ];
+      return new Response(chunks.join(""), {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }
+    if (path === "/mcp/check-spec" && method === "POST") {
+      return json({
+        batch_id: "demo-draft",
+        server_id: "__draft__",
+        status: "connected",
+        latency_ms: 138,
+        server_name: "demo-mcp",
+        server_version: "1.0.0",
+      });
+    }
+    if (/^\/mcp\/check\/[^/]+\/cancel$/.test(path) && method === "POST") return empty();
     if (path === "/mcp/discover" && method === "GET") return json([]);
     if (path === "/mcp/import" && method === "POST") return json({ imported: 0, merged: 0, skipped: [] });
     if (path === "/mcp/ignored" && (method === "POST" || method === "DELETE")) return empty();
@@ -639,6 +666,13 @@ export function installDemoApi() {
     if (path === "/settings/desktop") {
       desktopSettings = { ...desktopSettings, ...(body as Partial<DesktopSettings>) };
       return json(desktopSettings);
+    }
+    if (path === "/settings/exchange-rate/fetch" && method === "POST") {
+      return json({
+        rate: 6.72,
+        fetched_at_ms: Date.now(),
+        source: "open.er-api.com",
+      });
     }
     if (path === "/desktop/open-external-url") {
       const target = (body as { url?: string } | null)?.url;

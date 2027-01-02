@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageContent } from "../../shell/layout/PageContent";
 import { PageTitle } from "../../shared/ui/PageTitle";
@@ -28,16 +28,20 @@ export function PricingPage() {
   const [params, setParams] = useSearchParams();
   const tabsId = useId();
   const urlTab = normalizeTab(params.get("tab"));
-  const [activeTab, setActiveTab] = useState<PricingTabId>(() => urlTab ?? readRememberedTab());
+  // 以 URL ?tab= 为唯一真相源，避免 activeTab 本地状态与 urlTab 在异步更新帧里互相覆盖导致页签来回闪烁。
+  const activeTab: PricingTabId = urlTab ?? readRememberedTab();
 
-  // 外部深链（例如首页未定价提示、设置页跳转、命令面板）传入 ?tab= 时同步切换激活页签。
+  // 外部深链（例如首页未定价提示、设置页跳转、命令面板）传入 ?tab= 时同步更新记忆值。
   useEffect(() => {
-    if (!urlTab || urlTab === activeTab) return;
-    setActiveTab(urlTab);
-  }, [urlTab, activeTab]);
+    if (!urlTab) return;
+    try {
+      window.localStorage.setItem(LAST_TAB_STORAGE_KEY, urlTab);
+    } catch {
+      /* 忽略无痕模式或受限环境下的写入失败 */
+    }
+  }, [urlTab]);
 
   const selectTab = (next: PricingTabId) => {
-    setActiveTab(next);
     try {
       window.localStorage.setItem(LAST_TAB_STORAGE_KEY, next);
     } catch {

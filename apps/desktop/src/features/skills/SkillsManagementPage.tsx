@@ -20,6 +20,7 @@ import { useMessage } from "../../shared/ui/message";
 import toolbar from "../../shared/ui/Toolbar.module.scss";
 import { DiscoveryBanner } from "../extensions/DiscoveryBanner";
 import { ExtensionsEmptyState } from "../extensions/ExtensionsEmptyState";
+import { RestoreIgnoredButton } from "../extensions/RestoreIgnoredButton";
 import { ToolMatrix, type MatrixRow } from "../extensions/ToolMatrix";
 import { SkillAddModal } from "./SkillAddModal";
 import { SkillImportModal } from "./SkillImportModal";
@@ -48,6 +49,7 @@ export function SkillsManagementPage() {
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updatableIds, setUpdatableIds] = useState<Set<string>>(() => new Set());
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [restoringIgnored, setRestoringIgnored] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -158,6 +160,19 @@ export function SkillsManagementPage() {
       message(t("已忽略当前未纳入管理的 Skill 提示"));
     } catch (cause) {
       message.error(cause);
+    }
+  };
+
+  const handleRestoreIgnored = async () => {
+    setRestoringIgnored(true);
+    try {
+      await api.clearIgnoredSkills();
+      await load();
+      message(t("已恢复忽略的 Skill 提示"));
+    } catch (cause) {
+      message.error(cause);
+    } finally {
+      setRestoringIgnored(false);
     }
   };
 
@@ -347,6 +362,7 @@ export function SkillsManagementPage() {
   }), [sharedSkillDirs, updatableIds, updatingId, visibleSkills]);
 
   const unmanagedCount = overview?.unmanaged_count ?? 0;
+  const ignoredCount = overview?.ignored_count ?? 0;
 
   const installedTabContent = (
     <div className={styles.page}>
@@ -365,6 +381,11 @@ export function SkillsManagementPage() {
           onChange={setOnlyDetectedTools}
         />
         <span className={toolbar.count}>{t("{count} 个 Skill", { count: visibleSkills.length })}</span>
+        <RestoreIgnoredButton
+          count={ignoredCount}
+          busy={restoringIgnored}
+          onClick={() => void handleRestoreIgnored()}
+        />
         <span className={toolbar.spacer} />
         {overview?.ssot_dir && (
           <span className={styles.ssotNote} title={overview.ssot_dir}>

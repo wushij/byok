@@ -1,0 +1,41 @@
+@use "../../styles/typography" as type;
+
+.button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--oa-surface-well);
+  border: 1px dashed var(--oa-border-strong, var(--oa-border));
+  border-radius: var(--oa-radius-pill);
+  font: inherit;
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-medium;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--oa-transition-fast),
+    border-color var(--oa-transition-fast),
+    background-color var(--oa-transition-fast);
+
+  &:hover:not(:disabled) {
+    color: var(--vscode-foreground);
+    border-style: solid;
+    border-color: var(--oa-accent);
+    background: var(--oa-accent-soft);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--oa-focus-ring);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}

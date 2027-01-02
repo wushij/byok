@@ -80,7 +80,7 @@ export function ProxySettingsCard({
             <strong>{t("认证")}</strong>
             <Checkbox checked={draft.auth_enabled} label={t("代理需要认证")} onChange={(auth_enabled) => onDraftChange({ ...draft, auth_enabled })} />
           </div>
-          {draft.auth_enabled && <div className={styles.customFields}>
+          {draft.auth_enabled && <form className={styles.customFields} autoComplete="off" onSubmit={(event) => event.preventDefault()}>
             <div className={styles.row}>
               <strong>{t("用户名")}</strong>
               <div className={styles.control}><TextInput aria-label={t("用户名")} value={draft.username} autoComplete="off" onChange={(event) => onDraftChange({ ...draft, username: event.target.value })} /></div>
@@ -89,7 +89,7 @@ export function ProxySettingsCard({
               <strong>{t("密码")}</strong>
               <div className={styles.control}><SecretTextInput aria-label={t("密码")} value={draft.password ?? ""} autoComplete="new-password" placeholder={settings?.has_password ? t("留空表示保留当前密码") : ""} onChange={(event) => onDraftChange({ ...draft, password: event.target.value })} /></div>
             </div>
-          </div>}
+          </form>}
         </div>}
       </> : <>
         <div className={styles.row}>

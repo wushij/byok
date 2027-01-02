@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api, type ExternalUsageStatus, type LlmCall, type TokenPricingSettings } from "../../shared/api";
-import { CurrencySwitch, useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
+import { CurrencySwitch, useDisplayCurrency, useExchangeRate } from "../../shared/ui/CurrencySwitch";
 import { CallTable } from "./CallTable";
 import { PageContent } from "../../shell/layout/PageContent";
 import { appStore, useAppStore } from "../../shared/store/appStore";
@@ -37,6 +37,7 @@ type RouteFilter = "all" | "byok" | "official" | "session_log";
 
 export function CallsPage() {
   const currency = useDisplayCurrency();
+  const { rate: exchangeRate } = useExchangeRate();
   const { calls, offline, overview, pricing } = useAppStore();
   const location = useLocation();
   const [search, setSearch] = useState("");
@@ -317,7 +318,7 @@ export function CallsPage() {
   // 首屏并行等待服务端分页返回时展示骨架屏，不再闪出本地 200 条 BYOK 记录，也不因状态接口慢而串行卡死。
   const awaitingInitialServer = !offline && !skipServerPage && serverItems === null && !serverError;
   const effectiveCalls = awaitingInitialServer ? [] : (useServerMode && serverItems !== null ? serverItems : filtered);
-  const effectiveSummary = useMemo(() => summarize(effectiveCalls, pricing, currency), [currency, effectiveCalls, pricing]);
+  const effectiveSummary = useMemo(() => summarize(effectiveCalls, pricing, currency), [currency, exchangeRate, effectiveCalls, pricing]);
   const loaded = useServerMode ? serverTotal : calls.length;
   const totalCalls = useServerMode ? serverTotal : Math.max(overview.metrics.llm_calls, loaded);
   const truncated = !useServerMode && totalCalls > loaded;

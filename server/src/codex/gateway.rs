@@ -691,6 +691,11 @@ async fn responses(State(gateway): State<CodexGateway>, request: Request<Body>) 
         .get(header::CONTENT_ENCODING)
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
+    // 入站请求为单一 zstd 编码时保留零拷贝原始字节，供官方透传未改写正文时免重压直发。
+    let raw_zstd = encoding
+        .as_deref()
+        .is_some_and(|value| value.trim().eq_ignore_ascii_case("zstd"))
+        .then(|| bytes.clone());
     let bytes = match encoding {
         Some(encoding) if !encoding.trim().is_empty() => {
             match tokio::task::spawn_blocking(move || decode_request_body(&encoding, bytes)).await {
@@ -790,6 +795,7 @@ async fn responses(State(gateway): State<CodexGateway>, request: Request<Body>) 
             &headers,
             &body,
             bytes,
+            raw_zstd,
             id,
             thread_id.as_deref(),
             subagent.as_deref(),
@@ -799,6 +805,7 @@ async fn responses(State(gateway): State<CodexGateway>, request: Request<Body>) 
         .await;
     }
     let model = model.expect("local model was resolved above");
+    drop(raw_zstd);
     super::upstream::respond(
         gateway.inner.store.clone(),
         gateway.inner.clients.clone(),
@@ -870,6 +877,40 @@ async fn forward_official(
     headers: &axum::http::HeaderMap,
     body: &serde_json::Value,
     bytes: Bytes,
+    raw_zstd: Option<Bytes>,
+    model_id: &str,
+    thread_id: Option<&str>,
+    subagent: Option<&str>,
+    active: ActiveRequest,
+    cancellation: CancellationToken,
+) -> Response {
+    let allow_zstd = super::official::accepts_zstd_request(&gateway.inner.official_base_url);
+    forward_official_with_compression(
+        gateway,
+        home,
+        headers,
+        body,
+        bytes,
+        raw_zstd,
+        allow_zstd,
+        model_id,
+        thread_id,
+        subagent,
+        active,
+        cancellation,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn forward_official_with_compression(
+    gateway: &CodexGateway,
+    home: &std::path::Path,
+    headers: &axum::http::HeaderMap,
+    body: &serde_json::Value,
+    bytes: Bytes,
+    raw_zstd: Option<Bytes>,
+    allow_zstd: bool,
     model_id: &str,
     thread_id: Option<&str>,
     subagent: Option<&str>,
@@ -923,7 +964,7 @@ async fn forward_official(
     }
     // 主动剥离混入官方请求中的 BYOK 私有推理回放信封，避免从第三方模型切回官方时
     // 直接触发 HTTP 400 `invalid_encrypted_content`；未命中时零拷贝发送原始 `bytes`。
-    let (mut current_body_value, mut outbound_bytes) =
+    let (mut current_body_value, mut current_plain, mut reusable_zstd) =
         match super::official::strip_byok_replay_content(body) {
             Some((sanitized, count)) => match serde_json::to_vec(&sanitized) {
                 Ok(encoded) => {
@@ -932,24 +973,53 @@ async fn forward_official(
                         stripped = count,
                         "stripped BYOK replay envelopes before forwarding to official Codex"
                     );
-                    (Some(sanitized), Bytes::from(encoded))
+                    (Some(sanitized), Bytes::from(encoded), None)
                 }
                 Err(error) => {
                     tracing::warn!(%error, "failed to serialize sanitized official Codex request; sending original bytes");
-                    (None, bytes)
+                    (None, bytes, raw_zstd)
                 }
             },
-            None => (None, bytes),
+            None => (None, bytes, raw_zstd),
         };
-    // 仅对 HTTP 400/404 做有界错误体嗅探：正常 200 SSE 流零延迟、零缓冲直接流回。
-    // 若官方仍拒收异源/无密文 reasoning 项（如 404 `Item with id 'rs_...' not found`），
-    // 按 CC Switch 同款纠偏思路依次最多重试 2 次（第 1 阶剥离残余密文，第 2 阶移除无密文 reasoning 项）。
-    for retry_attempt in 0..=2 {
+    // 压缩回退与不透明推理纠偏彼此独立计数：压缩被拒最多回退明文 1 次，不挤占 2 次推理纠偏机会。
+    let mut plain_fallback_used = false;
+    let mut pending_plain_session_mark = false;
+    let mut opaque_retries: u8 = 0;
+    loop {
+        let try_zstd =
+            allow_zstd && !plain_fallback_used && !super::official::session_uses_plain(thread_id);
+        // 仅首轮消费预压缩缓冲，无论是否走压缩分支都立即释放引用，避免等待响应期间常驻 24 MiB。
+        let reusable = reusable_zstd.take();
+        let (outbound_bytes, sent_encoding) = if try_zstd {
+            match super::official::prepare_zstd_payload(
+                &current_plain,
+                reusable.as_ref(),
+                &cancellation,
+            )
+            .await
+            {
+                Some(Some(compressed)) => (compressed, Some("zstd")),
+                Some(None) => (current_plain.clone(), None),
+                None => {
+                    if let Some((recorder, _)) = recorder_pair.as_ref() {
+                        let _ = recorder.cancelled().await;
+                    }
+                    return protocol_error(
+                        StatusCode::BAD_GATEWAY,
+                        "official Codex request cancelled",
+                    );
+                }
+            }
+        } else {
+            (current_plain.clone(), None)
+        };
         let response = match super::official::forward(
             &client,
             &gateway.inner.official_base_url,
             &official_headers,
             outbound_bytes,
+            sent_encoding,
         )
         .await
         {
@@ -957,21 +1027,41 @@ async fn forward_official(
             Err(error) => {
                 tracing::warn!(
                     error = %crate::diagnostics::error_chain(&error),
-                    retry_attempt,
+                    opaque_retries,
+                    compressed = sent_encoding.is_some(),
                     "official Codex request failed"
                 );
                 record_official_failure(&recorder_pair, &error).await;
                 return protocol_error(StatusCode::BAD_GATEWAY, "official Codex request failed");
             }
         };
-        if !matches!(
-            response.status(),
-            StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND
-        ) || retry_attempt == 2
-        {
+        let status = response.status();
+        let check_compression = sent_encoding.is_some()
+            && !plain_fallback_used
+            && matches!(
+                status,
+                StatusCode::UNSUPPORTED_MEDIA_TYPE | StatusCode::BAD_REQUEST
+            );
+        let check_opaque =
+            opaque_retries < 2 && matches!(status, StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND);
+        if !check_compression && !check_opaque {
+            if pending_plain_session_mark && status.is_success() {
+                super::official::remember_plain_session(thread_id);
+            }
             return official_response(response, active, cancellation, recorder_pair).await;
         }
-        let status = response.status();
+        // 415 无需读取错误体即可直接确认上游拒收 zstd，立即回退明文重发。
+        if check_compression && status == StatusCode::UNSUPPORTED_MEDIA_TYPE {
+            tracing::info!(
+                model = model_id,
+                "official Codex rejected zstd request body (HTTP 415); retrying plain"
+            );
+            drop(response);
+            plain_fallback_used = true;
+            pending_plain_session_mark = true;
+            reusable_zstd = None;
+            continue;
+        }
         let resp_headers = response.headers().clone();
         let mut stream = response.bytes_stream();
         let mut buffered = Vec::new();
@@ -1005,20 +1095,37 @@ async fn forward_official(
         }
         let overflow = overflow_chunk.is_some();
         if !overflow && stream_err.is_none() {
-            let candidate_body = current_body_value.as_ref().unwrap_or(body);
-            if let Some((retry_body, action)) =
-                super::official::retry_body_after_opaque_error(candidate_body, &buffered)
-            {
-                if let Ok(encoded) = serde_json::to_vec(&retry_body) {
-                    tracing::info!(
-                        model = model_id,
-                        retry_attempt = retry_attempt + 1,
-                        action,
-                        "retrying official Codex request after stripping unverifiable reasoning state"
-                    );
-                    current_body_value = Some(retry_body);
-                    outbound_bytes = Bytes::from(encoded);
-                    continue;
+            if check_compression && super::official::is_compression_rejection(status, &buffered) {
+                tracing::info!(
+                    model = model_id,
+                    status = status.as_u16(),
+                    "official Codex rejected zstd request body; retrying plain"
+                );
+                plain_fallback_used = true;
+                pending_plain_session_mark = true;
+                reusable_zstd = None;
+                continue;
+            }
+            if check_opaque {
+                let candidate_body = current_body_value.as_ref().unwrap_or(body);
+                if let Some((retry_body, action)) =
+                    super::official::retry_body_after_opaque_error(candidate_body, &buffered)
+                {
+                    if let Ok(encoded) = serde_json::to_vec(&retry_body) {
+                        opaque_retries += 1;
+                        tracing::info!(
+                            model = model_id,
+                            opaque_retries,
+                            action,
+                            "retrying official Codex request after stripping unverifiable reasoning state"
+                        );
+                        current_body_value = Some(retry_body);
+                        current_plain = Bytes::from(encoded);
+                        reusable_zstd = None;
+                        // 正文已发生纠偏改写，不再把后续成功归因为单纯的压缩回退。
+                        pending_plain_session_mark = false;
+                        continue;
+                    }
                 }
             }
         }
@@ -1050,7 +1157,6 @@ async fn forward_official(
         )
         .await;
     }
-    unreachable!("official Codex retry loop always returns")
 }
 
 async fn start_official_recorder(
@@ -1844,6 +1950,202 @@ mod tests {
             .unwrap()
             .contains("unsupported parameter"));
         assert_eq!(attempts.load(Ordering::SeqCst), 1);
+        mock_task.abort();
+    }
+
+    /// 端到端验证官方转发 zstd 路径：
+    /// 1. 首次入站单一 zstd 且未改写时直透原始字节；
+    /// 2. 上游以 `400 {"detail":"Bad Request"}` 拒绝后独立回退明文，不消耗 2 次推理纠偏预算；
+    /// 3. 回退明文 2xx 成功后记住真实 `thread_id`，同会话后续请求直接发明文；缺失 `thread_id` 不记忆。
+    #[tokio::test]
+    async fn official_forward_reuses_zstd_falls_back_independently_and_remembers_thread() {
+        type Seen = std::sync::Arc<std::sync::Mutex<Vec<(Option<String>, Bytes, String)>>>;
+        let captured: Seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured_mock = captured.clone();
+        let mock_app = Router::new().route(
+            "/responses",
+            post(move |headers: axum::http::HeaderMap, body: Bytes| {
+                let captured_mock = captured_mock.clone();
+                async move {
+                    let enc = headers
+                        .get(header::CONTENT_ENCODING)
+                        .and_then(|v| v.to_str().ok())
+                        .map(str::to_owned);
+                    let attempt_idx = {
+                        let mut seen = captured_mock.lock().unwrap();
+                        let idx = seen.len();
+                        let marker = headers
+                            .get("x-test-case")
+                            .and_then(|v| v.to_str().ok())
+                            .unwrap_or("")
+                            .to_owned();
+                        seen.push((enc.clone(), body, marker));
+                        idx
+                    };
+                    match attempt_idx {
+                        // 用例 1 第 1 次：拒收 zstd
+                        0 => (
+                            StatusCode::BAD_REQUEST,
+                            Json(serde_json::json!({ "detail": "Bad Request" })),
+                        )
+                            .into_response(),
+                        // 用例 1 第 2 次（已回退明文）：触发第 1 次推理纠偏
+                        1 => (
+                            StatusCode::BAD_REQUEST,
+                            Json(serde_json::json!({
+                                "error": {
+                                    "code": "invalid_encrypted_content",
+                                    "message": "The encrypted content for item rs_foreign could not be verified."
+                                }
+                            })),
+                        )
+                            .into_response(),
+                        // 用例 1 第 3 次（仍明文）：触发第 2 次推理纠偏（验证压缩回退未挤占 2 次额度）
+                        2 => (
+                            StatusCode::BAD_REQUEST,
+                            Json(serde_json::json!({
+                                "error": {
+                                    "code": "invalid_encrypted_content",
+                                    "message": "Item with id 'rs_foreign' not found."
+                                }
+                            })),
+                        )
+                            .into_response(),
+                        // 用例 2 第 1 次（全新 thread_id）：拒收 zstd
+                        4 => (
+                            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                            Json(serde_json::json!({ "detail": "unsupported" })),
+                        )
+                            .into_response(),
+                        // 其余均成功返回最小 SSE
+                        _ => (
+                            StatusCode::OK,
+                            [(header::CONTENT_TYPE, "text/event-stream")],
+                            "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_ok\",\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"total_tokens\":2}}}\n\ndata: [DONE]\n\n",
+                        )
+                            .into_response(),
+                    }
+                }
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mock_task = tokio::spawn(async move {
+            let _ = axum::serve(listener, mock_app).await;
+        });
+
+        let (_directory, store, gateway, _token) = enabled_gateway().await;
+        let gateway = gateway.with_official_base_url(format!("http://{addr}"));
+        let home = std::env::temp_dir();
+        let req_body = serde_json::json!({
+            "model": "gpt-6-luna",
+            "input": [
+                {
+                    "type": "reasoning",
+                    "id": "rs_foreign",
+                    "summary": [{"type": "summary_text", "text": "s"}],
+                    "encrypted_content": "gAAAAAB-foreign"
+                },
+                {
+                    "type": "message",
+                    "role": "user",
+                    "content": "a".repeat(80 * 1024)
+                }
+            ]
+        });
+        let plain_bytes = Bytes::from(serde_json::to_vec(&req_body).unwrap());
+        let raw_zstd = Bytes::from(
+            zstd::stream::encode_all(std::io::Cursor::new(plain_bytes.as_ref()), 3).unwrap(),
+        );
+        let make_headers = |case: &str| {
+            let mut headers = axum::http::HeaderMap::new();
+            headers.insert(header::AUTHORIZATION, "Bearer test".parse().unwrap());
+            headers.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+            headers.insert("x-test-case", case.parse().unwrap());
+            headers
+        };
+
+        // 用例 1：验证压缩回退与 2 次推理纠偏预算完全独立。
+        let active1 = {
+            gateway.inner.active.fetch_add(1, Ordering::SeqCst);
+            ActiveRequest {
+                gateway: gateway.clone(),
+            }
+        };
+        let resp1 = forward_official_with_compression(
+            &gateway,
+            &home,
+            &make_headers("budget-isolation"),
+            &req_body,
+            plain_bytes.clone(),
+            Some(raw_zstd.clone()),
+            true,
+            "gpt-6-luna",
+            Some("thread-isolation"),
+            None,
+            active1,
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(resp1.status(), StatusCode::OK);
+        let _ = to_bytes(resp1.into_body(), 64 * 1024).await.unwrap();
+
+        // 用例 2：无推理纠偏的压缩 415 回退成功后记住真实 thread_id，后续直接发明文。
+        let remembered_thread = format!("thread-remember-{}", uuid::Uuid::new_v4());
+        let plain_only_body = serde_json::json!({
+            "model": "gpt-6-luna",
+            "input": [{"type": "message", "role": "user", "content": "x".repeat(80 * 1024)}]
+        });
+        let plain_only_bytes = Bytes::from(serde_json::to_vec(&plain_only_body).unwrap());
+        let plain_only_zstd = Bytes::from(
+            zstd::stream::encode_all(std::io::Cursor::new(plain_only_bytes.as_ref()), 3).unwrap(),
+        );
+        for case in ["remember-first", "remember-second"] {
+            let active = {
+                gateway.inner.active.fetch_add(1, Ordering::SeqCst);
+                ActiveRequest {
+                    gateway: gateway.clone(),
+                }
+            };
+            let resp = forward_official_with_compression(
+                &gateway,
+                &home,
+                &make_headers(case),
+                &plain_only_body,
+                plain_only_bytes.clone(),
+                Some(plain_only_zstd.clone()),
+                true,
+                "gpt-6-luna",
+                Some(&remembered_thread),
+                None,
+                active,
+                CancellationToken::new(),
+            )
+            .await;
+            assert_eq!(resp.status(), StatusCode::OK);
+            let _ = to_bytes(resp.into_body(), 64 * 1024).await.unwrap();
+        }
+
+        // 用例 3：验证直透字节未经过重新压缩，且各阶段编码完全符合预期。
+        let seen = captured.lock().unwrap();
+        assert_eq!(seen.len(), 7);
+        assert_eq!(seen[0].0.as_deref(), Some("zstd"));
+        assert_eq!(seen[0].1, raw_zstd);
+        assert_eq!(seen[1].0, None);
+        assert_eq!(seen[2].0, None);
+        assert_eq!(seen[3].0, None);
+        assert_eq!(seen[4].0.as_deref(), Some("zstd"));
+        assert_eq!(seen[4].1, plain_only_zstd);
+        assert_eq!(seen[5].0, None);
+        assert_eq!(seen[6].0, None);
+        assert!(crate::codex::official::session_uses_plain(Some(
+            &remembered_thread
+        )));
+        assert!(!crate::codex::official::session_uses_plain(Some(
+            "thread-isolation"
+        )));
+        drop(seen);
+        drop(store);
         mock_task.abort();
     }
 }

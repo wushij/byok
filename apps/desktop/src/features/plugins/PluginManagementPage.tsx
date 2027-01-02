@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, Blocks, Download, Loader2, SearchX } from "lucide-react";
 import { api, pluginText, type PluginDescriptor, type PluginImportFile, type PluginRuntimePhase, type PluginRuntimeStatus } from "../../shared/api";
 import { useI18n } from "../../i18n/store";
+import { PageActions } from "../../shell/PageActions";
 import { PageContent } from "../../shell/layout/PageContent";
 import { appStore, useAppStore } from "../../shared/store/appStore";
 import { ActionMenu, type ActionMenuItem } from "../../shared/ui/ActionMenu";
+import { Button } from "../../shared/ui/Button";
 import { Card } from "../../shared/ui/Card";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
-import { EmptyState } from "../../shared/ui/EmptyState";
+import controls from "../../shared/ui/Controls.module.scss";
 import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { PageTitle } from "../../shared/ui/PageTitle";
@@ -14,7 +17,8 @@ import { SearchInput } from "../../shared/ui/SearchInput";
 import { ServiceOfflineState } from "../../shared/ui/ServiceOfflineState";
 import { StatusPill, type StatusTone } from "../../shared/ui/StatusPill";
 import { useMessage } from "../../shared/ui/message";
-import { alertCircleIcon, downloadIcon, puzzleIcon, uploadIcon } from "../../shared/ui/icons";
+import { alertCircleIcon, downloadIcon, uploadIcon } from "../../shared/ui/icons";
+import { ExtensionsEmptyState } from "../extensions/ExtensionsEmptyState";
 import { PluginAddPanel, PluginSettingsPanel } from "./PluginResourcePanels";
 import { writeFailureText } from "../harness/harnessErrorText";
 import { importBatches, importSizeProblem, MAX_IMPORT_FILE_BYTES, MAX_IMPORT_TOTAL_BYTES } from "./importLimits";
@@ -24,6 +28,7 @@ import toolbar from "../../shared/ui/Toolbar.module.scss";
 export function PluginManagementPage() {
   const { pluginRuntime, plugins, offline } = useAppStore();
   const [progressOpen, setProgressOpen] = useState(false);
+  const [confirmInitOpen, setConfirmInitOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [selected, setSelected] = useState<{ pluginId: string; mode: "add" | "settings" } | null>(null);
   const [search, setSearch] = useState("");
@@ -110,8 +115,8 @@ export function PluginManagementPage() {
 
   const content = ready
     ? plugins.length === 0
-      ? <EmptyState
-        icon={puzzleIcon}
+      ? <ExtensionsEmptyState
+        icon={Blocks}
         title={t("还没有插件")}
         description={t("插件运行时已经就绪。已安装的插件及其账号、模型会显示在这里。")}
       />
@@ -147,12 +152,31 @@ export function PluginManagementPage() {
       </div>
     : offline
       ? <ServiceOfflineState />
-      : <RuntimeGate status={pluginRuntime} starting={starting} onInitialize={() => void initialize()} />;
+      : <RuntimeGate status={pluginRuntime} starting={starting} />;
   const estimatedHeight = plugins.length > 0
     ? Math.max(320, Math.ceil(plugins.length / 3) * 210 + 120)
-    : 220;
+    : 320;
+  const checking = pluginRuntime === null;
+  const initializing = starting || pluginRuntime?.state === "initializing";
+  const failed = pluginRuntime?.state === "failed";
+  const unsupported = pluginRuntime?.state === "unsupported";
 
   return <>
+    {!ready && !offline && !unsupported && (
+      <PageActions position="right">
+        <Button
+          variant="primary"
+          size="small"
+          disabled={checking || initializing}
+          onClick={() => setConfirmInitOpen(true)}
+        >
+          {checking || initializing
+            ? <Loader2 size={13} strokeWidth={2.2} className={controls.spin} />
+            : <Download size={13} strokeWidth={2.1} />}
+          {checking ? t("检查中…") : initializing ? t("初始化中…") : failed ? t("重新初始化插件") : t("初始化插件")}
+        </Button>
+      </PageActions>
+    )}
     <PageContent
       title={<PageTitle
         title={t("插件配置")}
@@ -165,6 +189,32 @@ export function PluginManagementPage() {
         content,
       }]}
     />
+    <ConfirmDialog
+      open={confirmInitOpen}
+      title={t("初始化插件运行时")}
+      cancelLabel={t("取消")}
+      confirmLabel={t("确认下载")}
+      onCancel={() => setConfirmInitOpen(false)}
+      onConfirm={() => {
+        setConfirmInitOpen(false);
+        void initialize();
+      }}
+    >
+      <div className={styles.initConfirmBody}>
+        <p>{t("将下载并安装插件运行时，下载完成后会自动校验文件完整性。")}</p>
+        <dl className={styles.initMeta}>
+          <div>
+            <dt>{t("运行时版本")}</dt>
+            <dd>{pluginRuntime?.version ? `Deno ${pluginRuntime.version}` : "-"}</dd>
+          </div>
+          <div>
+            <dt>{t("目标平台")}</dt>
+            <dd>{pluginRuntime?.target || "-"}</dd>
+          </div>
+        </dl>
+        <span className={styles.initNote}>{t("仅需下载一次，不会影响已有模型配置。")}</span>
+      </div>
+    </ConfirmDialog>
     <RuntimeProgressModal
       open={progressOpen}
       status={pluginRuntime}
@@ -200,7 +250,7 @@ function Fact({ label, value, tone = "none" }: { label: string; value: string; t
  * 这一步要下载几十兆的东西，所以它必须交代清楚「会发生什么」和「现在到哪一步了」：
  * 三个步骤对应三种状态，下载进度直接画在同一个位置，用户不需要在两个弹窗之间来回看。
  */
-function RuntimeGate({ status, starting, onInitialize }: { status: PluginRuntimeStatus | null; starting: boolean; onInitialize: () => void }) {
+function RuntimeGate({ status, starting }: { status: PluginRuntimeStatus | null; starting: boolean }) {
   const checking = status === null;
   const initializing = starting || status?.state === "initializing";
   const failed = status?.state === "failed";
@@ -209,9 +259,9 @@ function RuntimeGate({ status, starting, onInitialize }: { status: PluginRuntime
   const total = status?.total_bytes ?? null;
   const percent = total && total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : null;
 
-  return <EmptyState
-    icon={unsupported || failed ? alertCircleIcon : puzzleIcon}
-    tone={unsupported || failed ? "bad" : "info"}
+  return <ExtensionsEmptyState
+    icon={unsupported || failed ? AlertCircle : checking || initializing ? Loader2 : Blocks}
+    iconClassName={unsupported || failed ? styles.badIcon : checking || initializing ? controls.spin : undefined}
     title={checking
       ? t("正在检查插件运行时")
       : failed
@@ -231,17 +281,12 @@ function RuntimeGate({ status, starting, onInitialize }: { status: PluginRuntime
       { title: t("安装并校验"), detail: t("应用会校验下载文件的完整性。") },
       { title: t("插件出现在下方"), detail: t("之后即可添加账号、同步模型。") },
     ] : undefined}
-    actions={!unsupported && <>
-      {initializing && <span className={styles.progress}>
-        <span className={styles.progressBar} role="progressbar" aria-label={t("下载进度")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>
-          <span className={styles.progressFill} style={{ width: `${percent ?? 100}%` }} />
-        </span>
-        <small>{total ? t("已下载 {downloaded} / {total}", { downloaded: formatBytes(downloaded), total: formatBytes(total) }) : t("已下载 {downloaded}", { downloaded: formatBytes(downloaded) })}</small>
-      </span>}
-      <button type="button" className={styles.primaryAction} disabled={checking || initializing} onClick={onInitialize}>
-        {checking ? t("检查中…") : initializing ? t("初始化中…") : failed ? t("重新初始化插件") : t("初始化插件")}
-      </button>
-    </>}
+    actions={initializing ? <span className={styles.progress}>
+      <span className={styles.progressBar} role="progressbar" aria-label={t("下载进度")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>
+        <span className={styles.progressFill} style={{ width: `${percent ?? 100}%` }} />
+      </span>
+      <small>{total ? t("已下载 {downloaded} / {total}", { downloaded: formatBytes(downloaded), total: formatBytes(total) }) : t("已下载 {downloaded}", { downloaded: formatBytes(downloaded) })}</small>
+    </span> : undefined}
   />;
 }
 
@@ -251,8 +296,8 @@ function PluginCards({ plugins, searching, onOpen }: {
   onOpen: (pluginId: string, mode: "add" | "settings") => void;
 }) {
   if (plugins.length === 0) {
-    return <EmptyState
-      icon={puzzleIcon}
+    return <ExtensionsEmptyState
+      icon={searching ? SearchX : Blocks}
       title={searching ? t("没有匹配的插件") : t("还没有插件")}
       description={searching
         ? t("换个关键词，或清空搜索框。")

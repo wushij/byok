@@ -3,6 +3,7 @@ mod app_info;
 mod calls;
 pub mod claude;
 pub mod codex;
+mod exchange_rate;
 mod external_usage;
 mod harness;
 mod mcp;
@@ -244,6 +245,12 @@ pub fn api_router(service: ControlService) -> Router {
         )
         .route("/__byok-api__/api/mcp", get(mcp::overview).post(mcp::upsert))
         .route("/__byok-api__/api/mcp/bulk", post(mcp::bulk_toggle))
+        .route("/__byok-api__/api/mcp/check", post(mcp::check_connectivity))
+        .route("/__byok-api__/api/mcp/check-spec", post(mcp::check_spec))
+        .route(
+            "/__byok-api__/api/mcp/check/{batch_id}/cancel",
+            post(mcp::cancel_check),
+        )
         .route("/__byok-api__/api/mcp/discover", get(mcp::discover))
         .route("/__byok-api__/api/mcp/import", post(mcp::import_discovered))
         .route(
@@ -393,6 +400,10 @@ pub fn api_router(service: ControlService) -> Router {
         .route(
             "/__byok-api__/api/settings/desktop",
             get(settings::get_desktop).put(settings::update_desktop),
+        )
+        .route(
+            "/__byok-api__/api/settings/exchange-rate/fetch",
+            post(exchange_rate::fetch),
         )
         .route(
             "/__byok-api__/api/settings/commit",

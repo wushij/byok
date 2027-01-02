@@ -1,0 +1,24 @@
+{
+  "version": "2.0.2",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "支持官方模型调用的 Token 构成、缓存命中率、速度与费用统计",
+      "en-US": "Add token breakdown, cache hit rate, speed, and cost stats for official model calls",
+      "ru-RU": "Добавлена статистика токенов, кэша, скорости и стоимости официальных вызовов"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "未配置单价的模型显式提示为未定价并引导前往设置配置",
+      "en-US": "Highlight unpriced models explicitly and link to pricing settings",
+      "ru-RU": "Явная пометка моделей без цены со ссылкой на настройки тарифов"
+    },
+    {
+      "type": "new",
+      "zh-CN": "新增模型选择器分组标签开关并优化全局命令面板检索",
+      "en-US": "Add model picker group badge toggle and improve command palette search",
+      "ru-RU": "Добавлен переключатель бейджей групп моделей и улучшен поиск в палитре команд"
+    }
+  ]
+}

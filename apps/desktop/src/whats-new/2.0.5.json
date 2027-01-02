@@ -1,0 +1,18 @@
+{
+  "version": "2.0.5",
+  "status": "approved",
+  "items": [
+    {
+      "type": "improve",
+      "zh-CN": "加固 Cursor 门禁预修补与退出还原流程，按账号区分处理策略",
+      "en-US": "Harden Cursor gate pre-patching and restoration with account-aware handling",
+      "ru-RU": "Усилены подготовка и восстановление параметров Cursor с учётом типа аккаунта"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "防止切换账号或哈希变更后误还原旧的门禁记录",
+      "en-US": "Prevent restoring stale gate records after account or hash changes",
+      "ru-RU": "Исключено восстановление устаревших записей после смены аккаунта"
+    }
+  ]
+}

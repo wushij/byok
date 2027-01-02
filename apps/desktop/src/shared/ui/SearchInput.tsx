@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from "react";
 import { Icon } from "./Icon";
 import { closeIcon, searchIcon } from "./icons";
 import styles from "./SearchInput.module.scss";
@@ -17,6 +17,7 @@ export function SearchInput({ value, onValueChange, ariaLabel, placeholder, clas
   placeholder?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "aria-label" | "className"> & { className?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const composingRef = useRef(false);
   const lastEmittedRef = useRef(value);
   const [hasValue, setHasValue] = useState(value.length > 0);
@@ -42,8 +43,16 @@ export function SearchInput({ value, onValueChange, ariaLabel, placeholder, clas
     <Icon icon={searchIcon} size="1.05em" className={styles.icon} />
     <input
       {...props}
+      id={props.id ?? inputId}
+      name={props.name ?? "search"}
       ref={inputRef}
       type="search"
+      autoComplete={props.autoComplete ?? "off"}
+      autoCorrect={props.autoCorrect ?? "off"}
+      autoCapitalize={props.autoCapitalize ?? "off"}
+      spellCheck={props.spellCheck ?? false}
+      data-1p-ignore="true"
+      data-lpignore="true"
       defaultValue={value}
       aria-label={ariaLabel}
       placeholder={placeholder}

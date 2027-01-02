@@ -1,0 +1,30 @@
+{
+  "version": "2.0.7",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "启用带公钥验签的 Windows 应用内自动更新",
+      "en-US": "Enable signed in-app auto-updates on Windows",
+      "ru-RU": "Включены подписанные автообновления внутри приложения на Windows"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "最小化到托盘后自动释放空闲界面内存并支持无感还原窗口",
+      "en-US": "Reclaim idle UI memory after minimizing to tray and restore window state seamlessly",
+      "ru-RU": "Освобождение памяти интерфейса в трее с бесшовным восстановлением окна"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "修复在线升级重启时被误判为强杀并撤回代理配置的问题",
+      "en-US": "Fix in-app update restarts being mistaken for forced termination",
+      "ru-RU": "Исправлено ложное срабатывание очистки при перезапуске во время обновления"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "修复 Codex 混合模式切回官方模型时的思考项冲突",
+      "en-US": "Fix reasoning item ID conflicts when switching Codex back to official models",
+      "ru-RU": "Исправлен конфликт идентификаторов при возврате Codex к официальным моделям"
+    }
+  ]
+}

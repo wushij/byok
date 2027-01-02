@@ -1,0 +1,24 @@
+{
+  "version": "2.0.8",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "启动后静默检查新版本，新增浮卡、导航圆点与设置页标记提示",
+      "en-US": "Check for updates silently at startup with floating notice, dock dot, and settings badge",
+      "ru-RU": "Фоновая проверка обновлений при запуске с карточкой, точкой на панели и меткой в настройках"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "替换 Windows 安装向导默认图标并精简安装与卸载提示文案",
+      "en-US": "Replace default Windows installer icons and streamline setup/uninstall copy",
+      "ru-RU": "Заменены стандартные иконки установщика Windows и упрощены тексты установки и удаления"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "优化远端更新清单缺失时的错误提示说明",
+      "en-US": "Improve error messages when the remote update manifest is missing",
+      "ru-RU": "Улучшены сообщения об ошибках при отсутствии удалённого манифеста обновлений"
+    }
+  ]
+}

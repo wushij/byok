@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "支持最新版 Grok Build（原 Cursor），保留 Codex 与 Claude 完整接管",
+      "en-US": "Support latest Grok Build alongside full Codex and Claude takeover workflows",
+      "ru-RU": "Поддержка актуальной Grok Build наряду с перехватом Codex и Claude"
+    },
+    {
+      "type": "new",
+      "zh-CN": "全新三套主题界面、悬浮 Dock 导航与全局命令面板（Ctrl/⌘+K）",
+      "en-US": "New tri-theme UI, floating dock navigation, and global command palette",
+      "ru-RU": "Новый интерфейс с тремя темами, плавающей панелью и палитрой команд"
+    },
+    {
+      "type": "new",
+      "zh-CN": "新增全历史用量统计、热力图与峰谷分时定价配置",
+      "en-US": "Add all-time usage stats, heatmap, and peak/off-peak time pricing",
+      "ru-RU": "Добавлена статистика за всё время, тепловая карта и тарифы по расписанию"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "修复缓存命中率封顶、费用口径偏差及搜索框拼音输入中断",
+      "en-US": "Fix cache hit rate capping, cost calculation discrepancies, and IME input interruption",
+      "ru-RU": "Исправлены потолок попадания в кэш, расчёт стоимости и прерывание ввода IME"
+    }
+  ]
+}

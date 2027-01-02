@@ -21,12 +21,20 @@ type RawUpdate = {
 };
 
 const INITIAL_CHECK_DELAY_MS = 4_000;
-const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1_000;
+/** 常驻运行时定时复查间隔：1 小时。 */
+export const RECHECK_INTERVAL_MS = 60 * 60 * 1_000;
+/** 窗口回到前台时的最短补查间隔：15 分钟。 */
+export const FOREGROUND_THROTTLE_MS = 15 * 60 * 1_000;
+/** 检查失败后的短退避间隔：1 分钟（避免断网时频繁切窗口刷请求，同时不会阻塞 15 分钟）。 */
+export const FAILURE_RETRY_COOLDOWN_MS = 60 * 1_000;
 
 let snapshot: Snapshot = { available: null, dismissedVersion: null };
 let inFlight = false;
+let lastCheckAt = 0;
+let lastFailureAt = 0;
 let startupTimer: number | null = null;
 let recheckTimer: number | null = null;
+let foregroundCleanup: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
 function emit(next: Snapshot) {
@@ -90,7 +98,13 @@ export function resetAvailableUpdateStateForTests() {
     globalThis.clearInterval(recheckTimer);
     recheckTimer = null;
   }
+  if (foregroundCleanup) {
+    foregroundCleanup();
+    foregroundCleanup = null;
+  }
   inFlight = false;
+  lastCheckAt = 0;
+  lastFailureAt = 0;
   snapshot = { available: null, dismissedVersion: null };
   listeners.forEach((listener) => listener());
 }
@@ -98,6 +112,7 @@ export function resetAvailableUpdateStateForTests() {
 /** 执行一次静默更新检查；网络错误或清单缺失均静默跳过，绝不打断当前操作。 */
 export async function runSilentUpdateCheck(
   checker?: () => Promise<RawUpdate | null>,
+  now = Date.now(),
 ): Promise<AvailableUpdate | null> {
   if (inFlight) return snapshot.available;
   inFlight = true;
@@ -105,6 +120,8 @@ export async function runSilentUpdateCheck(
   try {
     const check = checker ?? (await import("@tauri-apps/plugin-updater")).check;
     handle = await check();
+    lastCheckAt = now;
+    lastFailureAt = 0;
     if (!handle) {
       reportAvailableUpdate(null);
       return null;
@@ -117,6 +134,7 @@ export async function runSilentUpdateCheck(
     reportAvailableUpdate(found);
     return found;
   } catch {
+    lastFailureAt = now;
     return null;
   } finally {
     inFlight = false;
@@ -126,12 +144,31 @@ export async function runSilentUpdateCheck(
   }
 }
 
+/** 窗口回到前台时按 15 分钟节流补查；首检失败仅短退避 1 分钟，同时防御时钟回拨。 */
+export function recheckIfStale(
+  now = Date.now(),
+  checker?: () => Promise<RawUpdate | null>,
+): Promise<AvailableUpdate | null> | null {
+  if (inFlight) return null;
+  if (typeof document !== "undefined" && document.hidden) return null;
+  // 启动首检既没成功也没失败过（lastCheckAt === 0 && lastFailureAt === 0）时不抢跑。
+  if (lastCheckAt === 0 && lastFailureAt === 0) return null;
+  if (lastFailureAt > 0 && now >= lastFailureAt && now - lastFailureAt < FAILURE_RETRY_COOLDOWN_MS) {
+    return null;
+  }
+  if (lastCheckAt > 0 && now >= lastCheckAt && now - lastCheckAt < FOREGROUND_THROTTLE_MS) {
+    return null;
+  }
+  return runSilentUpdateCheck(checker, now);
+}
+
 /**
- * 启动后延迟静默检查一次更新，并每 6 小时在页面可见时低调复查。
+ * 启动后延迟静默检查一次更新，每 1 小时在页面可见时低调复查，
+ * 并在窗口回到前台时按 15 分钟节流补查。
  * 浏览器预览与非桌面环境直接跳过，零副作用。
  */
 export async function checkForUpdatesAtStartup() {
-  if (!hasNativeAppLifecycle() || startupTimer !== null || recheckTimer !== null) {
+  if (!hasNativeAppLifecycle() || startupTimer !== null || recheckTimer !== null || foregroundCleanup !== null) {
     return;
   }
   startupTimer = globalThis.setTimeout(() => {
@@ -142,4 +179,16 @@ export async function checkForUpdatesAtStartup() {
     if (typeof document !== "undefined" && document.hidden) return;
     void runSilentUpdateCheck();
   }, RECHECK_INTERVAL_MS);
+
+  const onForeground = () => {
+    void recheckIfStale();
+  };
+  const hasWindow = typeof window !== "undefined";
+  const hasDocument = typeof document !== "undefined";
+  if (hasWindow) window.addEventListener("focus", onForeground);
+  if (hasDocument) document.addEventListener("visibilitychange", onForeground);
+  foregroundCleanup = () => {
+    if (hasWindow) window.removeEventListener("focus", onForeground);
+    if (hasDocument) document.removeEventListener("visibilitychange", onForeground);
+  };
 }

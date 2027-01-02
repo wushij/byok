@@ -211,14 +211,18 @@
 .progress {
   display: grid;
   gap: 6px;
-  width: 100%;
-  max-width: 320px;
+  width: min(320px, 72vw);
+  text-align: center;
 
   small {
     color: var(--vscode-descriptionForeground);
     font-size: type.$font-size-2xs;
     font-variant-numeric: tabular-nums;
   }
+}
+
+.badIcon {
+  color: var(--oa-bad);
 }
 
 .progressBar {
@@ -271,6 +275,54 @@
     color: var(--oa-bad);
     overflow-wrap: anywhere;
   }
+}
+
+.initConfirmBody {
+  display: grid;
+  gap: var(--oa-space-3);
+
+  p {
+    margin: 0;
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-xs;
+    line-height: type.$line-height-normal;
+  }
+}
+
+.initMeta {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border-subtle);
+  border-radius: var(--oa-radius-md);
+
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--oa-space-3);
+  }
+
+  dt {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--vscode-foreground);
+    font-family: var(--oa-code-font, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: type.$font-size-2xs;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.initNote {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: type.$line-height-snug;
 }
 
 @media (max-width: 760px) {

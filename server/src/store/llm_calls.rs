@@ -110,7 +110,7 @@ impl Store {
 ///
 /// 非 detailed 的记录只需要 `request_bytes` 这个数字，而 `to_string` 会把整份请求体
 /// （含全部历史消息，几百 KB 量级）复制一份出来——只为读一次 `.len()`。
-fn json_byte_len(value: &serde_json::Value) -> Result<i64> {
+pub(crate) fn json_byte_len(value: &serde_json::Value) -> Result<i64> {
     #[derive(Default)]
     struct ByteCounter(usize);
 
@@ -173,6 +173,17 @@ impl Store {
         Ok(())
     }
 
+    /// 非 detailed 模式下仅更新请求字节数，避免调用方为计数而深拷贝整棵 JSON 请求体。
+    pub async fn record_llm_request_bytes(&self, call_id: &str, request_bytes: i64) -> Result<()> {
+        let _write = self.writes.lock().await;
+        sqlx::query("UPDATE llm_calls SET request_bytes = ? WHERE call_id = ?")
+            .bind(request_bytes)
+            .bind(call_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub(crate) async fn record_llm_effective_effort(
         &self,
         call_id: &str,
@@ -192,12 +203,13 @@ impl Store {
     pub async fn record_llm_response_headers(
         &self,
         call_id: &str,
+        at_ms: i64,
         elapsed_ms: i64,
         http_status: u16,
     ) -> Result<()> {
         let _write = self.writes.lock().await;
         sqlx::query("UPDATE llm_calls SET response_headers_at_ms = ?, ttfb_ms = ?, http_status = ? WHERE call_id = ?")
-            .bind(now_ms())
+            .bind(at_ms)
             .bind(elapsed_ms)
             .bind(http_status as i64)
             .bind(call_id)
@@ -219,13 +231,15 @@ impl Store {
         } else {
             BufferedLlmChunk::metrics(seq, elapsed_ms, data.len())
         };
-        self.record_llm_chunks(call_id, &[chunk], detailed).await
+        self.record_llm_chunks(call_id, &[chunk], now_ms(), detailed)
+            .await
     }
 
     pub(crate) async fn record_llm_chunks(
         &self,
         call_id: &str,
         chunks: &[BufferedLlmChunk],
+        first_at_ms: i64,
         detailed: bool,
     ) -> Result<()> {
         if chunks.is_empty() {
@@ -255,7 +269,7 @@ impl Store {
             }
         }
         sqlx::query("UPDATE llm_calls SET first_event_at_ms = COALESCE(first_event_at_ms, ?), response_bytes = response_bytes + ?, stream_event_count = stream_event_count + ? WHERE call_id = ?")
-            .bind(now_ms())
+            .bind(first_at_ms)
             .bind(byte_count)
             .bind(event_count)
             .bind(call_id)
@@ -268,11 +282,12 @@ impl Store {
     pub async fn record_llm_first_valid_response(
         &self,
         call_id: &str,
+        at_ms: i64,
         elapsed_ms: i64,
     ) -> Result<()> {
         let _write = self.writes.lock().await;
         sqlx::query("UPDATE llm_calls SET first_valid_response_at_ms = COALESCE(first_valid_response_at_ms, ?), ttfr_ms = COALESCE(ttfr_ms, ?) WHERE call_id = ?")
-            .bind(now_ms())
+            .bind(at_ms)
             .bind(elapsed_ms)
             .bind(call_id)
             .execute(&self.pool)
@@ -280,10 +295,15 @@ impl Store {
         Ok(())
     }
 
-    pub async fn record_llm_first_text(&self, call_id: &str, elapsed_ms: i64) -> Result<()> {
+    pub async fn record_llm_first_text(
+        &self,
+        call_id: &str,
+        at_ms: i64,
+        elapsed_ms: i64,
+    ) -> Result<()> {
         let _write = self.writes.lock().await;
         sqlx::query("UPDATE llm_calls SET first_text_at_ms = COALESCE(first_text_at_ms, ?), ttft_ms = COALESCE(ttft_ms, ?) WHERE call_id = ?")
-            .bind(now_ms())
+            .bind(at_ms)
             .bind(elapsed_ms)
             .bind(call_id)
             .execute(&self.pool)
@@ -308,11 +328,13 @@ impl Store {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn finish_llm_call(
         &self,
         call_id: &str,
         status: &str,
         finish_reason: Option<&str>,
+        at_ms: i64,
         elapsed_ms: i64,
         error_kind: Option<&str>,
         error_message: Option<&str>,
@@ -321,7 +343,7 @@ impl Store {
         sqlx::query("UPDATE llm_calls SET status = ?, finish_reason = ?, finished_at_ms = ?, duration_ms = ?, error_kind = ?, error_message = ? WHERE call_id = ? AND status = 'running'")
             .bind(status)
             .bind(finish_reason)
-            .bind(now_ms())
+            .bind(at_ms)
             .bind(elapsed_ms)
             .bind(error_kind)
             .bind(error_message)
@@ -574,7 +596,7 @@ mod tests {
             .await
             .unwrap();
         store
-            .finish_llm_call("plugin-call", "completed", None, 10, None, None)
+            .finish_llm_call("plugin-call", "completed", None, now_ms(), 10, None, None)
             .await
             .unwrap();
         let overview = store

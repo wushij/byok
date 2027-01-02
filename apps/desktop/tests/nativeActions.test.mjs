@@ -25,3 +25,16 @@ test("updater exit guard invokes only the fixed native lifecycle commands", asyn
     { command: "clear_updater_exit", args: {} },
   ]);
 });
+
+test("autostart controls invoke only the hardened native narrow commands", async () => {
+  const { readAutostart, writeAutostart } = await loader.load("/src/shared/native/appLifecycle.ts");
+  const before = browser.tauriInvocations.length;
+  await readAutostart();
+  await writeAutostart(true);
+  await writeAutostart(false);
+  assert.deepEqual(browser.tauriInvocations.slice(before), [
+    { command: "read_autostart", args: {} },
+    { command: "set_autostart", args: { enabled: true } },
+    { command: "set_autostart", args: { enabled: false } },
+  ]);
+});

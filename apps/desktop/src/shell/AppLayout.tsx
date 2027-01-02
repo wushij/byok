@@ -33,6 +33,7 @@ import { FloatingDock, type FloatingDockItem } from "./FloatingDock";
 import { harnessClientAt, harnessClients, harnessEntryStatus } from "../features/harness/harnessClients";
 import { HarnessTabs } from "../features/harness/HarnessTabs";
 import { useAvailableUpdate } from "../features/settings/startupUpdateCheck";
+import { useAutoExchangeRate } from "../features/settings/pricing/useAutoExchangeRate";
 import { OfflineBanner } from "./OfflineBanner";
 import { UpdateNotice } from "./UpdateNotice";
 import { PageActionsTarget } from "./PageActions";
@@ -60,6 +61,7 @@ export function AppLayout() {
   const [actionRegion, setActionRegion] = useState<HTMLDivElement | null>(null);
   const tutorialRead = useUiPreferences().tutorialRead === true;
   const availableUpdate = useAvailableUpdate();
+  useAutoExchangeRate();
 
   useEffect(() => {
     if (!actionRegion) return;

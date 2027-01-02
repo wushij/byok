@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, Boxes, Loader2, Plus, SearchX } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, configuredPluginModels, type Model, type ModelInput } from "../../shared/api";
 import { clientErrorText } from "../harness/harnessErrorText";
+import { ExtensionsEmptyState } from "../extensions/ExtensionsEmptyState";
 import { CursorModelCards, cursorModelGroups, type CursorModelGroup, type CursorModelGrouping } from "./CursorModelCards";
 import { CursorModelEditor, emptyCursorModelDraft, type CursorModelDraft } from "./CursorModelEditor";
 import { CursorModelTestResult, type CursorModelTestState } from "./CursorModelTestResult";
@@ -12,18 +14,17 @@ import { inferModelFamily, modelFamilyLabel } from "../../shared/utils/modelFami
 import styles from "./CursorSettings.module.scss";
 import { PageContent } from "../../shell/layout/PageContent";
 import { PageActions } from "../../shell/PageActions";
+import { Button } from "../../shared/ui/Button";
 import { Card } from "../../shared/ui/Card";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
-import { EmptyState } from "../../shared/ui/EmptyState";
 import { FormField, SecretTextInput, TextInput } from "../../shared/ui/FormControls";
 import controls from "../../shared/ui/Controls.module.scss";
-import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { PageTitle } from "../../shared/ui/PageTitle";
 import { SearchInput } from "../../shared/ui/SearchInput";
 import { Segmented } from "../../shared/ui/Segmented";
 import { ServiceOfflineState } from "../../shared/ui/ServiceOfflineState";
-import { addIcon, playIcon, providerIcon } from "../../shared/ui/icons";
+import { StatusPill } from "../../shared/ui/StatusPill";
 import { useMessage } from "../../shared/ui/message";
 import { appStore, useAppStore } from "../../shared/store/appStore";
 import { runBatchedWrites } from "../../shared/utils/batchWrite";
@@ -116,6 +117,12 @@ export function ModelLibraryPage() {
     ? pluginModels.filter((model) => [model.displayName, model.modelId, model.providerId]
       .some((field) => String(field ?? "").toLowerCase().includes(query)))
     : pluginModels, [pluginModels, query]);
+  const visibleModelCount = useMemo(() => {
+    const seen = new Set<string>();
+    for (const model of visibleModels) seen.add(model.model_hash);
+    for (const model of visiblePluginModels) seen.add(model.id);
+    return seen.size;
+  }, [visibleModels, visiblePluginModels]);
 
   useEffect(() => {
     if ((grouping === "provider" && !canGroupByProvider) || (grouping === "type" && !canGroupByType)) {
@@ -471,32 +478,29 @@ export function ModelLibraryPage() {
   const list = offline && models.length === 0
     ? <ServiceOfflineState />
     : !modelsLoaded && models.length === 0 && pluginModels.length === 0
-      ? <EmptyState
-        icon={providerIcon}
+      ? <ExtensionsEmptyState
+        icon={Loader2}
+        iconClassName={controls.spin}
         title={t("正在加载…")}
       />
       : query && visibleModels.length === 0 && visiblePluginModels.length === 0
-      ? <EmptyState
-        icon={providerIcon}
+      ? <ExtensionsEmptyState
+        icon={SearchX}
         title={t("没有匹配的模型")}
         description={t("换个关键词，或清除搜索框。")}
-        actions={<button type="button" className={controls.secondary} onClick={() => setSearch("")}>{t("清除筛选")}</button>}
+        actions={<Button size="small" onClick={() => setSearch("")}>{t("清除筛选")}</Button>}
       />
       : models.length === 0 && pluginModels.length === 0
-        ? <EmptyState
-          icon={providerIcon}
+        ? <ExtensionsEmptyState
+          icon={Boxes}
           title={t("模型库还是空的")}
-          description={t("添加一个模型后，Grok Build、Codex 和 Claude 都能用它。")}
+          description={t("点击右上角「添加模型」填写接口地址与 API Key，Grok Build、Codex 和 Claude 都会共用它。")}
           steps={[
-              { title: t("填服务器地址与 API Key"), detail: t("任何 OpenAI 兼容或 Anthropic 兼容的接口都可以。") },
-              { title: t("点「发现模型」拉取模型 ID"), detail: t("也可以手动填写模型 ID。") },
-              { title: t("保存并测试连通性"), detail: t("测试通过后，模型立刻可以给所有接入模块使用。") },
-            ]}
-            actions={<>
-              <button type="button" className={controls.primary} disabled={cursorBusy} onClick={openNew}>{t("添加模型")}</button>
-              <button type="button" className={controls.secondary} onClick={() => void navigate("/tutorial")}>{t("先看使用教程")}</button>
-            </>}
-          />
+            { title: t("填服务器地址与 API Key"), detail: t("任何 OpenAI 兼容或 Anthropic 兼容的接口都可以。") },
+            { title: t("点「获取模型」拉取模型 ID"), detail: t("也可以手动填写模型 ID。") },
+            { title: t("保存并测试连通性"), detail: t("测试通过后，模型立刻可以给所有接入模块使用。") },
+          ]}
+        />
           : <CursorModelCards
             models={visibleModels}
             pluginModels={visiblePluginModels}
@@ -516,7 +520,7 @@ export function ModelLibraryPage() {
             onGroupSettings={openGroupSettings}
           />;
 
-    const content = <div className={styles.page}>
+    const content = <div className={styles.modelPage}>
       <Card className={styles.modelToolbar}>
         <SearchInput
           className={styles.modelSearch}
@@ -525,6 +529,7 @@ export function ModelLibraryPage() {
           ariaLabel={t("搜索模型")}
           placeholder={t("搜模型名称、ID 或地址…")}
         />
+        <span className={styles.toolbarDivider} aria-hidden="true" />
         <Segmented
           ariaLabel={t("模型分组方式")}
           value={grouping}
@@ -535,33 +540,42 @@ export function ModelLibraryPage() {
           ]}
           onChange={setGrouping}
         />
+        <span className={toolbar.count}>{t("{count} 个模型", { count: visibleModelCount })}</span>
         <span className={toolbar.spacer} />
-        <button
-          type="button"
-          className={styles.batchTest}
-          disabled={cursorBusy || (!batchTesting && testingModelHashes.size > 0)}
-          onClick={() => void (batchTesting ? cancelAllModelTests() : testAllModels())}
-        >
-          <Icon icon={playIcon} size="1.05em" />
-          {batchTesting
-            ? (batchProgress
-              ? t("取消全部测试（{done}/{total}）", { done: batchProgress.done, total: batchProgress.total })
-              : t("取消全部测试"))
-            : t("一键测试")}
-        </button>
       </Card>
       {list}
     </div>;
 
     return <>
-      <PageActions>
-        <button type="button" className={styles.addModel} disabled={cursorBusy} onClick={openNew}>
-          <Icon icon={addIcon} size="1.05em" />{t("添加模型")}
-        </button>
+      <PageActions position="right">
+        <Button
+          size="small"
+          disabled={cursorBusy || (!batchTesting && (testTargets.length === 0 || testingModelHashes.size > 0))}
+          onClick={() => void (batchTesting ? cancelAllModelTests() : testAllModels())}
+        >
+          {batchTesting ? (
+            <>
+              <Loader2 size={13} strokeWidth={2.2} className={controls.spin} />
+              {batchProgress
+                ? t("取消全部测试（{done}/{total}）", { done: batchProgress.done, total: batchProgress.total })
+                : t("取消全部测试")}
+            </>
+          ) : (
+            <>
+              <Activity size={13} strokeWidth={2} />
+              {t("一键测试")}
+            </>
+          )}
+        </Button>
+        <Button variant="primary" size="small" disabled={cursorBusy} onClick={openNew}>
+          <Plus size={14} strokeWidth={2.2} />
+          {t("添加模型")}
+        </Button>
       </PageActions>
       <PageContent
         title={<PageTitle
           title={t("模型库")}
+          status={<StatusPill tone={testTargets.length > 0 ? "ok" : "idle"}>{t("{count} 个模型", { count: testTargets.length })}</StatusPill>}
           meta={t("接入模块共用同一份模型配置")}
         />}
         sections={[{ key: "model-library", estimatedHeight: Math.max(360, estimatedListViewport), content }]}

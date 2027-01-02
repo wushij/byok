@@ -1,0 +1,36 @@
+{
+  "version": "2.1.0",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "新增「近期更新」弹窗与版本要点卡片，随时查看各版本更新内容",
+      "en-US": "Add a What's New dialog and version highlights card in About & Updates",
+      "ru-RU": "Добавлены окно «Что нового» и карточка изменений в разделе обновлений"
+    },
+    {
+      "type": "new",
+      "zh-CN": "MCP 新增连通性检测与状态提示，并支持恢复已忽略的发现项",
+      "en-US": "Add MCP connectivity probing with status indicators and a Restore Ignored shortcut",
+      "ru-RU": "Добавлена проверка подключения MCP, статусы и восстановление скрытых уведомлений"
+    },
+    {
+      "type": "new",
+      "zh-CN": "支持自动获取美元兑人民币汇率，可切换自动或手动并立即刷新",
+      "en-US": "Add automatic USD/CNY exchange rate fetching with auto/manual mode and instant refresh",
+      "ru-RU": "Добавлено автообновление курса USD/CNY с переключением режима и ручным обновлением"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "优化静默检查更新频率（1 小时复查）以及 Codex 大请求压缩转发",
+      "en-US": "Refine silent update checks (hourly) and Codex large-payload compression forwarding",
+      "ru-RU": "Улучшена фоновая проверка обновлений (раз в час) и сжатие крупных запросов Codex"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "修复开机自启覆盖、定价页切换闪烁、搜索框自动填充及后台稳定性问题",
+      "en-US": "Fix autostart overwrite, pricing tab flicker, search autofill, and backend stability issues",
+      "ru-RU": "Исправлены перезапись автозапуска, мерцание вкладок тарифов, автозаполнение поиска и сбои в фоне"
+    }
+  ]
+}

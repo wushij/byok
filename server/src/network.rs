@@ -620,6 +620,13 @@ fn outbound_proxy(settings: &ProxySettingsSecret) -> Result<OutboundProxy> {
 /// 官方转发与模型透传要保持长连接，provider 请求自带预算。
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// 异步出网客户端的默认建连超时：避免黑洞 IP 在长超时请求下挂死。
+/// `cursor_client` 仍会覆盖为更短的 `CURSOR_CONNECT_TIMEOUT`。
+const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// 每个主机的默认最大空闲连接数：防止突发并发后无限堆积空闲 socket（reqwest 默认为 usize::MAX）。
+const DEFAULT_POOL_MAX_IDLE_PER_HOST: usize = 10;
+
 /// 官方转发的建连上界：连不上要走既有的"绕开系统代理重试一次"逻辑，而不是干等内核超时。
 const CURSOR_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -697,6 +704,8 @@ fn settings_builder(settings: &ProxySettingsSecret) -> Result<reqwest::ClientBui
     // only offer legacy TLS 1.2 cipher suites unsupported by rustls.
     let builder = reqwest::Client::builder()
         .use_native_tls()
+        .connect_timeout(DEFAULT_CONNECT_TIMEOUT)
+        .pool_max_idle_per_host(DEFAULT_POOL_MAX_IDLE_PER_HOST)
         .redirect(same_origin_redirect());
     Ok(match outbound_proxy(settings)? {
         // 系统代理刚被判定连不上：这一次直接出网，别把请求打进没人监听的端口。

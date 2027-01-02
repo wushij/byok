@@ -25,6 +25,135 @@ pub(crate) const LOCAL_HEADER: &str = "x-byok-gateway";
 /// 读取 400 纠偏检测响应体时的上限，避免异常超大错误体占用内存。
 pub(crate) const MAX_RECTIFY_ERROR_BYTES: usize = 64 * 1024;
 
+/// 低于该字节数不做 zstd 请求体压缩：省下的流量抵不上多一次回退重发的风险。
+const ZSTD_REQUEST_THRESHOLD: usize = 64 * 1024;
+/// 与 Codex 官方客户端保持一致的 zstd 压缩级别。
+const ZSTD_REQUEST_LEVEL: i32 = 3;
+/// 记录因压缩被拒且明文成功的会话数上限。
+const PLAIN_SESSIONS_LIMIT: usize = 1024;
+
+fn plain_sessions() -> &'static parking_lot::Mutex<std::collections::HashSet<String>> {
+    static SESSIONS: std::sync::OnceLock<parking_lot::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    SESSIONS.get_or_init(|| parking_lot::Mutex::new(std::collections::HashSet::new()))
+}
+
+/// 仅对官方 ChatGPT Codex Responses 端点启用请求体 zstd 压缩，避免影响自定义地址或本地 mock。
+pub(crate) fn accepts_zstd_request(base_url: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(&target_url(base_url)) else {
+        return false;
+    };
+    url.scheme() == "https"
+        && url
+            .host_str()
+            .is_some_and(|host| host.eq_ignore_ascii_case("chatgpt.com"))
+        && url.path() == "/backend-api/codex/responses"
+}
+
+pub(crate) fn session_uses_plain(thread_id: Option<&str>) -> bool {
+    let Some(thread_id) = thread_id.map(str::trim).filter(|id| !id.is_empty()) else {
+        return false;
+    };
+    plain_sessions().lock().contains(thread_id)
+}
+
+/// 仅在客户端提供了真实 `thread_id` 时记住该会话后续直发明文，避免每轮重复试错。
+pub(crate) fn remember_plain_session(thread_id: Option<&str>) {
+    let Some(thread_id) = thread_id.map(str::trim).filter(|id| !id.is_empty()) else {
+        return;
+    };
+    let mut sessions = plain_sessions().lock();
+    if sessions.len() >= PLAIN_SESSIONS_LIMIT {
+        sessions.clear();
+    }
+    sessions.insert(thread_id.to_owned());
+}
+
+/// 准备发往官方端点的 zstd 请求体：
+/// - 满足条件且存在 `reusable_zstd` 时零重压复用入站原始字节；
+/// - 否则在阻塞线程池以级别 3 压缩；
+/// - 返回 `None` 表示压缩期间被取消，`Some(None)` 表示改发明文。
+pub(crate) async fn prepare_zstd_payload(
+    plain: &Bytes,
+    reusable_zstd: Option<&Bytes>,
+    cancellation: &tokio_util::sync::CancellationToken,
+) -> Option<Option<Bytes>> {
+    if plain.len() < ZSTD_REQUEST_THRESHOLD {
+        return Some(None);
+    }
+    if let Some(raw) = reusable_zstd {
+        if raw.len() < plain.len() {
+            return Some(Some(raw.clone()));
+        }
+    }
+    let source = plain.clone();
+    let plain_len = plain.len();
+    let task = tokio::task::spawn_blocking(move || {
+        zstd::stream::encode_all(std::io::Cursor::new(source), ZSTD_REQUEST_LEVEL)
+    });
+    tokio::select! {
+        _ = cancellation.cancelled() => None,
+        result = task => match result {
+            Ok(Ok(encoded)) if encoded.len() < plain_len => Some(Some(Bytes::from(encoded))),
+            Ok(Ok(_)) => Some(None),
+            Ok(Err(error)) => {
+                tracing::warn!(%error, "failed to zstd-compress official Codex request; sending plain body");
+                Some(None)
+            }
+            Err(error) => {
+                tracing::warn!(%error, "official Codex zstd compression task failed; sending plain body");
+                Some(None)
+            }
+        }
+    }
+}
+
+fn is_compression_rejection_message(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    [
+        "content-encoding",
+        "content encoding",
+        "body_encoding",
+        "zstd",
+        "decompress",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
+}
+
+/// 判断官方响应是否明确在拒绝 zstd 压缩请求体（对齐 CC Switch `request_compression`）。
+pub(crate) fn is_compression_rejection(status: StatusCode, error_body: &[u8]) -> bool {
+    if status == StatusCode::UNSUPPORTED_MEDIA_TYPE {
+        return true;
+    }
+    if status != StatusCode::BAD_REQUEST {
+        return false;
+    }
+    let Ok(body) = serde_json::from_slice::<Value>(error_body) else {
+        // 兼容上游或反代直接返回纯文本 400（如 `unsupported content-encoding: zstd`）。
+        let raw = String::from_utf8_lossy(error_body);
+        return is_compression_rejection_message(&raw);
+    };
+    if body.get("detail").and_then(Value::as_str) == Some("Bad Request") {
+        return true;
+    }
+    // 同时覆盖嵌套对象 `error.{code,message,detail}`、字符串型 `error` 与顶层字段。
+    let matched = [
+        body.pointer("/error/code"),
+        body.pointer("/error/message"),
+        body.pointer("/error/detail"),
+        body.get("code"),
+        body.get("message"),
+        body.get("error"),
+        body.get("detail"),
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(Value::as_str)
+    .any(is_compression_rejection_message);
+    matched
+}
+
 /// 剥离发往官方 Codex 后端请求体中的 BYOK 私有推理回放信封（`byok-codex-replay-v1:`）。
 ///
 /// 混合模式同一会话从第三方模型切回官方模型时，历史 `reasoning.encrypted_content`
@@ -276,6 +405,7 @@ pub(crate) async fn forward(
     base_url: &str,
     headers: &HeaderMap,
     body: Bytes,
+    content_encoding: Option<&str>,
 ) -> Result<reqwest::Response> {
     let mut request = client.post(target_url(base_url));
     for (name, value) in headers {
@@ -283,6 +413,9 @@ pub(crate) async fn forward(
             continue;
         }
         request = request.header(name, value);
+    }
+    if let Some(encoding) = content_encoding {
+        request = request.header(axum::http::header::CONTENT_ENCODING, encoding);
     }
     request.body(body).send().await.map_err(Error::Http)
 }
@@ -1046,5 +1179,86 @@ data: {"type":"response.completed","sequence_number":2,"response":{"id":"resp_2"
 
         // 已经没有可剥离项后不再重试。
         assert!(retry_body_after_opaque_error(&step2, invalid_err).is_none());
+    }
+
+    #[tokio::test]
+    async fn zstd_endpoint_filter_compression_reuse_and_rejection_classifier() {
+        assert!(accepts_zstd_request(
+            "https://chatgpt.com/backend-api/codex"
+        ));
+        assert!(accepts_zstd_request(
+            "https://CHATGPT.COM/backend-api/codex/"
+        ));
+        assert!(!accepts_zstd_request("http://127.0.0.1:1234"));
+        assert!(!accepts_zstd_request(
+            "http://chatgpt.com/backend-api/codex"
+        ));
+        assert!(!accepts_zstd_request(
+            "https://example.com/backend-api/codex"
+        ));
+
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let small = Bytes::from(vec![b'a'; 1024]);
+        assert_eq!(
+            prepare_zstd_payload(&small, None, &cancel).await,
+            Some(None)
+        );
+
+        let large = Bytes::from(vec![b'b'; 80 * 1024]);
+        let sentinel = Bytes::from_static(b"reused-zstd-bytes");
+        assert_eq!(
+            prepare_zstd_payload(&large, Some(&sentinel), &cancel).await,
+            Some(Some(sentinel.clone()))
+        );
+
+        let compressed = prepare_zstd_payload(&large, None, &cancel)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(compressed.len() < large.len());
+        let decoded = zstd::stream::decode_all(std::io::Cursor::new(compressed.as_ref())).unwrap();
+        assert_eq!(decoded.as_slice(), large.as_ref());
+
+        assert!(is_compression_rejection(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            b""
+        ));
+        assert!(is_compression_rejection(
+            StatusCode::BAD_REQUEST,
+            br#"{"detail":"Bad Request"}"#
+        ));
+        assert!(is_compression_rejection(
+            StatusCode::BAD_REQUEST,
+            br#"{"error":{"message":"failed to decompress zstd body"}}"#
+        ));
+        assert!(is_compression_rejection(
+            StatusCode::BAD_REQUEST,
+            br#"{"error":"unsupported content encoding: zstd"}"#
+        ));
+        assert!(is_compression_rejection(
+            StatusCode::BAD_REQUEST,
+            b"failed to decompress request body"
+        ));
+        assert!(is_compression_rejection(
+            StatusCode::BAD_REQUEST,
+            br#"{"error":{"code":"bad_request"},"detail":"invalid content-encoding"}"#
+        ));
+        assert!(!is_compression_rejection(
+            StatusCode::BAD_REQUEST,
+            br#"{"error":{"code":"invalid_request_error","message":"missing model"}}"#
+        ));
+        assert!(!is_compression_rejection(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            br#"{"detail":"Bad Request"}"#
+        ));
+
+        let unique_thread = format!("thread-plain-{}", uuid::Uuid::new_v4());
+        assert!(!session_uses_plain(None));
+        assert!(!session_uses_plain(Some("")));
+        remember_plain_session(None);
+        remember_plain_session(Some("   "));
+        assert!(!session_uses_plain(Some(&unique_thread)));
+        remember_plain_session(Some(&unique_thread));
+        assert!(session_uses_plain(Some(&unique_thread)));
     }
 }

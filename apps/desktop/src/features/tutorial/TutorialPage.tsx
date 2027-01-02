@@ -121,7 +121,7 @@ export function TutorialPage() {
       <div className={styles.heroText}>
         <span className={styles.heroEyebrow}>{t("这是什么")}</span>
         <h2>{t("把 Grok Build（原 Cursor）、Codex 与 Claude 接到你自己的模型上")}</h2>
-        <p>{t("这些客户端默认只使用厂商模型。本应用在本机接住模型请求，用你配置的模型回答；登录、账号、遥测这些请求原样转发，厂商登录照常可用。三个接入模块各自独立，共用同一份模型库与统计数据。")}</p>
+        <p>{t("这些客户端默认只使用厂商模型。本应用在本机接住模型请求，用你配置的模型回答；登录、账号、遥测这些请求原样转发，厂商登录照常可用。三个接入模块各自独立，共用模型库与统计数据。")}</p>
       </div>
       <div className={styles.heroProgress}>
         {client === null ? <span className={styles.heroPrompt}>{t("先选择接入模块")}</span> : <>

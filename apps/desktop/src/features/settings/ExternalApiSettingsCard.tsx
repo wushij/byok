@@ -98,19 +98,19 @@ export function ExternalApiSettingsCard({ visible }: { visible: boolean }) {
     collapsible
     storageKey="settings-external-api"
   >
-    <div className={styles.content}>
-      {editing ? <>
-        <div className={styles.row}>
-          <div><strong>{t("开启外部 API")}</strong><small>{t("关闭后，所有请求都会返回 403。")}</small></div>
-          <Switch checked={draft.enabled} disabled={saving} label={t("开启外部 API")} onChange={enabled => setDraft({ ...draft, enabled })} />
+    {editing ? <form className={styles.content} autoComplete="off" onSubmit={(event) => event.preventDefault()}>
+      <div className={styles.row}>
+        <div><strong>{t("开启外部 API")}</strong><small>{t("关闭后，所有请求都会返回 403。")}</small></div>
+        <Switch checked={draft.enabled} disabled={saving} label={t("开启外部 API")} onChange={enabled => setDraft({ ...draft, enabled })} />
+      </div>
+      <FormField label={t("API 密钥")} hint={t("请求必须带 Authorization: Bearer <密钥> 或 x-api-key 头。")}>
+        <div className={styles.keyRow}>
+          <SecretTextInput value={draft.api_key} autoComplete="new-password" onChange={event => setDraft({ ...draft, api_key: event.target.value })} />
+          <Button size="small" disabled={saving} onClick={() => setDraft({ ...draft, api_key: newKey() })}>{t("生成密钥")}</Button>
         </div>
-        <FormField label={t("API 密钥")} hint={t("请求必须带 Authorization: Bearer <密钥> 或 x-api-key 头。")}>
-          <div className={styles.keyRow}>
-            <SecretTextInput value={draft.api_key} onChange={event => setDraft({ ...draft, api_key: event.target.value })} />
-            <Button size="small" disabled={saving} onClick={() => setDraft({ ...draft, api_key: newKey() })}>{t("生成密钥")}</Button>
-          </div>
-        </FormField>
-      </> : loadError && !saved ? <div className={styles.row}>
+      </FormField>
+    </form> : <div className={styles.content}>
+      {loadError && !saved ? <div className={styles.row}>
         <small>{t("读取外部 API 设置失败")}</small>
         <Button size="small" onClick={() => setReloadKey(key => key + 1)}>{t("重试")}</Button>
       </div> : saved ? <>
@@ -144,6 +144,6 @@ export function ExternalApiSettingsCard({ visible }: { visible: boolean }) {
           </div>
         </div>}
       </> : <small>{t("正在读取外部 API 设置…")}</small>}
-    </div>
+    </div>}
   </TitledCard>;
 }

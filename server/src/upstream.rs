@@ -173,7 +173,16 @@ where
     let mut budget = RetryBudget::new(outbound);
     let mut efforts =
         crate::provider::effort_fallback::EffortFallback::new(request.body, request.effort);
-    let mut gzip_body = maybe_gzip_json(request.body, call.url);
+    let mut gzip_body = match maybe_gzip_json(request.body, call.url, deadline, cancellation).await
+    {
+        GzipOutcome::Encoded(encoded) => encoded,
+        GzipOutcome::Cancelled => return Ok(None),
+        GzipOutcome::TimedOut => {
+            return Err(Error::Timeout(
+                "provider request deadline elapsed before sending".into(),
+            ))
+        }
+    };
     loop {
         let gzip_attempt = gzip_body.clone();
         let attempt = tokio::select! {
@@ -248,7 +257,17 @@ where
                             tracing::warn!("failed to record the adjusted request: {error}");
                         }
                     }
-                    gzip_body = maybe_gzip_json(request.body, call.url);
+                    gzip_body =
+                        match maybe_gzip_json(request.body, call.url, deadline, cancellation).await
+                        {
+                            GzipOutcome::Encoded(encoded) => encoded,
+                            GzipOutcome::Cancelled => return Ok(None),
+                            GzipOutcome::TimedOut => {
+                                return Err(Error::Timeout(
+                                    "provider request deadline elapsed before sending".into(),
+                                ))
+                            }
+                        };
                     continue;
                 }
                 return Err(Error::UpstreamRejected {
@@ -272,7 +291,15 @@ where
 
 /// 请求体超过 64 KB 且压缩后更小时尝试 gzip 上传；上游拒绝时自动回退并按 host 记住。
 const GZIP_REQUEST_THRESHOLD: usize = 64 * 1024;
+/// 超过 256 KB 时将 gzip 压缩卸载到阻塞线程池，避免占用 Tokio worker。
+const GZIP_ASYNC_THRESHOLD: usize = 256 * 1024;
 const GZIP_UNSUPPORTED_HOSTS_LIMIT: usize = 256;
+
+enum GzipOutcome {
+    Encoded(Option<Vec<u8>>),
+    Cancelled,
+    TimedOut,
+}
 
 fn gzip_unsupported_hosts() -> &'static parking_lot::Mutex<std::collections::HashSet<String>> {
     static HOSTS: std::sync::OnceLock<parking_lot::Mutex<std::collections::HashSet<String>>> =
@@ -305,19 +332,42 @@ fn gzip_is_unsupported(url: &str) -> bool {
     gzip_host_key(url).is_some_and(|key| gzip_unsupported_hosts().lock().contains(&key))
 }
 
-fn maybe_gzip_json(body: &serde_json::Value, url: &str) -> Option<Vec<u8>> {
-    if gzip_is_unsupported(url) {
-        return None;
-    }
-    let raw = serde_json::to_vec(body).ok()?;
-    if raw.len() < GZIP_REQUEST_THRESHOLD {
-        return None;
-    }
+fn gzip_encode_if_smaller(raw: &[u8]) -> Option<Vec<u8>> {
     use std::io::Write;
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-    encoder.write_all(&raw).ok()?;
+    encoder.write_all(raw).ok()?;
     let encoded = encoder.finish().ok()?;
     (encoded.len() < raw.len()).then_some(encoded)
+}
+
+async fn maybe_gzip_json(
+    body: &serde_json::Value,
+    url: &str,
+    deadline: tokio::time::Instant,
+    cancellation: &CancellationToken,
+) -> GzipOutcome {
+    if gzip_is_unsupported(url) {
+        return GzipOutcome::Encoded(None);
+    }
+    let Ok(raw) = serde_json::to_vec(body) else {
+        return GzipOutcome::Encoded(None);
+    };
+    if raw.len() < GZIP_REQUEST_THRESHOLD {
+        return GzipOutcome::Encoded(None);
+    }
+    if raw.len() < GZIP_ASYNC_THRESHOLD {
+        return GzipOutcome::Encoded(gzip_encode_if_smaller(&raw));
+    }
+    // 大请求体直接 move 进阻塞线程池压缩，避免克隆 JSON 树或阻塞异步 worker。
+    let task = tokio::task::spawn_blocking(move || gzip_encode_if_smaller(&raw));
+    tokio::select! {
+        _ = cancellation.cancelled() => GzipOutcome::Cancelled,
+        result = tokio::time::timeout_at(deadline, task) => match result {
+            Ok(Ok(encoded)) => GzipOutcome::Encoded(encoded),
+            Ok(Err(_)) => GzipOutcome::Encoded(None),
+            Err(_) => GzipOutcome::TimedOut,
+        }
+    }
 }
 
 fn apply_gzip_body(
@@ -947,6 +997,8 @@ mod tests {
         assert_eq!(response.bytes().await.unwrap().as_ref(), b"{}");
         assert_eq!(stub.attempts(), 2, "第一次 502 之后必须再发一次");
 
+        // `response_headers` 已改为后台有序异步落盘；此处显式等待队列排空后再核查结果。
+        recorder.flush().await;
         let calls = store.llm_calls(10).await.unwrap();
         assert_eq!(calls.len(), 1, "一次调用只留一条记录");
         assert_eq!(calls[0].http_status, Some(200), "记录的是最终状态码");
@@ -1326,9 +1378,10 @@ mod tests {
         };
         assert_eq!(response.status(), reqwest::StatusCode::OK);
         assert_eq!(stub.attempts(), 1);
+        recorder.flush().await;
         assert!(
             logs.text()
-                .contains("failed to record the upstream response status"),
+                .contains("failed to record LLM response headers"),
             "记录失败必须留下 warn: {}",
             logs.text()
         );
@@ -1721,14 +1774,42 @@ mod tests {
         events
     }
 
-    #[test]
-    fn gzip_threshold_and_rejection_classifier_are_strict() {
-        let small = json!({"messages": [{"role": "user", "content": "hi"}]});
-        assert!(maybe_gzip_json(&small, "http://127.0.0.1:1/v1/chat").is_none());
+    #[tokio::test]
+    async fn gzip_threshold_async_offload_and_rejection_classifier_are_strict() {
+        let cancel = CancellationToken::new();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
 
-        let large = json!({"messages": [{"role": "user", "content": "x".repeat(80 * 1024)}]});
-        let encoded = maybe_gzip_json(&large, "http://127.0.0.1:2/v1/chat").unwrap();
-        assert!(encoded.len() < 8 * 1024);
+        let small = json!({"messages": [{"role": "user", "content": "hi"}]});
+        let GzipOutcome::Encoded(small_encoded) =
+            maybe_gzip_json(&small, "http://127.0.0.1:1/v1/chat", deadline, &cancel).await
+        else {
+            panic!("small payload should finish synchronously");
+        };
+        assert!(small_encoded.is_none());
+
+        let medium = json!({"messages": [{"role": "user", "content": "x".repeat(80 * 1024)}]});
+        let GzipOutcome::Encoded(Some(medium_encoded)) =
+            maybe_gzip_json(&medium, "http://127.0.0.1:2/v1/chat", deadline, &cancel).await
+        else {
+            panic!("medium payload should be gzipped");
+        };
+        assert!(medium_encoded.len() < 8 * 1024);
+
+        // 超过异步阈值的大包走 spawn_blocking，压缩后体积显著缩小且可正常解压。
+        let large = json!({"messages": [{"role": "user", "content": "y".repeat(300 * 1024)}]});
+        let GzipOutcome::Encoded(Some(large_encoded)) =
+            maybe_gzip_json(&large, "http://127.0.0.1:3/v1/chat", deadline, &cancel).await
+        else {
+            panic!("large payload should be gzipped via spawn_blocking");
+        };
+        assert!(large_encoded.len() < 16 * 1024);
+        let mut decoder = flate2::read::GzDecoder::new(large_encoded.as_slice());
+        let mut restored = Vec::new();
+        std::io::Read::read_to_end(&mut decoder, &mut restored).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&restored).unwrap(),
+            large
+        );
 
         assert!(rejects_gzip_body(415, ""));
         assert!(rejects_gzip_body(400, "invalid json: unexpected byte"));

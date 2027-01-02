@@ -1,3 +1,4 @@
+mod autostart;
 mod ca_install;
 mod desktop;
 #[cfg(not(dev))]

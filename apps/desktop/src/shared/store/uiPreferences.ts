@@ -2,6 +2,12 @@ import { useSyncExternalStore } from "react";
 import { api, type DesktopSettings, type DesktopSettingsPatch, type PendingUpdateRecord } from "../api";
 import { isThemeId, type ThemeId } from "../theme/theme";
 import type { LocalePreference } from "../../i18n/runtime";
+import {
+  isValidUsdToCnyRate,
+  resolveEffectiveUsdToCnyRate,
+  setActiveUsdToCnyRate,
+  type ExchangeRateMode,
+} from "../../features/home/metrics/tokenCost";
 
 /**
  * 界面偏好的服务端持久化（17/P2-1 + 01/P2-3）。
@@ -40,6 +46,11 @@ export type UiPreferences = {
   theme?: ThemeId;
   locale?: LocalePreference;
   displayCurrency?: "CNY" | "USD" | null;
+  exchangeRateMode?: ExchangeRateMode | null;
+  manualUsdToCnyRate?: number | null;
+  autoUsdToCnyRate?: number | null;
+  exchangeRateFetchedAtMs?: number | null;
+  exchangeRateSource?: string | null;
   tutorialRead?: boolean;
   pendingUpdate?: PendingUpdateRecord | null;
   disclosure?: Record<string, boolean>;
@@ -49,7 +60,19 @@ export type UiPreferences = {
 export type LegacyStorage = Pick<Storage, "getItem" | "removeItem"> & Partial<Pick<Storage, "key" | "length">>;
 
 /** 服务端回答里与界面偏好有关的字段。 */
-const PREFERENCE_FIELDS = ["theme", "locale", "display_currency", "tutorial_read", "pending_update", "disclosure"] as const;
+const PREFERENCE_FIELDS = [
+  "theme",
+  "locale",
+  "display_currency",
+  "exchange_rate_mode",
+  "manual_usd_to_cny_rate",
+  "auto_usd_to_cny_rate",
+  "exchange_rate_fetched_at_ms",
+  "exchange_rate_source",
+  "tutorial_read",
+  "pending_update",
+  "disclosure",
+] as const;
 
 export function isLocalePreference(value: string | null | undefined): value is LocalePreference {
   return value === "system" || value === "zh-CN" || value === "en-US" || value === "ru-RU";
@@ -141,6 +164,21 @@ export function preferencesFromSettings(settings: DesktopSettings | null | undef
   if (settings.display_currency === "CNY" || settings.display_currency === "USD" || settings.display_currency === null) {
     preferences.displayCurrency = settings.display_currency;
   }
+  if (settings.exchange_rate_mode === "auto" || settings.exchange_rate_mode === "manual" || settings.exchange_rate_mode === null) {
+    preferences.exchangeRateMode = settings.exchange_rate_mode;
+  }
+  if (settings.manual_usd_to_cny_rate === null || isValidUsdToCnyRate(settings.manual_usd_to_cny_rate)) {
+    preferences.manualUsdToCnyRate = settings.manual_usd_to_cny_rate;
+  }
+  if (settings.auto_usd_to_cny_rate === null || isValidUsdToCnyRate(settings.auto_usd_to_cny_rate)) {
+    preferences.autoUsdToCnyRate = settings.auto_usd_to_cny_rate;
+  }
+  if (settings.exchange_rate_fetched_at_ms === null || (typeof settings.exchange_rate_fetched_at_ms === "number" && Number.isFinite(settings.exchange_rate_fetched_at_ms))) {
+    preferences.exchangeRateFetchedAtMs = settings.exchange_rate_fetched_at_ms;
+  }
+  if (settings.exchange_rate_source === null || typeof settings.exchange_rate_source === "string") {
+    preferences.exchangeRateSource = settings.exchange_rate_source;
+  }
   if (typeof settings.tutorial_read === "boolean") preferences.tutorialRead = settings.tutorial_read;
   if (settings.pending_update
     && typeof settings.pending_update.from === "string"
@@ -178,6 +216,11 @@ export function preferencePatch(preferences: UiPreferences): DesktopSettingsPatc
   if (preferences.theme !== undefined) patch.theme = preferences.theme;
   if (preferences.locale !== undefined) patch.locale = preferences.locale;
   if (preferences.displayCurrency !== undefined) patch.display_currency = preferences.displayCurrency;
+  if (preferences.exchangeRateMode !== undefined) patch.exchange_rate_mode = preferences.exchangeRateMode;
+  if (preferences.manualUsdToCnyRate !== undefined) patch.manual_usd_to_cny_rate = preferences.manualUsdToCnyRate;
+  if (preferences.autoUsdToCnyRate !== undefined) patch.auto_usd_to_cny_rate = preferences.autoUsdToCnyRate;
+  if (preferences.exchangeRateFetchedAtMs !== undefined) patch.exchange_rate_fetched_at_ms = preferences.exchangeRateFetchedAtMs;
+  if (preferences.exchangeRateSource !== undefined) patch.exchange_rate_source = preferences.exchangeRateSource;
   if (preferences.tutorialRead !== undefined) patch.tutorial_read = preferences.tutorialRead;
   if (preferences.pendingUpdate !== undefined) patch.pending_update = preferences.pendingUpdate;
   if (preferences.disclosure !== undefined) patch.disclosure = preferences.disclosure;
@@ -228,11 +271,18 @@ export function planPreferenceBoot(
 
 let snapshot: UiPreferences = {};
 let loading: Promise<UiPreferences> | null = null;
+let loaded = false;
 const listeners = new Set<() => void>();
 
 function publish(next: UiPreferences) {
   snapshot = next;
+  setActiveUsdToCnyRate(resolveEffectiveUsdToCnyRate(next).rate);
   listeners.forEach((listener) => listener());
+}
+
+/** 偏好是否已完成至少一次服务端读取（避免自动汇率刷新在读库完成前抢跑）。 */
+export function hasLoadedUiPreferences(): boolean {
+  return loaded;
 }
 
 export function getUiPreferences(): UiPreferences {
@@ -268,6 +318,7 @@ async function runBoot(): Promise<UiPreferences> {
   const mergedDisclosure = (plan.preferences.disclosure || snapshot.disclosure)
     ? { ...(plan.preferences.disclosure ?? {}), ...(snapshot.disclosure ?? {}) }
     : undefined;
+  loaded = true;
   publish({
     ...plan.preferences,
     ...snapshot,
@@ -325,4 +376,6 @@ export async function saveUiPreferences(patch: UiPreferences): Promise<boolean> 
 export function resetUiPreferencesForTest() {
   snapshot = {};
   loading = null;
+  loaded = false;
+  setActiveUsdToCnyRate(resolveEffectiveUsdToCnyRate({}).rate);
 }

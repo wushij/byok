@@ -42,6 +42,72 @@
   line-height: type.$line-height-normal;
 }
 
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--oa-space-5);
+  width: 100%;
+  max-width: 780px;
+  margin: var(--oa-space-5) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.stepIndex {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--oa-accent);
+  background: var(--oa-accent-soft);
+  border-radius: 50%;
+  font-size: type.$font-size-3xs;
+  font-weight: type.$font-weight-semibold;
+  line-height: 1;
+}
+
+.stepText {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.stepTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  line-height: type.$line-height-snug;
+}
+
+.stepDetail {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: type.$line-height-snug;
+}
+
+.actions {
+  margin-top: var(--oa-space-3);
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--oa-space-2);
+}
+
+@media (max-width: 760px) {
+  .steps {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .panel {
     min-height: 220px;

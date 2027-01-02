@@ -1,0 +1,18 @@
+{
+  "version": "2.0.1",
+  "status": "approved",
+  "items": [
+    {
+      "type": "improve",
+      "zh-CN": "优化模型发现浮层、卡片拖拽与部分界面滚动交互细节",
+      "en-US": "Polish model discovery popovers, card dragging, and scrolling interactions",
+      "ru-RU": "Улучшены всплывающие окна поиска моделей, перетаскивание карточек и прокрутка"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "简化外部兼容 API 模型名称并整理设置页地址分组",
+      "en-US": "Simplify external compatible API model names and organize endpoint groups in settings",
+      "ru-RU": "Упрощены имена моделей внешнего API и сгруппированы адреса в настройках"
+    }
+  ]
+}

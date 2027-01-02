@@ -1,0 +1,24 @@
+{
+  "version": "2.0.4",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "支持 Codex 扩展工具兼容、大请求自动压缩与后台流续传",
+      "en-US": "Support Codex additional tools, automatic gzip compression, and background stream resume",
+      "ru-RU": "Поддержка доп. инструментов Codex, автосжатия gzip и продолжения потоков"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "持久化 Codex 与 Claude 期望接管状态，启动时按条件自动恢复",
+      "en-US": "Persist desired Codex/Claude takeover states and restore conditionally on startup",
+      "ru-RU": "Сохранение состояния перехвата Codex и Claude с условным восстановлением при запуске"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "调用请求记录改为后台异步落库，补齐多语言接入报错提示",
+      "en-US": "Move call logging to async background writes and complete localized onboarding errors",
+      "ru-RU": "Асинхронная запись журнала вызовов и перевод сообщений об ошибках подключения"
+    }
+  ]
+}

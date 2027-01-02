@@ -1,6 +1,7 @@
 //! MCP 服务器管理域：统一清单、跨工具无损同步、本机未管理配置发现与勾选导入。
 
 pub mod adapters;
+pub mod connectivity;
 pub mod io;
 pub mod targets;
 pub mod validation;
@@ -105,6 +106,10 @@ pub struct McpService {
 impl McpService {
     pub fn new(store: Store) -> Self {
         Self { store }
+    }
+
+    pub fn store(&self) -> &Store {
+        &self.store
     }
 
     pub async fn overview(&self) -> Result<McpOverview> {
@@ -451,6 +456,36 @@ impl McpService {
 
     pub async fn clear_ignored(&self) -> Result<()> {
         self.store.clear_ignored_discoveries(IGNORED_KIND_MCP).await
+    }
+
+    /// 解析待检测 MCP 服务列表（不传 `server_ids` 时默认仅检测已至少启用 1 个工具的服务）。
+    pub async fn resolve_probe_targets(
+        &self,
+        server_ids: Option<&[String]>,
+        include_disabled: bool,
+    ) -> Result<Vec<connectivity::ProbeTarget>> {
+        let records = self.store.list_mcp_servers().await?;
+        let filter_ids: Option<BTreeSet<&str>> =
+            server_ids.map(|ids| ids.iter().map(|s| s.as_str()).collect::<BTreeSet<_>>());
+        let targets = records
+            .into_iter()
+            .filter(|rec| {
+                if let Some(ids) = filter_ids.as_ref() {
+                    if !ids.contains(rec.id.as_str()) {
+                        return false;
+                    }
+                    // 显式指定 ID 时仍允许 include_disabled=true 的单条检测。
+                    include_disabled || !rec.enabled_apps.is_empty()
+                } else {
+                    include_disabled || !rec.enabled_apps.is_empty()
+                }
+            })
+            .map(|rec| connectivity::ProbeTarget {
+                server_id: rec.id,
+                server_config: rec.server_config,
+            })
+            .collect();
+        Ok(targets)
     }
 }
 

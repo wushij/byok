@@ -14,7 +14,15 @@ export interface MatrixRow {
   subtitleMono?: boolean;
   /** 可选：显示行首状态圆点（如 MCP 至少在一个工具上启用时为绿）。 */
   activeDot?: boolean;
-  tags?: Array<{ label: string; tone?: "default" | "accent" | "warn" }>;
+  /** 可选：更细粒度的状态圆点语义（优先级高于 activeDot）。 */
+  dotTone?: "idle" | "ok" | "warn" | "bad" | "checking";
+  dotTooltip?: string;
+  tags?: Array<{
+    label: string;
+    tone?: "default" | "accent" | "warn" | "ok" | "bad";
+    tooltip?: string;
+    mono?: boolean;
+  }>;
   enabledApps: string[];
   /** 可选：判定某工具是否正通过 `~/.agents/skills` 共享加载此条目（未单独同步时展示虚线指示点）。 */
   isCellShared?: (tool: ToolTargetStatus) => string | null;
@@ -142,21 +150,41 @@ export function ToolMatrix({
               <td className={styles.cellName}>
                 <div className={styles.nameStack}>
                   <div className={styles.nameLine}>
-                    {row.activeDot !== undefined && (
-                      <span className={styles.statusDot} data-active={row.activeDot || undefined} />
-                    )}
+                    {(row.dotTone !== undefined || row.activeDot !== undefined) && (() => {
+                      const dotNode = (
+                        <span
+                          className={styles.statusDot}
+                          data-active={row.dotTone === undefined ? (row.activeDot || undefined) : undefined}
+                          data-tone={row.dotTone}
+                          tabIndex={row.dotTooltip ? 0 : undefined}
+                          role={row.dotTooltip ? "img" : undefined}
+                          aria-label={row.dotTooltip}
+                        />
+                      );
+                      return row.dotTooltip
+                        ? <TooltipTrigger label={row.dotTooltip}>{dotNode}</TooltipTrigger>
+                        : dotNode;
+                    })()}
                     <span className={styles.rowTitle} title={row.title}>
                       {row.title}
                     </span>
-                    {row.tags?.map((tag) => (
-                      <span
-                        key={tag.label}
-                        className={styles.metaTag}
-                        data-tone={tag.tone ?? "default"}
-                      >
-                        {tag.label}
-                      </span>
-                    ))}
+                    {row.tags?.map((tag) => {
+                      const tagNode = (
+                        <span
+                          key={tag.tooltip ? undefined : tag.label}
+                          className={styles.metaTag}
+                          data-tone={tag.tone ?? "default"}
+                          data-mono={tag.mono || undefined}
+                          tabIndex={tag.tooltip ? 0 : undefined}
+                          role={tag.tooltip ? "note" : undefined}
+                        >
+                          {tag.label}
+                        </span>
+                      );
+                      return tag.tooltip
+                        ? <TooltipTrigger key={tag.label} label={tag.tooltip}>{tagNode}</TooltipTrigger>
+                        : tagNode;
+                    })}
                   </div>
                   <span
                     className={styles.rowSub}

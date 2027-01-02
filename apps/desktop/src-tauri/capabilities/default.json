@@ -21,8 +21,9 @@
     "allow-open-cursor-ca-install-terminal",
     "allow-prepare-updater-exit",
     "allow-clear-updater-exit",
+    "allow-read-autostart",
+    "allow-set-autostart",
     "clipboard-manager:allow-write-text",
-    "autostart:default",
     "process:allow-restart",
     "updater:default"
   ]

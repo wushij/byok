@@ -12,7 +12,7 @@ import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { CallFacts } from "./CallFacts";
 import { chartPalette } from "../home/charts/chartTheme";
-import { useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
+import { useDisplayCurrency, useExchangeRate } from "../../shared/ui/CurrencySwitch";
 import { estimateCallCost } from "../home/metrics/peakOffPeakPricing";
 import { callRouteLabel, callStatusLabel, callStatusTone } from "../../shared/utils/callStatus";
 import { formatInteger } from "../../shared/utils/numberFormat";
@@ -67,6 +67,7 @@ export function CallTable({
 }) {
   const { locale } = useI18n();
   const currency = useDisplayCurrency();
+  const { rate: exchangeRate } = useExchangeRate();
   const pricing = useAppStoreSelector((state) => state.pricing);
   useAppStoreSelector((state) => state.theme);
   const palette = chartPalette();
@@ -100,7 +101,7 @@ export function CallTable({
       if (rv === null) return -1;
       return (lv - rv) * (sort.descending ? -1 : 1);
     });
-  }, [calls, currency, pricing, sort]);
+  }, [calls, currency, exchangeRate, pricing, sort]);
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   useEffect(() => {

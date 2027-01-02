@@ -134,6 +134,10 @@ jobs:
       - name: Run the release script tests
         run: node --test .github/scripts/*.test.mjs
 
+      # 校验应用内更新日志结构与三语完整（日常 CI 允许 draft，发版流水线才强制 approved）。
+      - name: Validate whats-new entries
+        run: node .github/scripts/check-whats-new.mjs --validate-all
+
       # 内置插件改内容必须升 plugin.json version（2026-10 事故：内容变了版本没变，
       # 客户端与接管层无法区分两个构建）。
       - name: Require a version bump when a built-in plugin changes

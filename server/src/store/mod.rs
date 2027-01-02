@@ -33,7 +33,7 @@ pub use external_usage::{
     ExternalSyncCursor, FileUsageBatch, NewExternalUsageRow, UnifiedCallFilter, UnifiedCallPage,
     UnifiedCallSummaryRow, WriteUsageStats,
 };
-pub(crate) use llm_calls::{BufferedLlmChunk, ContextUsageAnchor};
+pub(crate) use llm_calls::{json_byte_len, BufferedLlmChunk, ContextUsageAnchor};
 pub use mcp::McpServerRecord;
 pub use runs::*;
 pub use settings::*;

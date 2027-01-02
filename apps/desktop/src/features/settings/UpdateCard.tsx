@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import type { Update } from "@tauri-apps/plugin-updater";
+import { ExternalLink, Sparkles } from "lucide-react";
+import { useI18n } from "../../i18n/store";
 import { api, type AppInfo } from "../../shared/api";
 import { clearUpdaterExit, hasNativeAppLifecycle, prepareUpdaterExit } from "../../shared/native/appLifecycle";
 import { desktopPlatform } from "../../shared/native/platform";
@@ -10,6 +12,15 @@ import { TitledCard } from "../../shared/ui/TitledCard";
 import { forgetPendingUpdate, rememberPendingUpdate, usePendingUpdateOutcome } from "./pendingUpdate";
 import { reportAvailableUpdate, useAvailableUpdate } from "./startupUpdateCheck";
 import { NOT_APPLIED, classifyUpdateFailure, describeUpdateFailure, type UpdateFailure } from "./updateFailure";
+import {
+  WHATS_NEW_ENTRIES,
+  entriesUpTo,
+  parseReleaseNotes,
+  releaseTagUrl,
+  resolveWhatsNewText,
+  whatsNewTypeLabel,
+} from "./whatsNew";
+import { WhatsNewDialog } from "./WhatsNewDialog";
 import styles from "./UpdateCard.module.scss";
 
 const RELEASES_PAGE_URL = "https://github.com/wushij/byok/releases/latest";
@@ -44,14 +55,16 @@ function formatBytes(bytes: number): string {
  * 浏览器预览环境仅展示版本信息与手动下载入口。
  */
 export function UpdateCard() {
+  const { locale } = useI18n();
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<UpdatePhase>({ kind: "idle" });
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const pendingUpdateRef = useRef<Update | null>(null);
   const inFlightInstallRef = useRef(false);
-  const mountedRef = useRef(true);
+  const checkRequestIdRef = useRef(0);
   const lastApply = usePendingUpdateOutcome();
   const availableUpdate = useAvailableUpdate();
 
@@ -62,9 +75,7 @@ export function UpdateCard() {
   };
 
   useEffect(() => {
-    mountedRef.current = true;
     return () => {
-      mountedRef.current = false;
       // 仅在空闲时释放句柄；<KeepAliveRouteOutlet enableActivity> 切走页面会触发 cleanup，
       // 不能在下载/安装途中关闭句柄或中断流程。
       if (!inFlightInstallRef.current) {
@@ -73,25 +84,33 @@ export function UpdateCard() {
     };
   }, []);
 
-  // 原生壳的版本以运行时为准；浏览器预览没有壳，只能读管理 API 的自证信息，
-  // 而单独拉起的服务端在那里是 unknown —— 那不是读取失败，是当前跑的是预览。
+  // 原生壳的版本以运行时为准且与 appInfo() 并行读取，避免加载期间版本停留在 null。
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      const loaded = await api.appInfo().catch(cause => {
-        if (!cancelled) setReadError(String(cause));
-        return null;
-      });
-      if (cancelled) return;
-      setInfo(loaded);
-      const runtime = await (hasNativeAppLifecycle() ? getVersion() : Promise.resolve<string | null>(null))
-        .catch(cause => {
+    const isNative = hasNativeAppLifecycle();
+    let runtimeVersion: string | null = null;
+    if (isNative) {
+      void getVersion()
+        .then((value) => {
+          if (cancelled) return;
+          runtimeVersion = value;
+          setVersion(value);
+        })
+        .catch((cause) => {
           if (!cancelled) setReadError(String(cause));
-          return null;
         });
-      if (cancelled) return;
-      setVersion(runtime ?? loaded?.version ?? null);
-    })();
+    }
+    void api.appInfo()
+      .then((loaded) => {
+        if (cancelled) return;
+        setInfo(loaded);
+        if (!runtimeVersion) {
+          setVersion(loaded.version ?? null);
+        }
+      })
+      .catch((cause) => {
+        if (!cancelled) setReadError(String(cause));
+      });
     return () => { cancelled = true; };
   }, []);
 
@@ -102,12 +121,14 @@ export function UpdateCard() {
   const checkForUpdate = async () => {
     if (!native || busy || inFlightInstallRef.current) return;
     releasePendingUpdate();
+    const requestId = ++checkRequestIdRef.current;
     setPhase({ kind: "checking" });
     try {
       // 动态加载避免非桌面环境与 Node 单测直接导入 Tauri 更新插件。
       const { check } = await import("@tauri-apps/plugin-updater");
       const update = await check();
-      if (!mountedRef.current) {
+      // KeepAlive Activity 切走页面时仍允许更新保留树中的状态，仅用 requestId 丢弃过期结果。
+      if (requestId !== checkRequestIdRef.current) {
         if (update) void update.close().catch(() => {});
         return;
       }
@@ -129,7 +150,7 @@ export function UpdateCard() {
         notes,
       });
     } catch (cause) {
-      if (!mountedRef.current) return;
+      if (requestId !== checkRequestIdRef.current) return;
       setPhase({ kind: "error", failure: classifyUpdateFailure(cause) });
     }
   };
@@ -202,10 +223,25 @@ export function UpdateCard() {
     void api.openExternalUrl(RELEASES_PAGE_URL).catch(() => {});
   };
 
+  const openFullChangelog = () => {
+    void api.openExternalUrl(releaseTagUrl()).catch(() => {});
+  };
+
+  const historyEntries = useMemo(
+    () => entriesUpTo(WHATS_NEW_ENTRIES, version),
+    [version],
+  );
+  const currentEntry = historyEntries[0] ?? null;
+
   // 启动静默检查发现新版本时，打开本页直接展示可用版本与更新说明，不必再多点一次检查。
   const viewPhase: UpdatePhase = phase.kind === "idle" && availableUpdate
     ? { kind: "available", version: availableUpdate.version, notes: availableUpdate.notes }
     : phase;
+
+  const parsedRemoteNotes = useMemo(
+    () => (viewPhase.kind === "available" ? parseReleaseNotes(viewPhase.notes) : null),
+    [viewPhase],
+  );
 
   const percent = viewPhase.kind === "downloading" && viewPhase.total && viewPhase.total > 0
     ? Math.min(100, Math.round((viewPhase.downloaded / viewPhase.total) * 100))
@@ -273,12 +309,56 @@ export function UpdateCard() {
     </div>
 
     <div className={styles.updatePanel}>
-      {viewPhase.kind === "available" && viewPhase.notes && (
+      {viewPhase.kind === "available" ? (
+        parsedRemoteNotes ? (
+          <div className={styles.notesBox}>
+            <div className={styles.notesHead}>
+              <div className={styles.notesTitleGroup}>
+                <span className={styles.notesTitle}>{t("v{version} 更新内容", { version: viewPhase.version })}</span>
+                <span className={styles.notesPill}>{t("新版本")}</span>
+              </div>
+            </div>
+            {parsedRemoteNotes.kind === "items" ? (
+              <ul className={styles.notesList}>
+                {parsedRemoteNotes.items.map((item, index) => (
+                  <li key={index} className={styles.notesItem}>
+                    <span className={styles.typeTag} data-type={item.type}>
+                      {whatsNewTypeLabel(item.type)}
+                    </span>
+                    <span className={styles.notesItemText}>{item.text}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={`${styles.notesBody} scroll-slim`}>{parsedRemoteNotes.text}</p>
+            )}
+          </div>
+        ) : null
+      ) : currentEntry ? (
         <div className={styles.notesBox}>
-          <div className={styles.notesTitle}>{t("更新内容")}</div>
-          <p className={`${styles.notesBody} scroll-slim`}>{viewPhase.notes}</p>
+          <div className={styles.notesHead}>
+            <div className={styles.notesTitleGroup}>
+              <span className={styles.notesTitle}>{t("v{version} 更新要点", { version: currentEntry.version })}</span>
+              <span className={styles.notesPill}>
+                {version && version !== "unknown" && currentEntry.version === version ? t("当前") : t("最近")}
+              </span>
+              {currentEntry.status === "draft" && (
+                <span className={styles.notesPill} data-tone="draft">{t("待审核")}</span>
+              )}
+            </div>
+          </div>
+          <ul className={styles.notesList}>
+            {currentEntry.items.slice(0, 3).map((item, index) => (
+              <li key={index} className={styles.notesItem}>
+                <span className={styles.typeTag} data-type={item.type}>
+                  {whatsNewTypeLabel(item.type)}
+                </span>
+                <span className={styles.notesItemText}>{resolveWhatsNewText(item, locale)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
+      ) : null}
 
       {(viewPhase.kind === "downloading" || viewPhase.kind === "installing") && (
         <div className={styles.progressBox}>
@@ -332,10 +412,15 @@ export function UpdateCard() {
       )}
 
       <div className={styles.actionRow}>
-        <span className={styles.hint}>{hintText}</span>
+        {hintText && <span className={styles.hint}>{hintText}</span>}
         <div className={styles.actions}>
-          <Button size="small" onClick={openReleasesPage}>
-            {t("打开下载页")}
+          <Button size="small" className={styles.actionBtn} onClick={() => setWhatsNewOpen(true)}>
+            <Sparkles size={13} strokeWidth={1.8} aria-hidden="true" />
+            <span>{t("近期更新")}</span>
+          </Button>
+          <Button size="small" className={styles.actionBtn} onClick={viewPhase.kind === "available" ? openReleasesPage : openFullChangelog}>
+            <span>{viewPhase.kind === "available" ? t("打开下载页") : t("完整日志")}</span>
+            <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
           </Button>
           {viewPhase.kind === "available" ? (
             <Button size="small" variant="primary" disabled={busy} onClick={() => setConfirmOpen(true)}>
@@ -357,6 +442,12 @@ export function UpdateCard() {
         </div>
       </div>
     </div>
+    <WhatsNewDialog
+      open={whatsNewOpen}
+      onClose={() => setWhatsNewOpen(false)}
+      entries={historyEntries}
+      currentVersion={version}
+    />
     <ConfirmDialog
       open={confirmOpen && viewPhase.kind === "available"}
       title={t("确认下载并安装？")}

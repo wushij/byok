@@ -7,12 +7,12 @@ use std::{
     time::Instant,
 };
 
-use tokio::sync::Mutex;
+use tokio::sync::{mpsc, oneshot, Mutex};
 
 use crate::{
     model::{NewLlmCall, Usage},
-    store::{BufferedLlmChunk, Store},
-    Result,
+    store::{now_ms, BufferedLlmChunk, Store},
+    Error, Result,
 };
 
 use super::{is_valid_response_event, FinishReason, ModelEvent};
@@ -50,6 +50,33 @@ impl Drop for CancelOnDrop {
         if self.recorder.is_finished() {
             return;
         }
+        // 优先同步无阻塞入队 cancelled，避免额外 spawn；仅在锁被短暂占用时回退异步任务。
+        if let Ok(mut attempt) = self.recorder.inner.attempt.try_lock() {
+            if self.recorder.is_finished() {
+                return;
+            }
+            self.recorder.flush_locked(&mut attempt);
+            let elapsed = elapsed_ms(attempt.started);
+            self.recorder.inner.finished.store(true, Ordering::Release);
+            if self
+                .recorder
+                .inner
+                .tx
+                .send(RecorderOp::Finish {
+                    status: "cancelled".into(),
+                    reason: None,
+                    at_ms: now_ms(),
+                    elapsed_ms: elapsed,
+                    error_kind: None,
+                    error_message: None,
+                    reply: None,
+                })
+                .is_err()
+            {
+                self.recorder.inner.finished.store(false, Ordering::Release);
+            }
+            return;
+        }
         let recorder = self.recorder.clone();
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             tracing::warn!(
@@ -66,13 +93,60 @@ impl Drop for CancelOnDrop {
     }
 }
 
+enum RecorderOp {
+    Request {
+        headers: serde_json::Value,
+        body: serde_json::Value,
+    },
+    RequestBytes {
+        byte_count: i64,
+    },
+    AdjustedRequest {
+        headers: serde_json::Value,
+        body: serde_json::Value,
+        effort: Option<String>,
+        reply: oneshot::Sender<Result<()>>,
+    },
+    ResponseHeaders {
+        status: u16,
+        at_ms: i64,
+        elapsed_ms: i64,
+    },
+    Chunks {
+        chunks: Vec<BufferedLlmChunk>,
+        first_at_ms: i64,
+    },
+    FirstValidResponse {
+        at_ms: i64,
+        elapsed_ms: i64,
+    },
+    FirstText {
+        at_ms: i64,
+        elapsed_ms: i64,
+    },
+    Usage(Usage),
+    #[cfg(test)]
+    Flush(oneshot::Sender<()>),
+    Finish {
+        status: String,
+        reason: Option<String>,
+        at_ms: i64,
+        elapsed_ms: i64,
+        error_kind: Option<String>,
+        error_message: Option<String>,
+        reply: Option<oneshot::Sender<Result<()>>>,
+    },
+}
+
 struct Inner {
-    store: Store,
     base_call: NewLlmCall,
     detailed: bool,
     attempt: Mutex<AttemptState>,
+    tx: mpsc::UnboundedSender<RecorderOp>,
     next_generation: AtomicU64,
-    finished: AtomicBool,
+    first_text_recorded: AtomicBool,
+    first_valid_response_recorded: AtomicBool,
+    finished: Arc<AtomicBool>,
 }
 
 struct AttemptState {
@@ -80,12 +154,8 @@ struct AttemptState {
     started: Instant,
     next_chunk: AtomicI64,
     chunks: ChunkBuffer,
-    first_text_recorded: AtomicBool,
-    first_valid_response_recorded: AtomicBool,
     /// 最近一次实际发送的请求头：换挡重发要沿用同一份头（鉴权、自定义头都不变）。
     headers: Option<serde_json::Value>,
-    /// 后台写入 `llm_call_requests` 的任务句柄：不阻塞首包发送，并在换挡重发与终态前收敛。
-    pending_request: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl AttemptState {
@@ -95,10 +165,7 @@ impl AttemptState {
             started: Instant::now(),
             next_chunk: AtomicI64::new(0),
             chunks: ChunkBuffer::default(),
-            first_text_recorded: AtomicBool::new(false),
-            first_valid_response_recorded: AtomicBool::new(false),
             headers: None,
-            pending_request: None,
         }
     }
 }
@@ -108,6 +175,7 @@ struct ChunkBuffer {
     chunks: Vec<BufferedLlmChunk>,
     bytes: usize,
     first_chunk_at: Option<Instant>,
+    first_chunk_wall_ms: Option<i64>,
     generation: u64,
 }
 
@@ -115,18 +183,156 @@ const MAX_BUFFERED_CHUNKS: usize = 32;
 const MAX_BUFFERED_BYTES: usize = 256 * 1024;
 const MAX_BUFFER_AGE: std::time::Duration = std::time::Duration::from_millis(50);
 
+async fn run_writer(
+    store: Store,
+    call_id: String,
+    detailed: bool,
+    finished: Arc<AtomicBool>,
+    mut rx: mpsc::UnboundedReceiver<RecorderOp>,
+) {
+    while let Some(op) = rx.recv().await {
+        match op {
+            RecorderOp::Request { headers, body } => {
+                if let Err(error) = store
+                    .record_llm_request(&call_id, &headers, &body, detailed)
+                    .await
+                {
+                    tracing::warn!(call_id = %call_id, %error, "failed to record LLM request payload");
+                }
+            }
+            RecorderOp::RequestBytes { byte_count } => {
+                if let Err(error) = store.record_llm_request_bytes(&call_id, byte_count).await {
+                    tracing::warn!(call_id = %call_id, %error, "failed to record LLM request byte count");
+                }
+            }
+            RecorderOp::AdjustedRequest {
+                headers,
+                body,
+                effort,
+                reply,
+            } => {
+                let result = match store
+                    .record_llm_request(&call_id, &headers, &body, detailed)
+                    .await
+                {
+                    Ok(()) => {
+                        store
+                            .record_llm_effective_effort(&call_id, effort.as_deref())
+                            .await
+                    }
+                    Err(error) => Err(error),
+                };
+                let _ = reply.send(result);
+            }
+            RecorderOp::ResponseHeaders {
+                status,
+                at_ms,
+                elapsed_ms,
+            } => {
+                if let Err(error) = store
+                    .record_llm_response_headers(&call_id, at_ms, elapsed_ms, status)
+                    .await
+                {
+                    tracing::warn!(call_id = %call_id, status, %error, "failed to record LLM response headers");
+                }
+            }
+            RecorderOp::Chunks {
+                chunks,
+                first_at_ms,
+            } => {
+                if let Err(error) = store
+                    .record_llm_chunks(&call_id, &chunks, first_at_ms, detailed)
+                    .await
+                {
+                    tracing::warn!(call_id = %call_id, %error, "failed to flush LLM response chunks");
+                }
+            }
+            RecorderOp::FirstValidResponse { at_ms, elapsed_ms } => {
+                if let Err(error) = store
+                    .record_llm_first_valid_response(&call_id, at_ms, elapsed_ms)
+                    .await
+                {
+                    tracing::warn!(call_id = %call_id, %error, "failed to record LLM first valid response");
+                }
+            }
+            RecorderOp::FirstText { at_ms, elapsed_ms } => {
+                if let Err(error) = store
+                    .record_llm_first_text(&call_id, at_ms, elapsed_ms)
+                    .await
+                {
+                    tracing::warn!(call_id = %call_id, %error, "failed to record LLM first text");
+                }
+            }
+            RecorderOp::Usage(usage) => {
+                if let Err(error) = store.record_llm_usage(&call_id, usage).await {
+                    tracing::warn!(call_id = %call_id, %error, "failed to record LLM usage");
+                }
+            }
+            #[cfg(test)]
+            RecorderOp::Flush(reply) => {
+                let _ = reply.send(());
+            }
+            RecorderOp::Finish {
+                status,
+                reason,
+                at_ms,
+                elapsed_ms,
+                error_kind,
+                error_message,
+                reply,
+            } => {
+                let result = store
+                    .finish_llm_call(
+                        &call_id,
+                        &status,
+                        reason.as_deref(),
+                        at_ms,
+                        elapsed_ms,
+                        error_kind.as_deref(),
+                        error_message.as_deref(),
+                    )
+                    .await;
+                let succeeded = result.is_ok();
+                if !succeeded {
+                    // 落盘失败时回滚 finished 并保持后台任务存活，允许后续兜底终态重试。
+                    finished.store(false, Ordering::Release);
+                }
+                if let Some(reply) = reply {
+                    let _ = reply.send(result);
+                } else if let Err(error) = result {
+                    tracing::warn!(call_id = %call_id, %status, %error, "failed to finish LLM call");
+                }
+                if succeeded {
+                    break;
+                }
+            }
+        }
+    }
+}
+
 impl CallRecorder {
     pub async fn start(store: Store, mut call: NewLlmCall) -> Result<Self> {
         call.detailed = store.detailed_logging().await?;
         store.start_llm_call(&call).await?;
+        let (tx, rx) = mpsc::unbounded_channel();
+        let finished = Arc::new(AtomicBool::new(false));
+        tokio::spawn(run_writer(
+            store,
+            call.call_id.clone(),
+            call.detailed,
+            finished.clone(),
+            rx,
+        ));
         Ok(Self {
             inner: Arc::new(Inner {
-                store,
                 base_call: call.clone(),
                 detailed: call.detailed,
                 attempt: Mutex::new(AttemptState::new(call.call_id.clone())),
+                tx,
                 next_generation: AtomicU64::new(0),
-                finished: AtomicBool::new(false),
+                first_text_recorded: AtomicBool::new(false),
+                first_valid_response_recorded: AtomicBool::new(false),
+                finished,
             }),
         })
     }
@@ -150,29 +356,29 @@ impl CallRecorder {
         headers: serde_json::Value,
         body: &serde_json::Value,
     ) -> Result<()> {
-        // 请求体序列化与 SQLite 写盘移到后台并发执行，避免大请求在发包前阻塞并污染 TTFB。
-        // clone 在锁外完成，持锁时间保持微秒级。
-        let body = body.clone();
-        let store = self.inner.store.clone();
-        let detailed = self.inner.detailed;
+        if self.is_finished() {
+            return Ok(());
+        }
+        // 非 detailed 模式在锁外只计算字节长度，绝不深拷贝整棵请求 JSON；
+        // detailed 模式才在锁外克隆正文并交由专属后台任务按 FIFO 落盘。
+        let op = if self.inner.detailed {
+            RecorderOp::Request {
+                headers: headers.clone(),
+                body: body.clone(),
+            }
+        } else {
+            RecorderOp::RequestBytes {
+                byte_count: crate::store::json_byte_len(body)?,
+            }
+        };
         let mut attempt = self.inner.attempt.lock().await;
+        if self.is_finished() {
+            return Ok(());
+        }
         // 无论 detailed 开关如何都缓存头：换挡重发时调用方只给新正文，头必须沿用
         // 第一次真正发送的那一份（鉴权头、自定义头、内容类型都在里面）。
-        attempt.headers = Some(headers.clone());
-        let call_id = attempt.call_id.clone();
-        let previous = attempt.pending_request.take();
-        let handle = tokio::spawn(async move {
-            if let Some(previous) = previous {
-                let _ = previous.await;
-            }
-            if let Err(error) = store
-                .record_llm_request(&call_id, &headers, &body, detailed)
-                .await
-            {
-                tracing::warn!(call_id = %call_id, %error, "failed to record LLM request payload");
-            }
-        });
-        attempt.pending_request = Some(handle);
+        attempt.headers = Some(headers);
+        let _ = self.inner.tx.send(op);
         // 计时起点对齐真实发包前刻，排除请求日志准备时间。
         attempt.started = Instant::now();
         Ok(())
@@ -187,36 +393,45 @@ impl CallRecorder {
         body: &serde_json::Value,
         effort: Option<&str>,
     ) -> Result<()> {
-        let (call_id, headers, previous) = {
-            let mut attempt = self.inner.attempt.lock().await;
-            (
-                attempt.call_id.clone(),
-                attempt
-                    .headers
-                    .clone()
-                    .unwrap_or_else(|| serde_json::json!({})),
-                attempt.pending_request.take(),
-            )
-        };
-        if let Some(previous) = previous {
-            let _ = previous.await;
+        let (reply_tx, reply_rx) = oneshot::channel();
+        {
+            let attempt = self.inner.attempt.lock().await;
+            if self.is_finished() {
+                return Ok(());
+            }
+            let headers = attempt
+                .headers
+                .clone()
+                .unwrap_or_else(|| serde_json::json!({}));
+            self.inner
+                .tx
+                .send(RecorderOp::AdjustedRequest {
+                    headers,
+                    body: body.clone(),
+                    effort: effort.map(str::to_owned),
+                    reply: reply_tx,
+                })
+                .map_err(|_| {
+                    Error::Store("LLM call recorder worker stopped unexpectedly".into())
+                })?;
         }
-        self.inner
-            .store
-            .record_llm_request(&call_id, &headers, body, self.inner.detailed)
-            .await?;
-        self.inner
-            .store
-            .record_llm_effective_effort(&call_id, effort)
+        reply_rx
             .await
+            .map_err(|_| Error::Store("LLM call recorder worker stopped unexpectedly".into()))?
     }
 
     pub async fn response_headers(&self, status: u16) -> Result<()> {
         let attempt = self.inner.attempt.lock().await;
-        self.inner
-            .store
-            .record_llm_response_headers(&attempt.call_id, elapsed_ms(attempt.started), status)
-            .await
+        if self.is_finished() {
+            return Ok(());
+        }
+        // 在热路径到达时刻采样，避免后台排队延迟污染 ttfb_ms。
+        let _ = self.inner.tx.send(RecorderOp::ResponseHeaders {
+            status,
+            at_ms: now_ms(),
+            elapsed_ms: elapsed_ms(attempt.started),
+        });
+        Ok(())
     }
 
     pub async fn response_chunk(&self, data: &[u8]) -> Result<()> {
@@ -232,6 +447,7 @@ impl CallRecorder {
                 .fetch_add(1, Ordering::Relaxed)
                 .wrapping_add(1);
             attempt.chunks.first_chunk_at = Some(Instant::now());
+            attempt.chunks.first_chunk_wall_ms = Some(now_ms());
             Some(attempt.chunks.generation)
         } else {
             None
@@ -251,62 +467,54 @@ impl CallRecorder {
             || attempt.chunks.bytes >= MAX_BUFFERED_BYTES
             || expired
         {
-            self.flush_locked(&mut attempt).await?;
+            self.flush_locked(&mut attempt);
         }
         drop(attempt);
         if let Some(generation) = schedule_flush {
             let recorder = self.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(MAX_BUFFER_AGE).await;
-                if let Err(error) = recorder.flush_generation(generation).await {
-                    tracing::warn!(call_id = recorder.call_id(), %error, "failed to flush LLM response chunks");
-                }
+                recorder.flush_generation(generation).await;
             });
         }
         Ok(())
     }
 
     pub async fn event(&self, event: &ModelEvent) -> Result<()> {
-        let attempt = self.inner.attempt.lock().await;
-        if is_valid_response_event(event)
-            && attempt
-                .first_valid_response_recorded
-                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-                .is_ok()
-        {
-            if let Err(error) = self
+        let need_valid = is_valid_response_event(event)
+            && !self
                 .inner
-                .store
-                .record_llm_first_valid_response(&attempt.call_id, elapsed_ms(attempt.started))
-                .await
-            {
-                attempt
-                    .first_valid_response_recorded
-                    .store(false, Ordering::Release);
-                return Err(error);
-            }
-        }
-        drop(attempt);
-
-        match event {
-            ModelEvent::TextDelta(delta) if !delta.trim().is_empty() => {
-                let attempt = self.inner.attempt.lock().await;
-                if attempt
-                    .first_text_recorded
-                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-                    .is_ok()
-                {
-                    if let Err(error) = self
+                .first_valid_response_recorded
+                .load(Ordering::Acquire);
+        let need_text = matches!(event, ModelEvent::TextDelta(delta) if !delta.trim().is_empty())
+            && !self.inner.first_text_recorded.load(Ordering::Acquire);
+        if need_valid || need_text {
+            // 无锁快路径过滤已记录事件；未记录时在锁内置位并入队，保证 cancel-safe 与采样顺序一致。
+            let attempt = self.inner.attempt.lock().await;
+            if !self.is_finished() {
+                let at_ms = now_ms();
+                let elapsed = elapsed_ms(attempt.started);
+                if need_valid
+                    && !self
                         .inner
-                        .store
-                        .record_llm_first_text(&attempt.call_id, elapsed_ms(attempt.started))
-                        .await
-                    {
-                        attempt.first_text_recorded.store(false, Ordering::Release);
-                        return Err(error);
-                    }
+                        .first_valid_response_recorded
+                        .swap(true, Ordering::AcqRel)
+                {
+                    let _ = self.inner.tx.send(RecorderOp::FirstValidResponse {
+                        at_ms,
+                        elapsed_ms: elapsed,
+                    });
+                }
+                if need_text && !self.inner.first_text_recorded.swap(true, Ordering::AcqRel) {
+                    let _ = self.inner.tx.send(RecorderOp::FirstText {
+                        at_ms,
+                        elapsed_ms: elapsed,
+                    });
                 }
             }
+        }
+
+        match event {
             ModelEvent::Usage(usage) => self.usage(*usage).await?,
             ModelEvent::Done(reason) => self.completed(*reason).await?,
             _ => {}
@@ -316,10 +524,21 @@ impl CallRecorder {
 
     pub async fn usage(&self, usage: Usage) -> Result<()> {
         let attempt = self.inner.attempt.lock().await;
-        self.inner
-            .store
-            .record_llm_usage(&attempt.call_id, usage)
-            .await
+        if self.is_finished() {
+            return Ok(());
+        }
+        let _ = self.inner.tx.send(RecorderOp::Usage(usage));
+        drop(attempt);
+        Ok(())
+    }
+
+    /// 测试专用：等待此前已入队的异步记录操作在后台任务中全部执行完毕。
+    #[cfg(test)]
+    pub(crate) async fn flush(&self) {
+        let (tx, rx) = oneshot::channel();
+        if self.inner.tx.send(RecorderOp::Flush(tx)).is_ok() {
+            let _ = rx.await;
+        }
     }
 
     pub async fn completed(&self, reason: FinishReason) -> Result<()> {
@@ -362,58 +581,63 @@ impl CallRecorder {
         if self.is_finished() {
             return Ok(());
         }
-        let mut attempt = self.inner.attempt.lock().await;
-        if self.is_finished() {
-            return Ok(());
+        let (reply_tx, reply_rx) = oneshot::channel();
+        {
+            let mut attempt = self.inner.attempt.lock().await;
+            if self.is_finished() {
+                return Ok(());
+            }
+            self.flush_locked(&mut attempt);
+            let at_ms = now_ms();
+            let elapsed = elapsed_ms(attempt.started);
+            self.inner.finished.store(true, Ordering::Release);
+            if self
+                .inner
+                .tx
+                .send(RecorderOp::Finish {
+                    status: status.to_owned(),
+                    reason: reason.map(str::to_owned),
+                    at_ms,
+                    elapsed_ms: elapsed,
+                    error_kind: error_kind.map(str::to_owned),
+                    error_message: error_message.map(str::to_owned),
+                    reply: Some(reply_tx),
+                })
+                .is_err()
+            {
+                self.inner.finished.store(false, Ordering::Release);
+                return Err(Error::Store(
+                    "LLM call recorder worker stopped unexpectedly".into(),
+                ));
+            }
         }
-        // 后台请求体任务不持有 attempt 锁，这里先等待其落盘再标记终态，保证调用记录完整。
-        if let Some(pending) = attempt.pending_request.take() {
-            let _ = pending.await;
-        }
-        self.flush_locked(&mut attempt).await?;
-        self.inner
-            .store
-            .finish_llm_call(
-                &attempt.call_id,
-                status,
-                reason,
-                elapsed_ms(attempt.started),
-                error_kind,
-                error_message,
-            )
-            .await?;
-        self.inner.finished.store(true, Ordering::Release);
-        Ok(())
+        // 在锁外等待专属后台任务排空此前全部操作并完成终态落盘。
+        reply_rx
+            .await
+            .map_err(|_| Error::Store("LLM call recorder worker stopped unexpectedly".into()))?
     }
 
-    async fn flush_generation(&self, generation: u64) -> Result<()> {
+    async fn flush_generation(&self, generation: u64) {
         let mut attempt = self.inner.attempt.lock().await;
-        if attempt.chunks.generation != generation {
-            return Ok(());
+        if self.is_finished() || attempt.chunks.generation != generation {
+            return;
         }
-        self.flush_locked(&mut attempt).await
+        self.flush_locked(&mut attempt);
     }
 
-    async fn flush_locked(&self, attempt: &mut AttemptState) -> Result<()> {
+    fn flush_locked(&self, attempt: &mut AttemptState) {
         let buffer = &mut attempt.chunks;
         if buffer.chunks.is_empty() {
-            return Ok(());
+            return;
         }
         let chunks = std::mem::take(&mut buffer.chunks);
+        let first_at_ms = buffer.first_chunk_wall_ms.take().unwrap_or_else(now_ms);
         buffer.bytes = 0;
         buffer.first_chunk_at = None;
-        if let Err(error) = self
-            .inner
-            .store
-            .record_llm_chunks(&attempt.call_id, &chunks, self.inner.detailed)
-            .await
-        {
-            buffer.bytes = chunks.iter().map(|chunk| chunk.byte_count).sum();
-            buffer.first_chunk_at = Some(Instant::now());
-            buffer.chunks = chunks;
-            return Err(error);
-        }
-        Ok(())
+        let _ = self.inner.tx.send(RecorderOp::Chunks {
+            chunks,
+            first_at_ms,
+        });
     }
 
     pub(crate) fn call_id(&self) -> String {
@@ -672,5 +896,55 @@ mod tests {
         let request = store.llm_call_request("async-req").await.unwrap().unwrap();
         assert_eq!(request.body, body);
         assert_eq!(request.headers, headers);
+    }
+
+    /// 即使全局 SQLite 写锁被其他会话长期占用，热路径上的观测接口也不应阻塞；
+    /// 锁释放并调用终态后，所有指标与分片必须完整落盘。
+    #[tokio::test]
+    async fn hot_path_recording_does_not_wait_for_store_write_lock() {
+        let (_directory, store, recorder) = recorder_with_store("non-blocking", false).await;
+        let held = store.writes.lock().await;
+
+        tokio::time::timeout(std::time::Duration::from_millis(500), async {
+            recorder
+                .request(
+                    serde_json::json!({"content-type": "application/json"}),
+                    &serde_json::json!({"messages": []}),
+                )
+                .await
+                .unwrap();
+            recorder.response_headers(200).await.unwrap();
+            recorder
+                .response_chunk(b"data: {\"ok\":true}\n\n")
+                .await
+                .unwrap();
+            recorder
+                .event(&ModelEvent::TextDelta("hello".into()))
+                .await
+                .unwrap();
+            recorder
+                .usage(Usage {
+                    input_tokens: Some(3),
+                    output_tokens: Some(5),
+                    total_tokens: Some(8),
+                    ..Usage::default()
+                })
+                .await
+                .unwrap();
+        })
+        .await
+        .expect("hot-path recorder calls must not wait on store write lock");
+
+        drop(held);
+        recorder.completed(FinishReason::Stop).await.unwrap();
+
+        let call = store.llm_call("non-blocking").await.unwrap().unwrap();
+        assert_eq!(call.status, "completed");
+        assert_eq!(call.http_status, Some(200));
+        assert!(call.ttfb_ms.is_some());
+        assert!(call.ttft_ms.is_some());
+        assert!(call.response_bytes > 0);
+        assert_eq!(call.stream_event_count, 1);
+        assert_eq!(call.total_tokens, Some(8));
     }
 }

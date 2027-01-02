@@ -27,6 +27,7 @@ jobs:
     outputs:
       should_publish: ${{ steps.release.outputs.should_publish }}
       version: ${{ steps.version.outputs.version }}
+      release_body: ${{ steps.notes.outputs.release_body }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -137,6 +138,24 @@ jobs:
           echo "timed out waiting for CI to finish" >&2
           exit 1
 
+      # 发布前强制确认当前版本的更新日志已通过人工审核（status == "approved"），
+      # 并渲染为 GitHub Release 正文与 latest.json.notes 的单一来源。
+      - name: Require approved whats-new notes and render release body
+        id: notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .github/scripts/check-whats-new.mjs --version "${VERSION}" --validate-all --require-approved
+          notes="$(node .github/scripts/check-whats-new.mjs --version "${VERSION}" --render-release-notes)"
+          delim="BYOK_RELEASE_NOTES_$(openssl rand -hex 16)"
+          {
+            echo "release_body<<${delim}"
+            printf '%s\n' "${notes}"
+            echo "${delim}"
+          } >> "${GITHUB_OUTPUT}"
+
       - name: Check whether this version is already published
         id: release
         env:
@@ -211,7 +230,7 @@ jobs:
           projectPath: apps/desktop
           tagName: byok-v__VERSION__
           releaseName: BYOK v__VERSION__
-          releaseBody: 从下方资源中下载 BYOK Windows 安装包（`x64-setup.exe`），下载后双击安装或覆盖升级即可（配置与数据会自动保留）；已安装开启自动更新的版本也可在「设置 → 关于与更新」内直接检查更新。
+          releaseBody: ${{ needs.prepare.outputs.release_body }}
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true

@@ -1,10 +1,13 @@
-import { ChevronDown, ChevronRight, ClipboardPaste, Eye, EyeOff } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import type { McpServerView, ToolTargetStatus, UpsertMcpInput } from "../../shared/api";
+import { Activity, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ClipboardPaste, Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, type McpConnectivityResult, type McpServerView, type ToolTargetStatus, type UpsertMcpInput } from "../../shared/api";
+import { Button } from "../../shared/ui/Button";
+import controls from "../../shared/ui/Controls.module.scss";
 import { JsonEditor } from "../../shared/ui/JsonEditor";
 import { Modal } from "../../shared/ui/Modal";
 import { Segmented } from "../../shared/ui/Segmented";
 import { ToolTargetPicker } from "../extensions/ToolTargetPicker";
+import { formatConnectivityDetail } from "./connectivityText";
 import {
   buildMcpPresets,
   buildSpecFromConnection,
@@ -66,9 +69,29 @@ export function McpFormModal({
   const [revealJsonSecrets, setRevealJsonSecrets] = useState(true);
   const [enabledApps, setEnabledApps] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [probeResult, setProbeResult] = useState<{ signature: string; result: McpConnectivityResult } | null>(null);
+  const probeAbortRef = useRef<AbortController | null>(null);
+
+  const stopProbe = () => {
+    probeAbortRef.current?.abort();
+    probeAbortRef.current = null;
+    setProbing(false);
+  };
+
+  useEffect(() => () => {
+    probeAbortRef.current?.abort();
+    probeAbortRef.current = null;
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      stopProbe();
+      setProbeResult(null);
+      return;
+    }
+    stopProbe();
+    setProbeResult(null);
     setError(null);
     setMode("form");
     setPasteOpen(false);
@@ -272,23 +295,18 @@ export function McpFormModal({
     setRevealJsonSecrets(nextReveal);
   };
 
-  const submit = async () => {
-    setError(null);
-    let finalId = id.trim();
-    let spec: Record<string, unknown>;
-
+  const resolveDraftSpec = (): { ok: true; spec: Record<string, unknown>; inferredId: string } | { ok: false; error: string } => {
+    let inferredId = id.trim();
     if (mode === "json") {
       const recognized = recognizeMcpPaste(jsonText);
       if (!recognized) {
-        setError(t("JSON 格式无效或缺少 command / url 字段"));
-        return;
+        return { ok: false, error: t("JSON 格式无效或缺少 command / url 字段") };
       }
       if (recognized.totalEntries > 1) {
-        setError(t("JSON 模式粘贴多个服务时请只保留 1 个服务条目"));
-        return;
+        return { ok: false, error: t("JSON 模式粘贴多个服务时请只保留 1 个服务条目") };
       }
-      if (!finalId && recognized.id) finalId = recognized.id;
-      spec = { ...recognized.spec };
+      if (!inferredId && recognized.id) inferredId = recognized.id;
+      const spec = { ...recognized.spec };
       // 脱敏视图下仅还原仍保持掩码占位符的键，允许用户正常删除或新增字段。
       if (!revealJsonSecrets) {
         const orig = buildSpecFromConnection(conn, argsText, false);
@@ -301,20 +319,66 @@ export function McpFormModal({
           else if (restoredHeaders) delete spec.headers;
         }
       }
-    } else {
-      const built = buildSpecFromConnection(conn, argsText, false);
-      if (!built.ok) {
-        if (built.field === "command") {
-          setError(t("stdio 类型请填写 command 命令"));
-        } else if (built.field === "url") {
-          setError(t("远程类型请填写 URL 地址"));
-        } else {
-          setError(formatKvError(built.field, built.line, built.raw));
-        }
-        return;
-      }
-      spec = built.spec;
+      return { ok: true, spec, inferredId };
     }
+    const built = buildSpecFromConnection(conn, argsText, false);
+    if (!built.ok) {
+      if (built.field === "command") {
+        return { ok: false, error: t("stdio 类型请填写 command 命令") };
+      }
+      if (built.field === "url") {
+        return { ok: false, error: t("远程类型请填写 URL 地址") };
+      }
+      return { ok: false, error: formatKvError(built.field, built.line, built.raw) };
+    }
+    return { ok: true, spec: built.spec, inferredId };
+  };
+
+  const draftSignature = useMemo(
+    () => `${mode}::${JSON.stringify(conn)}::${argsText}::${mode === "json" ? jsonText : ""}`,
+    [argsText, conn, jsonText, mode],
+  );
+  const activeProbeResult = probeResult && probeResult.signature === draftSignature ? probeResult.result : null;
+
+  const testDraftConnection = async () => {
+    if (probing) {
+      stopProbe();
+      return;
+    }
+    setError(null);
+    const resolved = resolveDraftSpec();
+    if (!resolved.ok) {
+      setError(resolved.error);
+      return;
+    }
+    const controller = new AbortController();
+    probeAbortRef.current = controller;
+    setProbing(true);
+    setProbeResult(null);
+    try {
+      const result = await api.checkMcpSpec(resolved.spec, controller.signal);
+      if (controller.signal.aborted) return;
+      setProbeResult({ signature: draftSignature, result });
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      if (probeAbortRef.current === controller) {
+        probeAbortRef.current = null;
+        setProbing(false);
+      }
+    }
+  };
+
+  const submit = async () => {
+    setError(null);
+    const resolved = resolveDraftSpec();
+    if (!resolved.ok) {
+      setError(resolved.error);
+      return;
+    }
+    const finalId = resolved.inferredId;
+    const spec = resolved.spec;
 
     if (!finalId) {
       setError(t("请填写 MCP 服务标识"));
@@ -364,7 +428,25 @@ export function McpFormModal({
       busy={busy}
       title={editing ? t("编辑 MCP：{name}", { name: editing.name }) : t("添加 MCP 服务")}
       submitLabel={submitLabel}
-      onClose={onClose}
+      secondaryAction={
+        <Button disabled={busy} onClick={() => void testDraftConnection()}>
+          {probing ? (
+            <>
+              <Loader2 size={13} strokeWidth={2.2} className={controls.spin} />
+              {t("停止测试")}
+            </>
+          ) : (
+            <>
+              <Activity size={13} strokeWidth={2} />
+              {t("测试连接")}
+            </>
+          )}
+        </Button>
+      }
+      onClose={() => {
+        stopProbe();
+        onClose();
+      }}
       onSubmit={() => void submit()}
     >
       <div className={styles.formGrid}>
@@ -649,6 +731,28 @@ export function McpFormModal({
           }
         />
 
+        {activeProbeResult && (
+          <div
+            className={styles.modalProbeAlert}
+            data-tone={
+              activeProbeResult.status === "connected"
+                ? "ok"
+                : activeProbeResult.status === "auth_required"
+                  ? "warn"
+                  : "bad"
+            }
+            role={activeProbeResult.status === "failed" ? "alert" : "status"}
+          >
+            {activeProbeResult.status === "connected" ? (
+              <CheckCircle2 size={14} strokeWidth={2} />
+            ) : activeProbeResult.status === "auth_required" ? (
+              <ShieldAlert size={14} strokeWidth={2} />
+            ) : (
+              <AlertTriangle size={14} strokeWidth={2} />
+            )}
+            <span>{formatConnectivityDetail(activeProbeResult)}</span>
+          </div>
+        )}
         {error && <div className={styles.errorText}>{error}</div>}
       </div>
     </Modal>

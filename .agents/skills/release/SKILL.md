@@ -52,18 +52,21 @@ The two listed Proto files are required build inputs and must be committed. Keep
 
 1. Inspect `git status`, fetch `origin/main`, and preserve unrelated user changes. Confirm the release commit is based on the current remote head.
 2. Choose stable or beta numbering explicitly. Update the desktop version in both manifests and lockfiles; do not change the independent `cursor-server` version merely to release the desktop app.
-3. Confirm the updater public key in `tauri.conf.json` matches `.tauri/cursor-byok.key.pub` without exposing the private key.
-4. Confirm `TAURI_SIGNING_PRIVATE_KEY` exists in GitHub Actions. `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` must be absent when the local key has no password.
-5. Confirm neither the intended tag nor Release already exists.
-6. From `apps/desktop`, run:
+3. Draft `apps/desktop/src/whats-new/<version>.json` with `"status": "draft"` (types: `new` / `improve` / `fix`, concise user-facing copy in `zh-CN`, `en-US`, and `ru-RU`, no internal paths or CI noise; use `"items": []` only for pure maintenance releases).
+   - **Mandatory review gate**: present the drafted Chinese release notes to the author and wait for explicit approval before changing `"status"` to `"approved"`, committing, pushing, or tagging. Never mark notes `"approved"` on your own.
+   - `ci.yml` allows `"draft"` during development, while `release.yml` blocks publication unless the release version is `"approved"` and renders `releaseBody` / `latest.json.notes` from that JSON.
+4. Confirm the updater public key in `tauri.conf.json` matches `.tauri/cursor-byok.key.pub` without exposing the private key.
+5. Confirm `TAURI_SIGNING_PRIVATE_KEY` exists in GitHub Actions. `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` must be absent when the local key has no password.
+6. Confirm neither the intended tag nor Release already exists.
+7. From `apps/desktop`, run:
 
    ```bash
    npm run check
    npm run tauri:build -- --debug --no-bundle
    ```
 
-7. Validate the workflow YAML and inspect the staged diff. Ensure `.tauri/`, unrelated local files, and unrelated user changes are not staged.
-8. Use the `tauri-action@v1` input `uploadUpdaterJson: true`; `includeUpdaterJson` is not a valid v1 input.
+8. Validate the workflow YAML and inspect the staged diff. Ensure `.tauri/`, unrelated local files, and unrelated user changes are not staged.
+9. Use the `tauri-action@v1` input `uploadUpdaterJson: true`; `includeUpdaterJson` is not a valid v1 input.
 
 ## Publish and verify
 

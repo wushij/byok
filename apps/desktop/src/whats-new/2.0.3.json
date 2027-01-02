@@ -1,0 +1,18 @@
+{
+  "version": "2.0.3",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "支持 Codex 混合模式官方透传调用观测与用量耗时统计",
+      "en-US": "Track official passthrough calls, tokens, and latency in Codex hybrid mode",
+      "ru-RU": "Учёт официальных вызовов, токенов и задержек в гибридном режиме Codex"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "将 Codex 与 Grok Build 官方路由调用统一纳入概览汇总与筛选",
+      "en-US": "Unify official Codex and Grok Build route calls in overview totals and filters",
+      "ru-RU": "Единый учёт и фильтрация официальных маршрутов Codex и Grok Build в сводке"
+    }
+  ]
+}

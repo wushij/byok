@@ -1,0 +1,162 @@
+@use "../../../styles/typography" as type;
+
+.body {
+  display: grid;
+  gap: var(--oa-space-3);
+}
+
+.heroCard {
+  display: grid;
+  gap: 6px;
+  padding: var(--oa-space-3) var(--oa-space-4);
+  background: var(--oa-surface-well);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-md);
+}
+
+.heroTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-2);
+  flex-wrap: wrap;
+}
+
+.heroRate {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--oa-number-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.heroPrefix,
+.heroSuffix {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+}
+
+.heroValue {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-lg;
+  font-weight: type.$font-weight-semibold;
+  letter-spacing: -0.02em;
+}
+
+.heroMeta {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  line-height: 1.45;
+}
+
+.panel {
+  display: grid;
+  gap: var(--oa-space-3);
+  padding: var(--oa-space-3);
+  background: var(--oa-surface-raised);
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-md);
+}
+
+.autoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--oa-space-3);
+  flex-wrap: wrap;
+}
+
+.autoCopy {
+  min-width: 0;
+  flex: 1 1 200px;
+  display: grid;
+  gap: 3px;
+}
+
+.autoTitle {
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-semibold;
+}
+
+.autoDesc {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: 1.5;
+}
+
+.divider {
+  height: 1px;
+  background: var(--oa-border);
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: var(--oa-space-2);
+}
+
+.rateInputWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--vscode-input-background, var(--oa-surface-well));
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-sm);
+  transition: border-color var(--oa-transition-fast), box-shadow var(--oa-transition-fast);
+
+  &:focus-within {
+    border-color: var(--vscode-focusBorder);
+    box-shadow: var(--oa-focus-ring);
+  }
+}
+
+.affix {
+  flex: 0 0 auto;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--oa-number-font);
+  font-size: type.$font-size-xs;
+  font-weight: type.$font-weight-medium;
+  white-space: nowrap;
+}
+
+.rateInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  font-family: var(--oa-number-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.errorRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  color: var(--oa-status-bad-text, var(--vscode-errorForeground));
+  background: color-mix(in srgb, var(--oa-status-bad-text, var(--vscode-errorForeground)) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--oa-status-bad-text, var(--vscode-errorForeground)) 24%, transparent);
+  border-radius: var(--oa-radius-sm);
+  font-size: type.$font-size-2xs;
+  line-height: 1.45;
+}
+
+.errorIcon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.footnote {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-2xs;
+  line-height: 1.55;
+}

@@ -3,7 +3,8 @@
  *
  * 默认币种跟随界面语言（中文 CNY、其它语言 USD），同时支持在界面手动切换
  * **人民币 (CNY ¥)** 与 **美元 (USD $)**。某模型只填写了其中一种币种时，
- * 自动按 **1 USD = 6.7 CNY** 实时折算，避免切换币种后已定价模型突然变成「未定价」。
+ * 按当前生效汇率（默认自动每日获取，可改为手动固定，兜底 **1 USD = 6.7 CNY**）
+ * 实时折算，避免切换币种后已定价模型突然变成「未定价」。
  */
 import type { CurrencyPricing, ModelTokenPricing, TokenPrice } from "../../../shared/api";
 import type { Locale } from "../../../i18n/runtime";
@@ -11,8 +12,30 @@ import type { Locale } from "../../../i18n/runtime";
 /** 支持的展示与计价币种。 */
 export type Currency = "CNY" | "USD";
 
-/** 参考汇率：1 美元 = 6.7 人民币。 */
+/** 汇率来源模式：自动每日获取或手动固定。 */
+export type ExchangeRateMode = "auto" | "manual";
+
+/** 汇率配置快照（字段缺席表示尚未设置）。 */
+export type ExchangeRatePrefs = {
+  exchangeRateMode?: ExchangeRateMode | null;
+  manualUsdToCnyRate?: number | null;
+  autoUsdToCnyRate?: number | null;
+  exchangeRateFetchedAtMs?: number | null;
+  exchangeRateSource?: string | null;
+};
+
+/** 生效汇率的来源说明。 */
+export type ExchangeRateOrigin = "auto" | "manual" | "default";
+
+/** 默认兜底参考汇率：1 美元 = 6.7 人民币。 */
 export const USD_TO_CNY_RATE = 6.7;
+
+/** 自动汇率刷新周期：12 小时。 */
+export const AUTO_EXCHANGE_RATE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** 允许设置的汇率合法边界。 */
+export const MIN_USD_TO_CNY_RATE = 0.1;
+export const MAX_USD_TO_CNY_RATE = 100;
 
 const CURRENCY_SYMBOLS: Record<Currency, string> = {
   CNY: "¥",
@@ -20,6 +43,70 @@ const CURRENCY_SYMBOLS: Record<Currency, string> = {
 };
 
 const TOKENS_PER_UNIT = 1_000_000;
+
+/** 全局当前生效的折算汇率，由 `uiPreferences` 在读取与保存时同步更新。 */
+let activeUsdToCnyRate = USD_TO_CNY_RATE;
+
+export function isValidUsdToCnyRate(value: unknown): value is number {
+  return (
+    typeof value === "number"
+    && Number.isFinite(value)
+    && value >= MIN_USD_TO_CNY_RATE
+    && value <= MAX_USD_TO_CNY_RATE
+  );
+}
+
+export function resolveExchangeRateMode(prefs?: ExchangeRatePrefs | null): ExchangeRateMode {
+  return prefs?.exchangeRateMode === "manual" ? "manual" : "auto";
+}
+
+export function resolveEffectiveUsdToCnyRate(prefs?: ExchangeRatePrefs | null): {
+  rate: number;
+  origin: ExchangeRateOrigin;
+} {
+  const mode = resolveExchangeRateMode(prefs);
+  const auto = isValidUsdToCnyRate(prefs?.autoUsdToCnyRate) ? prefs.autoUsdToCnyRate : null;
+  const manual = isValidUsdToCnyRate(prefs?.manualUsdToCnyRate) ? prefs.manualUsdToCnyRate : null;
+  if (mode === "auto") {
+    if (auto !== null) return { rate: auto, origin: "auto" };
+    if (manual !== null) return { rate: manual, origin: "manual" };
+    return { rate: USD_TO_CNY_RATE, origin: "default" };
+  }
+  if (manual !== null) return { rate: manual, origin: "manual" };
+  return { rate: USD_TO_CNY_RATE, origin: "default" };
+}
+
+export function shouldRefreshExchangeRate(
+  prefs?: ExchangeRatePrefs | null,
+  nowMs: number = Date.now(),
+): boolean {
+  if (resolveExchangeRateMode(prefs) !== "auto") return false;
+  const fetchedAt = prefs?.exchangeRateFetchedAtMs;
+  if (typeof fetchedAt !== "number" || !Number.isFinite(fetchedAt) || fetchedAt <= 0) {
+    return true;
+  }
+  if (!isValidUsdToCnyRate(prefs?.autoUsdToCnyRate)) return true;
+  return nowMs - fetchedAt >= AUTO_EXCHANGE_RATE_MAX_AGE_MS;
+}
+
+export function setActiveUsdToCnyRate(rate: number) {
+  activeUsdToCnyRate = isValidUsdToCnyRate(rate) ? rate : USD_TO_CNY_RATE;
+}
+
+export function getActiveUsdToCnyRate(): number {
+  return activeUsdToCnyRate;
+}
+
+/** 格式化汇率显示：最多保留 4 位小数，自动去掉多余尾零（至少保留 2 位可选）。 */
+export function formatExchangeRate(rate: number, minDecimals = 0): string {
+  if (!isValidUsdToCnyRate(rate)) return String(USD_TO_CNY_RATE);
+  const fixed = rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+  if (minDecimals <= 0) return fixed;
+  const [intPart, fracPart = ""] = fixed.split(".");
+  return fracPart.length >= minDecimals
+    ? fixed
+    : `${intPart}.${fracPart.padEnd(minDecimals, "0")}`;
+}
 
 /**
  * 解析当前生效币种：用户显式选择优先，未选择时跟随界面语言。
@@ -59,20 +146,22 @@ function convertBook(book: CurrencyPricing, factor: number): CurrencyPricing {
 /**
  * 取某个币种下的整套价格：
  * - 若该币种有独立配置，直接返回；
- * - 若仅配置了另一币种，按 `1 USD = 6.7 CNY` 折算返回；
+ * - 若仅配置了另一币种，按当前生效汇率折算返回；
  * - 均未配置则返回 `null`。
  */
 export function pricingFor(
   pricing: ModelTokenPricing,
   currency: Currency,
   allowConvert = true,
+  rateOverride?: number,
 ): CurrencyPricing | null {
   const direct = currency === "CNY" ? pricing.cny : pricing.usd;
   if (direct) return direct;
   if (!allowConvert) return null;
   const fallback = currency === "CNY" ? pricing.usd : pricing.cny;
   if (!fallback) return null;
-  return convertBook(fallback, currency === "CNY" ? USD_TO_CNY_RATE : 1 / USD_TO_CNY_RATE);
+  const rate = isValidUsdToCnyRate(rateOverride) ? rateOverride : activeUsdToCnyRate;
+  return convertBook(fallback, currency === "CNY" ? rate : 1 / rate);
 }
 
 /** 判断当前币种的价格是否为参考汇率折算值。 */

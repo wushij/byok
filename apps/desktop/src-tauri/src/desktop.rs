@@ -25,13 +25,13 @@ use tokio_util::sync::CancellationToken;
 use cursor_server::config::ConsoleSource;
 use cursor_server::{App, Config, Result};
 
+use crate::autostart::{self, AUTOSTART_ARG};
 #[cfg(not(dev))]
 use crate::frontend;
 use crate::startup::{self, LogFlush, StartupDiagnostics};
 use crate::tray;
 
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
-const AUTOSTART_ARG: &str = "--autostart";
 /// 收尾助手的启动参数：见 `cursor_server::local_app::cleanup_after_exit`。
 const EXIT_CLEANUP_ARG: &str = "--cleanup-after-exit";
 /// 主窗口隐藏到托盘后延迟释放 WebView 的空闲时长（期间重开秒开，超时释放界面内存）。
@@ -437,6 +437,22 @@ fn clear_updater_exit() {
     cursor_server::local_app::clear_graceful_exit();
 }
 
+/// 读取当前可执行文件的开机自启状态（Windows 校验路径匹配与任务管理器批准状态）。
+#[tauri::command]
+async fn read_autostart(app: AppHandle) -> std::result::Result<bool, String> {
+    tokio::task::spawn_blocking(move || autostart::is_enabled(&app))
+        .await
+        .map_err(|error| format!("autostart status task failed: {error}"))?
+}
+
+/// 幂等开启或关闭开机自启（Windows 写入带双引号的规范命令，关闭时不因键缺失报错）。
+#[tauri::command]
+async fn set_autostart(app: AppHandle, enabled: bool) -> std::result::Result<(), String> {
+    tokio::task::spawn_blocking(move || autostart::set_enabled(&app, enabled))
+        .await
+        .map_err(|error| format!("autostart update task failed: {error}"))?
+}
+
 #[tauri::command]
 async fn open_cursor_ca_install_terminal() -> std::result::Result<(), String> {
     tokio::task::spawn_blocking(crate::ca_install::open_install_terminal)
@@ -656,10 +672,7 @@ fn setup_desktop(
     started_by_autostart: bool,
     log_flush: &Arc<LogFlush>,
 ) -> Result<(), SetupError> {
-    app.handle().plugin(tauri_plugin_autostart::init(
-        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-        Some(vec![AUTOSTART_ARG]),
-    ))?;
+    autostart::init_plugin(app.handle())?;
     let config = {
         let mut config = Config::desktop()?;
         // 插件的 minAppVersion 按桌面应用版本判定,而不是内嵌 server 库的版本。
@@ -734,6 +747,12 @@ fn setup_desktop(
     // 强杀/崩溃时没人走 disable()，留下的代理配置会让 Cursor 一直报"连不上代理"。
     // 助手进程专门负责那一刻的收尾。
     spawn_exit_cleanup_helper();
+    // 仅在自启项已存在但缺少双引号或指向旧目录时安全校准，不擅自覆盖系统禁用或用户删除。
+    autostart::reconcile_on_startup(
+        app.handle(),
+        started_by_autostart,
+        desktop_settings.silent_start,
+    );
     if desktop_settings.silent_start && started_by_autostart {
         tracing::info!("silent autostart enabled; starting without the main window");
     } else {
@@ -800,6 +819,8 @@ pub fn run() -> ExitCode {
             open_log_directory,
             prepare_updater_exit,
             clear_updater_exit,
+            read_autostart,
+            set_autostart,
         ])
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().any(|arg| arg == AUTOSTART_ARG) {

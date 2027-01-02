@@ -449,13 +449,32 @@ export interface PendingUpdateRecord {
  * 清空回默认。PUT 时缺席 = 不改，`null` = 清空，有值 = 设置；`disclosure` 是**按卡片键合并**，
  * 不是整份替换（否则两个卡片先后折叠会互相撤销）。
  */
+export interface FetchedExchangeRate {
+  /** 1 USD 折合多少 CNY（保留 4 位小数）。 */
+  rate: number;
+  /** 拉取成功的毫秒时间戳。 */
+  fetched_at_ms: number;
+  /** 实际命中的数据源标识。 */
+  source: string;
+}
+
 export interface DesktopUiPreferences {
   /** "midnight" | "default-dark" | "default-light" */
   theme?: string | null;
   /** "system" | "zh-CN" | "en-US" | "ru-RU" */
   locale?: string | null;
-  /** "CNY" | "USD"（缺省跟随界面语言，按 1 USD = 6.7 CNY 双向折算） */
+  /** "CNY" | "USD"（缺省跟随界面语言） */
   display_currency?: "CNY" | "USD" | null;
+  /** "auto" | "manual"（缺省按 "auto" 自动每日更新参考汇率） */
+  exchange_rate_mode?: "auto" | "manual" | null;
+  /** 手动填写的参考汇率（1 USD 折合 CNY），兼作自动模式离线兜底 */
+  manual_usd_to_cny_rate?: number | null;
+  /** 最近一次自动获取的参考汇率 */
+  auto_usd_to_cny_rate?: number | null;
+  /** 最近一次自动获取成功的毫秒时间戳 */
+  exchange_rate_fetched_at_ms?: number | null;
+  /** 最近一次自动获取成功的数据源标识 */
+  exchange_rate_source?: string | null;
   tutorial_read?: boolean | null;
   pending_update?: PendingUpdateRecord | null;
   /** 折叠状态：卡片键 → 是否展开。 */
@@ -1060,6 +1079,53 @@ export interface ImportMcpResult {
 export interface BulkToggleResult {
   updated: number;
   failed: string[];
+}
+
+export type McpConnectivityStatus = "connected" | "auth_required" | "failed" | "cancelled";
+
+export type McpConnectivityReason =
+  | "command_not_found"
+  | "process_exited"
+  | "timeout"
+  | "invalid_spec"
+  | "invalid_url"
+  | "dns_or_connect"
+  | "tls_error"
+  | "cross_origin_blocked"
+  | "unauthorized"
+  | "forbidden"
+  | "http_error"
+  | "protocol_error"
+  | "cancelled";
+
+export interface McpConnectivityResult {
+  batch_id: string;
+  server_id: string;
+  status: McpConnectivityStatus;
+  latency_ms: number;
+  server_name?: string;
+  server_version?: string;
+  reason_code?: McpConnectivityReason;
+  http_status?: number;
+}
+
+export interface McpConnectivityStarted {
+  batch_id: string;
+  total: number;
+}
+
+export interface McpConnectivitySummary {
+  batch_id: string;
+  connected: number;
+  auth_required: number;
+  failed: number;
+  cancelled: number;
+}
+
+export interface McpConnectivityStreamHandlers {
+  onStarted?: (payload: McpConnectivityStarted) => void;
+  onResult?: (payload: McpConnectivityResult) => void;
+  onDone?: (payload: McpConnectivitySummary) => void;
 }
 
 export interface SkillView {
@@ -1858,6 +1924,7 @@ export const api = {
   setTabSettings: (settings: TabSettings) => request<TabSettings>("/settings/tab", { method: "PUT", body: JSON.stringify(settings) }),
   desktopSettings: (signal?: AbortSignal) => request<DesktopSettings>("/settings/desktop", { signal }),
   setDesktopSettings: (patch: DesktopSettingsPatch) => request<DesktopSettings>("/settings/desktop", { method: "PUT", body: JSON.stringify(patch) }),
+  fetchExchangeRate: () => request<FetchedExchangeRate>("/settings/exchange-rate/fetch", { method: "POST" }),
   commitSettings: (locale: Locale) => request<CommitSettingsView>("/settings/commit", { headers: { "accept-language": locale } }),
   setCommitSettings: (settings: CommitSettings) => request<CommitSettingsView>("/settings/commit", { method: "PUT", body: JSON.stringify(settings) }),
   compactionSettings: () => request<CompactionSettings>("/settings/compaction"),
@@ -1890,6 +1957,91 @@ export const api = {
   importMcp: (ids: string[]) => request<ImportMcpResult>("/mcp/import", { method: "POST", body: JSON.stringify({ ids }) }),
   ignoreMcp: (ids: string[]) => request<void>("/mcp/ignored", { method: "POST", body: JSON.stringify({ ids }) }),
   clearIgnoredMcp: () => request<void>("/mcp/ignored", { method: "DELETE" }),
+  checkMcpSpec: (serverConfig: Record<string, unknown>, signal?: AbortSignal) =>
+    request<McpConnectivityResult>("/mcp/check-spec", {
+      method: "POST",
+      body: JSON.stringify({ server_config: serverConfig }),
+      signal,
+      timeoutMs: 35_000,
+    }),
+  cancelMcpConnectivity: (batchId: string) =>
+    request<void>(`/mcp/check/${encodeURIComponent(batchId)}/cancel`, { method: "POST", timeoutMs: 5_000 }),
+  checkMcpConnectivity: async (
+    input: { server_ids?: string[]; include_disabled?: boolean },
+    handlers: McpConnectivityStreamHandlers,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const response = await fetch(`${API_ROOT}/mcp/check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(input),
+      signal,
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      throw new Error(errorBodyMessage(response.status, response.statusText, text) || `HTTP ${response.status}`);
+    }
+    const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+    if (!contentType.includes("text/event-stream")) {
+      throw new Error(t("服务端未返回连通性检测数据流"));
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error(t("服务端未返回连通性检测数据流"));
+    }
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let sawDone = false;
+    const flushFrame = (frame: string) => {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const rawLine of frame.split(/\r?\n/)) {
+        if (!rawLine || rawLine.startsWith(":")) continue;
+        if (rawLine.startsWith("event:")) {
+          eventName = rawLine.slice(6).trim();
+        } else if (rawLine.startsWith("data:")) {
+          dataLines.push(rawLine.slice(5).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const payloadText = dataLines.join("\n");
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(payloadText);
+      } catch {
+        return;
+      }
+      if (eventName === "started") {
+        handlers.onStarted?.(parsed as McpConnectivityStarted);
+      } else if (eventName === "result") {
+        handlers.onResult?.(parsed as McpConnectivityResult);
+      } else if (eventName === "done") {
+        sawDone = true;
+        handlers.onDone?.(parsed as McpConnectivitySummary);
+      }
+    };
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let boundary = buffer.match(/\r?\n\r?\n/);
+        while (boundary && boundary.index !== undefined) {
+          const frame = buffer.slice(0, boundary.index);
+          buffer = buffer.slice(boundary.index + boundary[0].length);
+          flushFrame(frame);
+          boundary = buffer.match(/\r?\n\r?\n/);
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) flushFrame(buffer);
+      if (!sawDone && !signal?.aborted) {
+        throw new Error(t("服务端未返回连通性检测数据流"));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  },
   skillsOverview: (signal?: AbortSignal) => request<SkillsOverview>("/skills", { signal }),
   createLocalSkill: (input: { directory: string; name?: string; description?: string; content?: string; enabled_apps?: string[] }) =>
     request<SkillView>("/skills/local", { method: "POST", body: JSON.stringify(input) }),

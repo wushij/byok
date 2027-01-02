@@ -13,7 +13,7 @@ import {
 import { appStore, useAppStoreSelector } from "../../shared/store/appStore";
 import { Button } from "../../shared/ui/Button";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
-import { CurrencySwitch, useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
+import { CurrencySwitch, useDisplayCurrency, useExchangeRate } from "../../shared/ui/CurrencySwitch";
 import { FormField, TextInput } from "../../shared/ui/FormControls";
 import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
@@ -47,9 +47,9 @@ import {
 } from "../home/metrics/peakOffPeakPricing";
 import {
   currencySymbol,
+  formatExchangeRate,
   pricingFor,
   roundPrice,
-  USD_TO_CNY_RATE,
   type Currency,
 } from "../home/metrics/tokenCost";
 import { useMessage } from "../../shared/ui/message";
@@ -65,6 +65,7 @@ import {
   VENDOR_GROUP_ORDER,
   vendorGroupLabel,
 } from "./presetPricing";
+import { ExchangeRateModal } from "./pricing/ExchangeRateModal";
 import { ExternalPricingSyncModal } from "./pricing/ExternalPricingSyncModal";
 import { matchPricingRule } from "./pricing/pricingMatcher";
 import { VendorPricingGroup } from "./pricing/VendorPricingGroup";
@@ -520,6 +521,8 @@ export function PricingSettingsCard() {
   const overviewSeries = useAppStoreSelector(state => state.overview.token_usage_series);
   const { locale } = useI18n();
   const currency = useDisplayCurrency();
+  const exchangeRate = useExchangeRate();
+  const [rateModalOpen, setRateModalOpen] = useState(false);
   const unit = currencySymbol(currency);
   const message = useMessage();
 
@@ -592,7 +595,7 @@ export function PricingSettingsCard() {
       const raw = localStorage.getItem("byok.pricing.expanded-groups");
       if (raw) return new Set(JSON.parse(raw) as string[]);
     } catch { /* ignore */ }
-    return new Set(["deepseek"]);
+    return new Set();
   });
 
   useEffect(() => {
@@ -944,6 +947,18 @@ export function PricingSettingsCard() {
 
   const headerActions = (
     <div className={styles.actionGroup}>
+      <button
+        type="button"
+        className={styles.ratePill}
+        data-origin={exchangeRate.origin}
+        title={t("点击设置 USD / CNY 参考汇率（自动每日获取或手动固定）")}
+        onClick={() => setRateModalOpen(true)}
+      >
+        <span className={styles.rateDot} aria-hidden="true" />
+        <span className={styles.rateText}>
+          {`1 USD = ${formatExchangeRate(exchangeRate.rate, 2)} CNY`}
+        </span>
+      </button>
       <CurrencySwitch />
       <Button size="small" disabled={saving || syncLoading} onClick={() => void openPricingSync()}>
         <Icon icon={refreshIcon} size="0.95em" className={syncLoading ? controls.spin : undefined} />
@@ -1166,13 +1181,12 @@ export function PricingSettingsCard() {
         )}
       </Modal>
 
+      <ExchangeRateModal open={rateModalOpen} onClose={() => setRateModalOpen(false)} />
+
       <TitledCard
         title={t("模型定价")}
         description={t("按模型名称统一定价估算费用")}
         action={headerActions}
-        actionWhenCollapsed={false}
-        collapsible
-        storageKey="settings-pricing"
       >
         <div className={styles.content}>
           {!pricingLoaded ? (
@@ -1183,7 +1197,7 @@ export function PricingSettingsCard() {
             <>
               <div className={styles.introBar}>
                 <span className={styles.rule}>
-                  {t("按供应商分类折叠；单币种填写时自动按 1 USD = {rate} CNY 实时折算，支持右上角切换人民币与美元。", { rate: USD_TO_CNY_RATE })}
+                  {t("按供应商分类折叠；单币种填写时自动按 1 USD = {rate} CNY 实时折算，可在右上角调整汇率或切换币种。", { rate: formatExchangeRate(exchangeRate.rate) })}
                 </span>
                 <span className={styles.currencyTag}>
                   {t("计价单位：{unit} / 百万 Tokens", { unit })}

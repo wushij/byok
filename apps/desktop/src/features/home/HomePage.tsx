@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Clock3, SlidersHorizontal } from "lucide-react";
 import { api, pluginText, type ExternalUsageStatus, type LlmCall, type Overview, type OverviewTokenUsageBucket } from "../../shared/api";
-import { CurrencySwitch, useDisplayCurrency } from "../../shared/ui/CurrencySwitch";
+import { CurrencySwitch, useDisplayCurrency, useExchangeRate } from "../../shared/ui/CurrencySwitch";
 import { SourceFilterBar } from "./SourceFilterBar";
 import { requestRangeOverview } from "./overview/rangeOverviewRequest";
 import { ContributionCalendarChart } from "./charts/ContributionCalendarChart";
@@ -419,6 +419,7 @@ export function HomePage() {
     cacheWriteTokens: filteredOverview.metrics.cache_write_tokens,
   };
   const currency = useDisplayCurrency();
+  const { rate: exchangeRate } = useExchangeRate();
   const pricingInput = !rangeOverview
     ? null
     : needsSecondaryPricingRead
@@ -436,7 +437,7 @@ export function HomePage() {
               ? 3_600_000
               : DAY_MS,
       })),
-    [pricingInput, pricing, currency, granularity, needsSecondaryPricingRead, hasPeakOffPeak],
+    [pricingInput, pricing, currency, exchangeRate, granularity, needsSecondaryPricingRead, hasPeakOffPeak],
   );
   const costs = useMemo(() => {
     const result = new Map<number, number>();

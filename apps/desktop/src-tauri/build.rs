@@ -6,6 +6,8 @@ fn main() {
         "open_log_directory",
         "prepare_updater_exit",
         "clear_updater_exit",
+        "read_autostart",
+        "set_autostart",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to build Tauri application");

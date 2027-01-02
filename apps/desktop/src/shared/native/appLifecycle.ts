@@ -1,6 +1,5 @@
 import { getVersion, setDockVisibility } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { api, type DesktopSettings } from "../api";
 import { desktopPlatform } from "./platform";
 
@@ -17,11 +16,11 @@ export async function currentAppVersion(): Promise<string> {
 }
 
 export async function readAutostart(): Promise<boolean> {
-  return isEnabled();
+  return invoke<boolean>("read_autostart");
 }
 
 export async function writeAutostart(enabled: boolean): Promise<void> {
-  await (enabled ? enable() : disable());
+  await invoke("set_autostart", { enabled });
 }
 
 export async function readDesktopSettings(): Promise<DesktopSettings> {

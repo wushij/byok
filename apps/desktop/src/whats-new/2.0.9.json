@@ -1,0 +1,24 @@
+{
+  "version": "2.0.9",
+  "status": "approved",
+  "items": [
+    {
+      "type": "improve",
+      "zh-CN": "更新提示浮卡改为深色实底与原地柔和呼吸箭头",
+      "en-US": "Refine the update notice card with a solid dark icon badge and gentle breathing arrow",
+      "ru-RU": "Обновлена карточка уведомления: тёмный значок и плавно мигающая стрелка на месте"
+    },
+    {
+      "type": "improve",
+      "zh-CN": "下载安装前新增二次确认弹窗，避免误触重启",
+      "en-US": "Add a confirmation dialog before downloading and installing updates",
+      "ru-RU": "Добавлено подтверждение перед загрузкой и установкой обновления"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "修复切换设置页再切回后下载更新按钮无响应的问题",
+      "en-US": "Fix the download button becoming unresponsive after switching away from settings",
+      "ru-RU": "Исправлена кнопка загрузки, перестававшая отвечать после переключения вкладок"
+    }
+  ]
+}

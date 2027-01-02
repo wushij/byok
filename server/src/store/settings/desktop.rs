@@ -9,7 +9,7 @@ use crate::Result;
 
 use super::DESKTOP_SETTINGS_KEY;
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct DesktopSettings {
     pub silent_start: bool,
@@ -40,6 +40,16 @@ pub struct DesktopSettings {
     pub locale: Option<String>,
     /// 全局展示币种（`"CNY"` / `"USD"`）；缺省跟随界面语言。
     pub display_currency: Option<String>,
+    /// 汇率来源模式（`"auto"` 自动每日获取 / `"manual"` 手动固定）；缺省按 `"auto"`。
+    pub exchange_rate_mode: Option<String>,
+    /// 用户手动填写的参考汇率（1 USD 折合多少 CNY），同时兼作自动模式离线兜底。
+    pub manual_usd_to_cny_rate: Option<f64>,
+    /// 最近一次自动获取的参考汇率（1 USD 折合多少 CNY）。
+    pub auto_usd_to_cny_rate: Option<f64>,
+    /// 最近一次自动获取成功的毫秒时间戳。
+    pub exchange_rate_fetched_at_ms: Option<i64>,
+    /// 最近一次自动获取成功的数据源标识（如 `"open.er-api.com"` / `"floatrates.com"`）。
+    pub exchange_rate_source: Option<String>,
     pub tutorial_read: Option<bool>,
     pub pending_update: Option<PendingUpdate>,
     /// 折叠状态：卡片键 → 是否展开。见 [`DesktopSettingsPatch::disclosure`] 的合并语义。
@@ -64,6 +74,11 @@ impl Default for DesktopSettings {
             theme: None,
             locale: None,
             display_currency: None,
+            exchange_rate_mode: None,
+            manual_usd_to_cny_rate: None,
+            auto_usd_to_cny_rate: None,
+            exchange_rate_fetched_at_ms: None,
+            exchange_rate_source: None,
             tutorial_read: None,
             pending_update: None,
             disclosure: BTreeMap::new(),
@@ -98,6 +113,16 @@ pub struct DesktopSettingsPatch {
     pub locale: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub display_currency: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub exchange_rate_mode: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub manual_usd_to_cny_rate: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub auto_usd_to_cny_rate: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub exchange_rate_fetched_at_ms: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub exchange_rate_source: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub tutorial_read: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -142,6 +167,21 @@ impl DesktopSettingsPatch {
         if let Some(display_currency) = self.display_currency {
             settings.display_currency = display_currency;
         }
+        if let Some(exchange_rate_mode) = self.exchange_rate_mode {
+            settings.exchange_rate_mode = exchange_rate_mode;
+        }
+        if let Some(manual_usd_to_cny_rate) = self.manual_usd_to_cny_rate {
+            settings.manual_usd_to_cny_rate = manual_usd_to_cny_rate;
+        }
+        if let Some(auto_usd_to_cny_rate) = self.auto_usd_to_cny_rate {
+            settings.auto_usd_to_cny_rate = auto_usd_to_cny_rate;
+        }
+        if let Some(exchange_rate_fetched_at_ms) = self.exchange_rate_fetched_at_ms {
+            settings.exchange_rate_fetched_at_ms = exchange_rate_fetched_at_ms;
+        }
+        if let Some(exchange_rate_source) = self.exchange_rate_source {
+            settings.exchange_rate_source = exchange_rate_source;
+        }
         if let Some(tutorial_read) = self.tutorial_read {
             settings.tutorial_read = tutorial_read;
         }
@@ -159,6 +199,30 @@ impl DesktopSettingsPatch {
 
 fn default_true() -> bool {
     true
+}
+
+/// 校验汇率模式与数值边界，拒绝 NaN/无穷大/越界值落盘。
+fn validate_exchange_rate_settings(settings: &DesktopSettings) -> Result<()> {
+    if let Some(mode) = settings.exchange_rate_mode.as_deref() {
+        if mode != "auto" && mode != "manual" {
+            return Err(crate::Error::Config(format!(
+                "无效的汇率模式：{mode}（仅支持 auto 或 manual）"
+            )));
+        }
+    }
+    for (label, value) in [
+        ("手动汇率", settings.manual_usd_to_cny_rate),
+        ("自动汇率", settings.auto_usd_to_cny_rate),
+    ] {
+        if let Some(rate) = value {
+            if !rate.is_finite() || !(0.1..=100.0).contains(&rate) {
+                return Err(crate::Error::Config(format!(
+                    "{label}必须为 0.1 到 100 之间的有限数字"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 impl Store {
@@ -186,6 +250,7 @@ impl Store {
             let _write = self.writes.lock().await;
             let mut settings = self.desktop_settings().await?;
             patch.apply_to(&mut settings);
+            validate_exchange_rate_settings(&settings)?;
             let value_json = serde_json::to_string(&settings)?;
             sqlx::query(
                 "INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms",

@@ -1,0 +1,30 @@
+{
+  "version": "2.0.6",
+  "status": "approved",
+  "items": [
+    {
+      "type": "new",
+      "zh-CN": "支持采集与汇总 10 类外部 Agent 会话用量并实时刷新概览",
+      "en-US": "Collect and aggregate session usage across 10 external agent tools with live updates",
+      "ru-RU": "Сбор и сводка расхода токенов из 10 внешних агентских инструментов с живым обновлением"
+    },
+    {
+      "type": "new",
+      "zh-CN": "新增人民币与美元显示切换、参考定价同步与峰谷节假日排期",
+      "en-US": "Add CNY/USD display switch, reference pricing sync, and holiday peak/off-peak schedules",
+      "ru-RU": "Добавлено переключение валют CNY/USD, синхронизация цен и расписание пиковых часов"
+    },
+    {
+      "type": "new",
+      "zh-CN": "新增跨工具 MCP 配置无损读写与 Skills 统一管理浏览",
+      "en-US": "Add lossless cross-tool MCP configuration management and unified Skills browsing",
+      "ru-RU": "Добавлено безопасное управление MCP и единый каталог Skills"
+    },
+    {
+      "type": "fix",
+      "zh-CN": "修复官方缓存双算、流式统计拆分与表单脱敏误覆盖凭据的问题",
+      "en-US": "Fix double-counted official cache usage and masked form fields overwriting credentials",
+      "ru-RU": "Исправлен двойной учёт кэша и перезапись ключей замаскированными полями форм"
+    }
+  ]
+}

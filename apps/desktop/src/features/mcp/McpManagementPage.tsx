@@ -1,4 +1,4 @@
-import { Pencil, Plug, Plus, RefreshCw, SearchX } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Loader2, Pencil, Plug, Plus, RefreshCw, SearchX, ShieldAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
@@ -22,9 +22,12 @@ import { useMessage } from "../../shared/ui/message";
 import toolbar from "../../shared/ui/Toolbar.module.scss";
 import { DiscoveryBanner } from "../extensions/DiscoveryBanner";
 import { ExtensionsEmptyState } from "../extensions/ExtensionsEmptyState";
+import { RestoreIgnoredButton } from "../extensions/RestoreIgnoredButton";
 import { ToolMatrix, type MatrixRow } from "../extensions/ToolMatrix";
 import { McpDiscoveryImportModal } from "./McpDiscoveryImportModal";
 import { McpFormModal } from "./McpFormModal";
+import { formatConnectivityDetail, formatConnectivityLatency } from "./connectivityText";
+import { useMcpConnectivity } from "./useMcpConnectivity";
 import styles from "./McpManagementPage.module.scss";
 
 export function McpManagementPage() {
@@ -33,6 +36,7 @@ export function McpManagementPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [onlyDetectedTools, setOnlyDetectedTools] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(false);
   const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set());
   const [errorKeys, setErrorKeys] = useState<Map<string, string>>(() => new Map());
   const [formOpen, setFormOpen] = useState(false);
@@ -42,6 +46,7 @@ export function McpManagementPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<McpServerView | null>(null);
+  const [restoringIgnored, setRestoringIgnored] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +66,46 @@ export function McpManagementPage() {
 
   const servers = overview?.servers ?? [];
   const allTools = overview?.tools ?? [];
+  const connectivity = useMcpConnectivity(servers, {
+    onSingleComplete: (server, result) => {
+      const detail = formatConnectivityDetail(result);
+      const text = `${server.name}: ${detail}`;
+      if (result.status === "connected") {
+        message(text, { duration: 3_200 });
+      } else if (result.status === "auth_required") {
+        message(text, { tone: "error", duration: 5_000 });
+      } else if (result.status === "failed") {
+        message.error(text, { duration: 6_000 });
+      }
+    },
+    onBatchComplete: (doneSummary) => {
+      const issueCount = doneSummary.auth_required + doneSummary.failed;
+      if (issueCount === 0 && doneSummary.connected > 0) {
+        setOnlyIssues(false);
+        message(t("全部 {count} 个 MCP 服务连通正常", { count: doneSummary.connected }), { duration: 3_200 });
+      } else if (issueCount > 0) {
+        message.error(
+          t("连通性测试完成：已连通 {ok}，需认证 {auth}，失败 {failed}", {
+            ok: doneSummary.connected,
+            auth: doneSummary.auth_required,
+            failed: doneSummary.failed,
+          }),
+          { duration: 6_000 },
+        );
+      }
+    },
+    onBatchCancelled: (done, total) => {
+      message(t("已取消测试（已完成 {done}/{total}）", { done, total }), { duration: 3_500 });
+    },
+    onError: (cause) => message.error(cause),
+  });
+
+  useEffect(() => {
+    if (onlyIssues && !connectivity.stats.hasIssues) {
+      setOnlyIssues(false);
+    }
+  }, [connectivity.stats.hasIssues, onlyIssues]);
+
   const visibleTools = useMemo(
     () => (onlyDetectedTools ? allTools.filter((tool) => tool.detected) : allTools),
     [allTools, onlyDetectedTools],
@@ -68,12 +113,16 @@ export function McpManagementPage() {
 
   const query = search.trim().toLowerCase();
   const visibleServers = useMemo(() => {
-    if (!query) return servers;
-    return servers.filter((server) =>
-      [server.id, server.name, server.summary, server.description ?? ""]
-        .some((field) => field.toLowerCase().includes(query)),
-    );
-  }, [query, servers]);
+    return servers.filter((server) => {
+      if (onlyIssues) {
+        const st = connectivity.states[server.id]?.state;
+        if (st !== "failed" && st !== "auth_required") return false;
+      }
+      if (!query) return true;
+      return [server.id, server.name, server.summary, server.description ?? ""]
+        .some((field) => field.toLowerCase().includes(query));
+    });
+  }, [connectivity.states, onlyIssues, query, servers]);
 
   const handleToggle = async (serverId: string, toolId: string, enabled: boolean) => {
     const key = `${serverId}::${toolId}`;
@@ -167,6 +216,19 @@ export function McpManagementPage() {
     }
   };
 
+  const handleRestoreIgnored = async () => {
+    setRestoringIgnored(true);
+    try {
+      await api.clearIgnoredMcp();
+      await load();
+      message(t("已恢复忽略的 MCP 提示"));
+    } catch (cause) {
+      message.error(cause);
+    } finally {
+      setRestoringIgnored(false);
+    }
+  };
+
   const handleImport = async (ids: string[]) => {
     setImporting(true);
     try {
@@ -189,7 +251,7 @@ export function McpManagementPage() {
     }
   };
 
-  const copyJson = async (server: McpServerView) => {
+  const copyJson = useCallback(async (server: McpServerView) => {
     try {
       const snippet = JSON.stringify({ mcpServers: { [server.id]: server.server_config } }, null, 2);
       await navigator.clipboard.writeText(snippet);
@@ -197,7 +259,7 @@ export function McpManagementPage() {
     } catch (cause) {
       message.error(cause);
     }
-  };
+  }, [message]);
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -211,8 +273,31 @@ export function McpManagementPage() {
     }
   };
 
+  const { states: connStates, checkServer: runCheckServer, cancelServer: runCancelServer } = connectivity;
   const rows: MatrixRow[] = useMemo(() => visibleServers.map((server) => {
+    const conn = connStates[server.id];
+    const connState = conn?.state ?? "unchecked";
+    const isChecking = connState === "checking";
+    const connDetail =
+      connState === "connected" || connState === "auth_required" || connState === "failed"
+        ? formatConnectivityDetail({
+            status: connState,
+            latency_ms: conn.latencyMs ?? 0,
+            server_name: conn.serverName,
+            server_version: conn.serverVersion,
+            reason_code: conn.reasonCode,
+            http_status: conn.httpStatus,
+          })
+        : undefined;
     const moreItems: ActionMenuItem[] = [
+      {
+        id: "probe",
+        label: isChecking ? t("取消测试") : t("测试连通性"),
+        onSelect: () => {
+          if (isChecking) runCancelServer(server.id);
+          else runCheckServer(server);
+        },
+      },
       {
         id: "copy",
         label: t("复制 JSON"),
@@ -232,15 +317,44 @@ export function McpManagementPage() {
         onSelect: () => setDeleting(server),
       },
     ];
+    const tags: NonNullable<MatrixRow["tags"]> = [];
+    if (server.transport_type !== "stdio") {
+      tags.push({ label: server.transport_type.toUpperCase(), tone: "accent" });
+    }
+    if (connState === "checking") {
+      tags.push({ label: t("检测中"), tone: "accent", tooltip: t("正在执行 MCP initialize 握手探测…") });
+    } else if (connState === "connected") {
+      tags.push({
+        label: formatConnectivityLatency(conn.latencyMs ?? 0),
+        tone: "ok",
+        mono: true,
+        tooltip: connDetail,
+      });
+    } else if (connState === "auth_required") {
+      tags.push({ label: t("需认证"), tone: "warn", tooltip: connDetail });
+    } else if (connState === "failed") {
+      tags.push({ label: t("失败"), tone: "bad", tooltip: connDetail });
+    }
+    const dotTone: MatrixRow["dotTone"] =
+      connState === "checking"
+        ? "checking"
+        : connState === "connected"
+          ? "ok"
+          : connState === "auth_required"
+            ? "warn"
+            : connState === "failed"
+              ? "bad"
+              : server.enabled_apps.length > 0
+                ? "ok"
+                : "idle";
     return {
       id: server.id,
       title: server.name,
       subtitle: server.summary || server.description || server.transport_type,
       subtitleMono: Boolean(server.summary),
-      activeDot: server.enabled_apps.length > 0,
-      tags: server.transport_type !== "stdio"
-        ? [{ label: server.transport_type.toUpperCase(), tone: "accent" }]
-        : undefined,
+      dotTone,
+      dotTooltip: connDetail ?? (server.enabled_apps.length > 0 ? t("已同步到工具（未检测连通性）") : t("未启用到任何工具")),
+      tags: tags.length > 0 ? tags : undefined,
       enabledApps: server.enabled_apps,
       isCellDisabled: (tool) =>
         server.transport_type === "sse" && !tool.supports_sse
@@ -268,9 +382,20 @@ export function McpManagementPage() {
         </>
       ),
     };
-  }), [visibleServers]);
+  }), [connStates, copyJson, runCancelServer, runCheckServer, visibleServers]);
 
   const unmanagedCount = overview?.unmanaged_count ?? 0;
+  const ignoredCount = overview?.ignored_count ?? 0;
+  const summary = connectivity.summary;
+  const summaryTotal = summary ? summary.connected + summary.auth_required + summary.failed : 0;
+  const summaryHasIssues = summary ? summary.auth_required + summary.failed > 0 : false;
+  const summaryTone = summary
+    ? summary.failed > 0
+      ? "bad"
+      : summary.auth_required > 0
+        ? "warn"
+        : "ok"
+    : "ok";
 
   return (
     <>
@@ -278,6 +403,29 @@ export function McpManagementPage() {
         <Button size="small" disabled={loading} onClick={() => void load()}>
           <RefreshCw size={13} strokeWidth={2} className={loading ? controls.spin : undefined} />
           {t("刷新")}
+        </Button>
+        <Button
+          size="small"
+          disabled={!connectivity.checking && !connectivity.canCheckAll}
+          title={!connectivity.canCheckAll && !connectivity.checking ? t("请先至少为 1 个服务勾选同步工具，或在行尾菜单单独测试") : undefined}
+          onClick={() => {
+            if (connectivity.checking) connectivity.cancelAll();
+            else connectivity.checkAll();
+          }}
+        >
+          {connectivity.checking ? (
+            <>
+              <Loader2 size={13} strokeWidth={2.2} className={controls.spin} />
+              {connectivity.progress
+                ? t("停止测试 ({done}/{total})", { done: connectivity.progress.done, total: connectivity.progress.total })
+                : t("停止测试")}
+            </>
+          ) : (
+            <>
+              <Activity size={13} strokeWidth={2} />
+              {t("测试连通性")}
+            </>
+          )}
         </Button>
         <Button
           variant="primary"
@@ -322,11 +470,85 @@ export function McpManagementPage() {
                   <span className={toolbar.count}>
                     {t("{count} 个 MCP", { count: visibleServers.length })}
                   </span>
+                  <RestoreIgnoredButton
+                    count={ignoredCount}
+                    busy={restoringIgnored}
+                    onClick={() => void handleRestoreIgnored()}
+                  />
+                  {connectivity.stats.hasResults && (
+                    <div className={styles.probeStats}>
+                      {connectivity.stats.connected > 0 && (
+                        <StatusPill tone="ok">{t("已连通 {count}", { count: connectivity.stats.connected })}</StatusPill>
+                      )}
+                      {connectivity.stats.authRequired > 0 && (
+                        <StatusPill tone="warn">{t("需认证 {count}", { count: connectivity.stats.authRequired })}</StatusPill>
+                      )}
+                      {connectivity.stats.failed > 0 && (
+                        <StatusPill tone="bad">{t("失败 {count}", { count: connectivity.stats.failed })}</StatusPill>
+                      )}
+                    </div>
+                  )}
                   <span className={toolbar.spacer} />
                   <span className={styles.syncNote}>
                     {t("直接改应用配置里的同名项会被覆盖")}
                   </span>
                 </Card>
+
+                {summary && summaryTotal > 0 && (
+                  <div
+                    className={styles.probeBanner}
+                    data-tone={summaryTone}
+                    role={summary.failed > 0 ? "alert" : "status"}
+                  >
+                    <span className={styles.probeBannerIcon} aria-hidden="true">
+                      {summary.failed > 0
+                        ? <AlertTriangle size={15} strokeWidth={2} />
+                        : summary.auth_required > 0
+                          ? <ShieldAlert size={15} strokeWidth={2} />
+                          : <CheckCircle2 size={15} strokeWidth={2} />}
+                    </span>
+                    <span className={styles.probeBannerText}>
+                      {summaryHasIssues
+                        ? t("连通性测试完成：{ok} 个已连通，{auth} 个需认证，{failed} 个失败。悬停行内状态胶囊可查看详情与排查建议。", {
+                            ok: summary.connected,
+                            auth: summary.auth_required,
+                            failed: summary.failed,
+                          })
+                        : t("全部 {count} 个已启用 MCP 服务连通正常，均已完成 initialize 握手。", {
+                            count: summary.connected,
+                          })}
+                    </span>
+                    <div className={styles.probeBannerActions}>
+                      {connectivity.stats.hasIssues && (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.probeBannerBtn}
+                            onClick={() => setOnlyIssues((prev) => !prev)}
+                          >
+                            {onlyIssues ? t("显示全部") : t("仅看异常")}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.probeBannerBtn}
+                            disabled={connectivity.checking}
+                            onClick={() => connectivity.retryIssues()}
+                          >
+                            {t("重试异常")}
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.probeBannerClose}
+                        aria-label={t("关闭提示")}
+                        onClick={connectivity.dismissSummary}
+                      >
+                        <X size={14} strokeWidth={2} />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {unmanagedCount > 0 && (
                   <DiscoveryBanner

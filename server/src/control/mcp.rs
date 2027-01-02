@@ -3,12 +3,16 @@
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
+    response::sse::{KeepAlive, KeepAliveStream, Sse},
     Json,
 };
 use serde::Deserialize;
 
 use crate::{
     mcp::{
+        connectivity::{
+            self, BatchSseStream, CheckMcpRequest, CheckMcpSpecRequest, ConnectivityResult,
+        },
         BulkToggleMcpResult, DiscoveredMcpItem, ImportMcpResult, McpOverview, McpServerView,
         ToggleMcpResult, UpsertMcpInput,
     },
@@ -125,4 +129,44 @@ pub async fn ignore_discovered(
 pub async fn clear_ignored(State(service): State<ControlService>) -> Result<StatusCode> {
     service.mcp().clear_ignored().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+use tokio_util::sync::CancellationToken;
+
+struct CancelOnDrop(CancellationToken);
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
+pub async fn check_connectivity(
+    State(service): State<ControlService>,
+    Json(input): Json<CheckMcpRequest>,
+) -> Result<Sse<KeepAliveStream<BatchSseStream>>> {
+    let targets = service
+        .mcp()
+        .resolve_probe_targets(input.server_ids.as_deref(), input.include_disabled)
+        .await?;
+    let stream = connectivity::start_batch_stream(service.mcp().store().clone(), targets);
+    Ok(Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(std::time::Duration::from_secs(10))
+            .text("keepalive"),
+    ))
+}
+
+pub async fn cancel_check(Path(batch_id): Path<String>) -> StatusCode {
+    connectivity::cancel_batch(&batch_id);
+    StatusCode::NO_CONTENT
+}
+
+pub async fn check_spec(
+    State(service): State<ControlService>,
+    Json(input): Json<CheckMcpSpecRequest>,
+) -> Json<ConnectivityResult> {
+    let cancel = CancellationToken::new();
+    let _guard = CancelOnDrop(cancel.clone());
+    Json(connectivity::check_single_spec(service.mcp().store(), input.server_config, cancel).await)
 }

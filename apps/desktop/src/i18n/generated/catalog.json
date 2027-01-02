@@ -9,6 +9,11 @@
           "file": "features/settings/pricing/ExternalPricingSyncModal.tsx",
           "line": 149,
           "column": 46
+        },
+        {
+          "file": "features/settings/whatsNew.ts",
+          "line": 113,
+          "column": 14
         }
       ]
     },
@@ -24,7 +29,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 124,
+          "line": 129,
           "column": 28
         }
       ]
@@ -50,7 +55,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1189,
+          "line": 1203,
           "column": 20
         }
       ]
@@ -93,6 +98,20 @@
         }
       ]
     },
+    "013c1939c472f3fb": {
+      "source": "{count} 分钟前更新",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 40,
+          "column": 28
+        }
+      ]
+    },
     "0141d5e665567889": {
       "source": "重新打开 Grok Build",
       "kind": "text",
@@ -112,7 +131,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 411,
+          "line": 412,
           "column": 42
         }
       ]
@@ -124,7 +143,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 396,
+          "line": 397,
           "column": 45
         }
       ]
@@ -232,7 +251,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 551,
+          "line": 552,
           "column": 9
         },
         {
@@ -244,6 +263,16 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 431,
           "column": 51
+        },
+        {
+          "file": "features/models/ModelLibraryPage.tsx",
+          "line": 543,
+          "column": 42
+        },
+        {
+          "file": "features/models/ModelLibraryPage.tsx",
+          "line": 578,
+          "column": 78
         }
       ]
     },
@@ -254,7 +283,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 203,
+          "line": 218,
           "column": 15
         }
       ]
@@ -385,6 +414,18 @@
         }
       ]
     },
+    "0416b56621af3550": {
+      "source": "未启用到任何工具",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 356,
+          "column": 89
+        }
+      ]
+    },
     "0468ee76ee3da30e": {
       "source": "刷新数据",
       "kind": "text",
@@ -450,7 +491,7 @@
         },
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 254,
+          "line": 368,
           "column": 25
         },
         {
@@ -509,7 +550,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 391,
+          "line": 392,
           "column": 40
         },
         {
@@ -526,7 +567,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 605,
+          "line": 606,
           "column": 22
         }
       ]
@@ -565,7 +606,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 307,
+          "line": 314,
           "column": 29
         }
       ]
@@ -629,7 +670,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 170,
+          "line": 193,
           "column": 11
         }
       ]
@@ -696,7 +737,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 469,
+          "line": 514,
           "column": 21
         }
       ]
@@ -720,7 +761,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 221,
+          "line": 257,
           "column": 73
         }
       ]
@@ -732,7 +773,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 205,
+          "line": 206,
           "column": 98
         }
       ]
@@ -744,7 +785,7 @@
       "refs": [
         {
           "file": "features/pricing/PricingPage.tsx",
-          "line": 67,
+          "line": 71,
           "column": 65
         }
       ]
@@ -756,7 +797,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 397,
+          "line": 398,
           "column": 20
         }
       ]
@@ -785,7 +826,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 107,
+          "line": 112,
           "column": 15
         }
       ]
@@ -830,7 +871,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 638,
+          "line": 652,
           "column": 73
         }
       ]
@@ -844,7 +885,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 106,
+          "line": 114,
           "column": 38
         }
       ]
@@ -892,12 +933,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 115,
+          "line": 120,
           "column": 16
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 256,
+          "line": 301,
           "column": 41
         }
       ]
@@ -921,7 +962,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 400,
+          "line": 401,
           "column": 34
         }
       ]
@@ -945,7 +986,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 659,
+          "line": 673,
           "column": 89
         }
       ]
@@ -969,7 +1010,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 390,
+          "line": 391,
           "column": 34
         }
       ]
@@ -981,7 +1022,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 403,
+          "line": 424,
           "column": 19
         }
       ]
@@ -995,8 +1036,20 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 247,
+          "line": 248,
           "column": 40
+        }
+      ]
+    },
+    "0a98a48eaaac4175": {
+      "source": "测试连接",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpFormModal.tsx",
+          "line": 441,
+          "column": 16
         }
       ]
     },
@@ -1007,7 +1060,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 362,
+          "line": 453,
           "column": 14
         }
       ]
@@ -1062,7 +1115,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 195,
+          "line": 196,
           "column": 38
         }
       ]
@@ -1086,7 +1139,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 546,
+          "line": 628,
           "column": 18
         }
       ]
@@ -1122,6 +1175,18 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 103,
           "column": 15
+        }
+      ]
+    },
+    "0b9f7cd4cd486bb6": {
+      "source": "重试异常",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 537,
+          "column": 30
         }
       ]
     },
@@ -1178,7 +1243,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 345,
+          "line": 567,
           "column": 56
         }
       ]
@@ -1308,7 +1373,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 290,
+          "line": 291,
           "column": 89
         },
         {
@@ -1349,7 +1414,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 483,
+          "line": 484,
           "column": 21
         }
       ]
@@ -1385,7 +1450,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 482,
+          "line": 483,
           "column": 21
         }
       ]
@@ -1397,7 +1462,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1239,
+          "line": 1253,
           "column": 28
         }
       ]
@@ -1440,6 +1505,18 @@
         }
       ]
     },
+    "0dfe29b11184a629": {
+      "source": "连接失败，请检查配置后重试",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 49,
+          "column": 14
+        }
+      ]
+    },
     "0e0f0cff87d3423d": {
       "source": "规则：当前未配置高峰时段（按中国东八区 UTC+8 计算），全天均按低谷单价计价。",
       "kind": "text",
@@ -1447,7 +1524,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1144,
+          "line": 1159,
           "column": 23
         }
       ]
@@ -1459,7 +1536,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 141,
+          "line": 142,
           "column": 30
         }
       ]
@@ -1493,6 +1570,18 @@
         }
       ]
     },
+    "0e452734df36310b": {
+      "source": "正在执行 MCP initialize 握手探测…",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 325,
+          "column": 61
+        }
+      ]
+    },
     "0e7ca32fa816aed4": {
       "source": "搜插件名称或作者…",
       "kind": "text",
@@ -1500,7 +1589,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 134,
+          "line": 139,
           "column": 28
         }
       ]
@@ -1517,8 +1606,20 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 256,
+          "line": 257,
           "column": 21
+        }
+      ]
+    },
+    "0e9da4a813173ada": {
+      "source": "点击设置 USD / CNY 参考汇率（自动每日获取或手动固定）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/PricingSettingsCard.tsx",
+          "line": 954,
+          "column": 16
         }
       ]
     },
@@ -1543,7 +1644,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 572,
+          "line": 593,
           "column": 13
         }
       ]
@@ -1610,6 +1711,20 @@
         }
       ]
     },
+    "0fce7028ff9c2b9f": {
+      "source": "v{version} 更新要点",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 341,
+          "column": 52
+        }
+      ]
+    },
     "100fad4a0b3ab781": {
       "source": "近24小时",
       "kind": "text",
@@ -1617,7 +1732,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 832,
+          "line": 833,
           "column": 45
         },
         {
@@ -1706,6 +1821,18 @@
         }
       ]
     },
+    "10d5f2449c81d0ad": {
+      "source": "服务端可达，需要客户端登录或配置认证头",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 35,
+          "column": 11
+        }
+      ]
+    },
     "1116e364ef8f3025": {
       "source": "把客户端的模型请求指向本机网关。Grok Build 改写代理配置，Codex 改写 config.toml 里的模型路由，Claude 写入 Desktop 的本地网关配置与 Claude Code 的 settings.json。",
       "kind": "text",
@@ -1715,6 +1842,23 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 113,
           "column": 15
+        }
+      ]
+    },
+    "11662cb550db4165": {
+      "source": "手动固定",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 49,
+          "column": 58
+        },
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 224,
+          "column": 24
         }
       ]
     },
@@ -1788,6 +1932,18 @@
         }
       ]
     },
+    "12487befb4ba483c": {
+      "source": "立即更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 254,
+          "column": 47
+        }
+      ]
+    },
     "124be3f86f197802": {
       "source": "Token 消耗",
       "kind": "text",
@@ -1817,7 +1973,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 658,
+          "line": 672,
           "column": 36
         }
       ]
@@ -1829,7 +1985,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1006,
+          "line": 1021,
           "column": 35
         }
       ]
@@ -1853,8 +2009,20 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 350,
+          "line": 572,
           "column": 29
+        }
+      ]
+    },
+    "13226ab7141537e8": {
+      "source": "已恢复忽略的 MCP 提示",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 224,
+          "column": 15
         }
       ]
     },
@@ -1865,8 +2033,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 550,
-          "column": 15
+          "line": 566,
+          "column": 16
         }
       ]
     },
@@ -1903,7 +2071,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1248,
+          "line": 1262,
           "column": 26
         }
       ]
@@ -1915,13 +2083,13 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 104,
-          "column": 25
+          "line": 103,
+          "column": 23
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 105,
-          "column": 68
+          "line": 104,
+          "column": 66
         }
       ]
     },
@@ -1942,7 +2110,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 337,
+          "line": 338,
           "column": 18
         },
         {
@@ -2152,7 +2320,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 554,
+          "line": 636,
           "column": 44
         }
       ]
@@ -2226,17 +2394,12 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 496,
-          "column": 107
+          "line": 572,
+          "column": 12
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 559,
-          "column": 49
-        },
-        {
-          "file": "features/models/ModelLibraryPage.tsx",
-          "line": 569,
+          "line": 583,
           "column": 101
         }
       ]
@@ -2288,6 +2451,20 @@
           "file": "features/settings/VisionSettingsCard.tsx",
           "line": 74,
           "column": 21
+        }
+      ]
+    },
+    "170d98eaff9bf250": {
+      "source": "默认 {rate}",
+      "kind": "template",
+      "placeholders": [
+        "rate"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 325,
+          "column": 20
         }
       ]
     },
@@ -2358,7 +2535,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 248,
+          "line": 263,
           "column": 17
         }
       ]
@@ -2394,7 +2571,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 333,
+          "line": 334,
           "column": 54
         }
       ]
@@ -2432,7 +2609,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 593,
+          "line": 675,
           "column": 34
         }
       ]
@@ -2444,7 +2621,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 166,
+          "line": 168,
           "column": 19
         }
       ]
@@ -2458,6 +2635,23 @@
           "file": "features/home/charts/ContributionCalendarChart.tsx",
           "line": 233,
           "column": 14
+        }
+      ]
+    },
+    "194706717fa5fb31": {
+      "source": "固定汇率",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 300,
+          "column": 22
+        },
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 314,
+          "column": 33
         }
       ]
     },
@@ -2485,7 +2679,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1230,
+          "line": 1244,
           "column": 50
         }
       ]
@@ -2526,8 +2720,8 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 310,
-          "column": 20
+          "line": 330,
+          "column": 36
         }
       ]
     },
@@ -2538,7 +2732,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 193,
+          "line": 221,
           "column": 128
         }
       ]
@@ -2601,7 +2795,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 334,
+          "line": 379,
           "column": 23
         }
       ]
@@ -2637,7 +2831,7 @@
       "refs": [
         {
           "file": "features/pricing/PricingPage.tsx",
-          "line": 51,
+          "line": 55,
           "column": 29
         },
         {
@@ -2712,7 +2906,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 593,
+          "line": 607,
           "column": 66
         }
       ]
@@ -2896,7 +3090,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 230,
+          "line": 231,
           "column": 21
         }
       ]
@@ -2951,7 +3145,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 688,
+          "line": 691,
           "column": 17
         }
       ]
@@ -3030,6 +3224,18 @@
         }
       ]
     },
+    "1dd5facc9a08d049": {
+      "source": "每 12 小时从 ExchangeRate-API 更新一次（失败自动切换 FloatRates）；离线时沿用上次缓存或下方兜底值。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 241,
+          "column": 20
+        }
+      ]
+    },
     "1ded6559f626109d": {
       "source": "缓存读取",
       "kind": "text",
@@ -3087,7 +3293,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 950,
+          "line": 965,
           "column": 30
         }
       ]
@@ -3188,7 +3394,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 420,
+          "line": 441,
           "column": 19
         }
       ]
@@ -3294,8 +3500,20 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 642,
+          "line": 656,
           "column": 89
+        }
+      ]
+    },
+    "20f99990c7224710": {
+      "source": "检测中",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 325,
+          "column": 26
         }
       ]
     },
@@ -3306,8 +3524,20 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 373,
+          "line": 455,
           "column": 24
+        }
+      ]
+    },
+    "211080905ea9e7a8": {
+      "source": "仅需下载一次，不会影响已有模型配置。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 215,
+          "column": 44
         }
       ]
     },
@@ -3342,7 +3572,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 517,
+          "line": 599,
           "column": 49
         }
       ]
@@ -3354,7 +3584,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 476,
+          "line": 484,
           "column": 16
         },
         {
@@ -3364,7 +3594,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1180,
+          "line": 1194,
           "column": 22
         }
       ]
@@ -3462,7 +3692,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 533,
+          "line": 538,
           "column": 90
         }
       ]
@@ -3537,7 +3767,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 364,
+          "line": 365,
           "column": 12
         }
       ]
@@ -3615,12 +3845,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 239,
-          "column": 127
+          "line": 288,
+          "column": 125
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 453,
+          "line": 498,
           "column": 122
         }
       ]
@@ -3634,7 +3864,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 646,
+          "line": 728,
           "column": 26
         }
       ]
@@ -3658,7 +3888,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 351,
+          "line": 573,
           "column": 29
         }
       ]
@@ -3670,7 +3900,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1015,
+          "line": 1030,
           "column": 56
         }
       ]
@@ -3812,7 +4042,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 285,
+          "line": 286,
           "column": 34
         }
       ]
@@ -3848,7 +4078,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 230,
+          "line": 280,
           "column": 36
         }
       ]
@@ -3904,7 +4134,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 298,
+          "line": 343,
           "column": 11
         }
       ]
@@ -3972,6 +4202,18 @@
         }
       ]
     },
+    "2807006132f3d753": {
+      "source": "点「获取模型」拉取模型 ID",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/ModelLibraryPage.tsx",
+          "line": 500,
+          "column": 22
+        }
+      ]
+    },
     "28085261667f5b59": {
       "source": "上游拒绝后补救",
       "kind": "text",
@@ -4008,8 +4250,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 491,
-          "column": 24
+          "line": 499,
+          "column": 22
         }
       ]
     },
@@ -4032,8 +4274,13 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 392,
+          "line": 393,
           "column": 37
+        },
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 336,
+          "column": 26
         },
         {
           "file": "shared/utils/callStatus.ts",
@@ -4049,7 +4296,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 248,
+          "line": 284,
           "column": 7
         }
       ]
@@ -4101,7 +4348,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 271,
+          "line": 286,
           "column": 15
         }
       ]
@@ -4113,7 +4360,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 383,
+          "line": 465,
           "column": 26
         }
       ]
@@ -4221,7 +4468,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 255,
+          "line": 283,
           "column": 20
         }
       ]
@@ -4358,7 +4605,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 704,
+          "line": 705,
           "column": 75
         }
       ]
@@ -4372,8 +4619,20 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 365,
+          "line": 429,
           "column": 24
+        }
+      ]
+    },
+    "2c8463285e938779": {
+      "source": "已拦截跨源消息端点，避免请求头与凭据泄露",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 31,
+          "column": 14
         }
       ]
     },
@@ -4405,7 +4664,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 641,
+          "line": 655,
           "column": 186
         }
       ]
@@ -4464,12 +4723,17 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 593,
+          "line": 607,
           "column": 90
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 443,
+          "line": 195,
+          "column": 20
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 488,
           "column": 70
         },
         {
@@ -4504,7 +4768,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 979,
+          "line": 994,
           "column": 22
         },
         {
@@ -4524,7 +4788,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 363,
+          "line": 454,
           "column": 20
         },
         {
@@ -4539,8 +4803,8 @@
         },
         {
           "file": "shared/ui/Modal.tsx",
-          "line": 47,
-          "column": 248
+          "line": 48,
+          "column": 267
         }
       ]
     },
@@ -4551,7 +4815,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 250,
+          "line": 286,
           "column": 9
         }
       ]
@@ -4730,7 +4994,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 665,
+          "line": 679,
           "column": 70
         }
       ]
@@ -4793,7 +5057,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 593,
+          "line": 607,
           "column": 113
         },
         {
@@ -4805,6 +5069,22 @@
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 474,
           "column": 68
+        }
+      ]
+    },
+    "2fcee95921b1008d": {
+      "source": "连通性测试完成：{ok} 个已连通，{auth} 个需认证，{failed} 个失败。悬停行内状态胶囊可查看详情与排查建议。",
+      "kind": "template",
+      "placeholders": [
+        "ok",
+        "auth",
+        "failed"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 512,
+          "column": 27
         }
       ]
     },
@@ -4931,7 +5211,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 252,
+          "line": 267,
           "column": 17
         }
       ]
@@ -4991,7 +5271,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 123,
+          "line": 128,
           "column": 28
         }
       ]
@@ -5015,7 +5295,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 403,
+          "line": 404,
           "column": 74
         },
         {
@@ -5064,7 +5344,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 368,
+          "line": 369,
           "column": 12
         }
       ]
@@ -5151,12 +5431,12 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 586,
+          "line": 600,
           "column": 37
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 589,
+          "line": 603,
           "column": 43
         }
       ]
@@ -5235,12 +5515,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1096,
+          "line": 1111,
           "column": 31
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1103,
+          "line": 1118,
           "column": 28
         }
       ]
@@ -5324,7 +5604,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 529,
+          "line": 534,
           "column": 22
         }
       ]
@@ -5348,7 +5628,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 667,
+          "line": 668,
           "column": 73
         }
       ]
@@ -5434,7 +5714,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 598,
+          "line": 680,
           "column": 51
         }
       ]
@@ -5572,7 +5852,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 31,
+          "line": 42,
           "column": 56
         },
         {
@@ -5630,7 +5910,7 @@
       "refs": [
         {
           "file": "features/pricing/PricingPage.tsx",
-          "line": 113,
+          "line": 117,
           "column": 47
         }
       ]
@@ -5746,7 +6026,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 330,
+          "line": 410,
           "column": 17
         }
       ]
@@ -5763,6 +6043,21 @@
         }
       ]
     },
+    "3604f6b2ea4813ea": {
+      "source": "已连通 · {latency} · {server}",
+      "kind": "template",
+      "placeholders": [
+        "latency",
+        "server"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 66,
+          "column": 9
+        }
+      ]
+    },
     "361ea3efbffac8ba": {
       "source": "继续导出",
       "kind": "text",
@@ -5770,7 +6065,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 416,
+          "line": 461,
           "column": 23
         }
       ]
@@ -5796,7 +6091,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 342,
+          "line": 427,
           "column": 16
         }
       ]
@@ -5902,6 +6197,18 @@
         }
       ]
     },
+    "372685935f0386b9": {
+      "source": "自动每日获取",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 219,
+          "column": 24
+        }
+      ]
+    },
     "373010c16f75fed2": {
       "source": "证书就绪后，本页的接管开关才会解锁。",
       "kind": "text",
@@ -5921,7 +6228,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 706,
+          "line": 707,
           "column": 75
         }
       ]
@@ -5947,7 +6254,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 248,
+          "line": 249,
           "column": 41
         }
       ]
@@ -6004,8 +6311,34 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 143,
+          "line": 148,
           "column": 46
+        }
+      ]
+    },
+    "37a6939250543f0a": {
+      "source": "修复",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/whatsNew.ts",
+          "line": 117,
+          "column": 14
+        }
+      ]
+    },
+    "37ad9cd3520ef2a7": {
+      "source": "已连通 {count}",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 481,
+          "column": 48
         }
       ]
     },
@@ -6045,7 +6378,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 333,
+          "line": 555,
           "column": 28
         }
       ]
@@ -6129,7 +6462,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 398,
+          "line": 443,
           "column": 32
         }
       ]
@@ -6153,7 +6486,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 997,
+          "line": 1012,
           "column": 43
         }
       ]
@@ -6179,7 +6512,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 245,
+          "line": 246,
           "column": 35
         }
       ]
@@ -6191,7 +6524,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 529,
+          "line": 611,
           "column": 49
         }
       ]
@@ -6239,7 +6572,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1198,
+          "line": 1212,
           "column": 32
         }
       ]
@@ -6263,7 +6596,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 364,
+          "line": 455,
           "column": 21
         }
       ]
@@ -6275,7 +6608,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 332,
+          "line": 333,
           "column": 54
         }
       ]
@@ -6311,7 +6644,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 465,
+          "line": 466,
           "column": 45
         }
       ]
@@ -6335,7 +6668,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 288,
+          "line": 289,
           "column": 99
         },
         {
@@ -6364,7 +6697,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 397,
+          "line": 619,
           "column": 13
         }
       ]
@@ -6388,7 +6721,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 414,
+          "line": 459,
           "column": 16
         }
       ]
@@ -6456,12 +6789,12 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 335,
+          "line": 557,
           "column": 35
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 404,
+          "line": 425,
           "column": 25
         }
       ]
@@ -6526,7 +6859,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 225,
+          "line": 275,
           "column": 25
         }
       ]
@@ -6562,7 +6895,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 996,
+          "line": 1011,
           "column": 58
         }
       ]
@@ -6577,8 +6910,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 548,
-          "column": 17
+          "line": 560,
+          "column": 19
         }
       ]
     },
@@ -6608,6 +6941,37 @@
           "file": "features/settings/PortSettingsCard.tsx",
           "line": 43,
           "column": 15
+        }
+      ]
+    },
+    "3c13e346d617578d": {
+      "source": "已更新汇率：1 USD = {rate} CNY",
+      "kind": "template",
+      "placeholders": [
+        "rate"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 138,
+          "column": 11
+        }
+      ]
+    },
+    "3c16335f91013a2e": {
+      "source": "已取消检测",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 47,
+          "column": 14
+        },
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 73,
+          "column": 12
         }
       ]
     },
@@ -6709,6 +7073,18 @@
         }
       ]
     },
+    "3ce80066e8e57d58": {
+      "source": "按手动设定值固定折算",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 115,
+          "column": 11
+        }
+      ]
+    },
     "3cfae5728b92b334": {
       "source": "Token 用量：{tokens}",
       "kind": "template",
@@ -6752,7 +7128,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 395,
+          "line": 396,
           "column": 46
         }
       ]
@@ -6766,7 +7142,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 744,
+          "line": 745,
           "column": 15
         }
       ]
@@ -6790,7 +7166,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 288,
+          "line": 368,
           "column": 19
         }
       ]
@@ -6804,7 +7180,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 445,
+          "line": 446,
           "column": 33
         }
       ]
@@ -6830,7 +7206,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 311,
+          "line": 326,
           "column": 13
         }
       ]
@@ -6842,8 +7218,20 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 526,
+          "line": 530,
           "column": 24
+        }
+      ]
+    },
+    "3edb3ad95f9b672f": {
+      "source": "查看完整日志",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 56,
+          "column": 18
         }
       ]
     },
@@ -6904,8 +7292,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 549,
-          "column": 17
+          "line": 561,
+          "column": 19
         }
       ]
     },
@@ -6921,7 +7309,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 443,
+          "line": 488,
           "column": 80
         },
         {
@@ -6999,8 +7387,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 242,
-          "column": 70
+          "line": 176,
+          "column": 72
         }
       ]
     },
@@ -7119,7 +7507,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1202,
+          "line": 1216,
           "column": 80
         }
       ]
@@ -7163,7 +7551,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 218,
+          "line": 303,
           "column": 16
         }
       ]
@@ -7177,12 +7565,12 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 638,
+          "line": 720,
           "column": 17
         },
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 247,
+          "line": 361,
           "column": 13
         }
       ]
@@ -7194,7 +7582,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 225,
+          "line": 261,
           "column": 69
         }
       ]
@@ -7235,7 +7623,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 287,
+          "line": 288,
           "column": 96
         },
         {
@@ -7262,7 +7650,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 377,
+          "line": 378,
           "column": 20
         }
       ]
@@ -7313,7 +7701,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 140,
+          "line": 141,
           "column": 30
         }
       ]
@@ -7552,7 +7940,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 133,
+          "line": 138,
           "column": 26
         }
       ]
@@ -7569,12 +7957,12 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 211,
+          "line": 213,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 212,
+          "line": 214,
           "column": 19
         }
       ]
@@ -7588,6 +7976,20 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 71,
           "column": 50
+        }
+      ]
+    },
+    "44ef6ae461844edb": {
+      "source": "v{version} 更新内容",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 317,
+          "column": 54
         }
       ]
     },
@@ -7764,12 +8166,12 @@
       "refs": [
         {
           "file": "features/pricing/PricingPage.tsx",
-          "line": 113,
+          "line": 117,
           "column": 32
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 136,
+          "line": 138,
           "column": 14
         },
         {
@@ -7808,7 +8210,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 332,
+          "line": 339,
           "column": 29
         }
       ]
@@ -7838,6 +8240,18 @@
         {
           "file": "features/skills/SkillAddModal.tsx",
           "line": 165,
+          "column": 11
+        }
+      ]
+    },
+    "46a1f444a5a2fccd": {
+      "source": "自动源暂无缓存，当前使用手动兜底值",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 114,
           "column": 11
         }
       ]
@@ -7916,7 +8330,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 139,
+          "line": 140,
           "column": 53
         }
       ]
@@ -7930,6 +8344,18 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 96,
           "column": 32
+        }
+      ]
+    },
+    "47ceaf502c5a05d6": {
+      "source": "新版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 318,
+          "column": 53
         }
       ]
     },
@@ -7952,7 +8378,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 330,
+          "line": 331,
           "column": 54
         }
       ]
@@ -8036,7 +8462,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 148,
+          "line": 150,
           "column": 19
         }
       ]
@@ -8050,17 +8476,17 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 419,
+          "line": 420,
           "column": 15
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 424,
+          "line": 425,
           "column": 19
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 463,
+          "line": 464,
           "column": 11
         },
         {
@@ -8104,8 +8530,8 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 338,
-          "column": 14
+          "line": 422,
+          "column": 53
         }
       ]
     },
@@ -8128,7 +8554,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 704,
+          "line": 705,
           "column": 48
         }
       ]
@@ -8167,7 +8593,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 641,
+          "line": 655,
           "column": 34
         }
       ]
@@ -8177,6 +8603,11 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 295,
+          "column": 29
+        },
         {
           "file": "features/models/CursorModelCards.tsx",
           "line": 205,
@@ -8194,7 +8625,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 569,
+          "line": 583,
           "column": 1123
         }
       ]
@@ -8309,7 +8740,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 442,
+          "line": 194,
+          "column": 14
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 487,
           "column": 12
         }
       ]
@@ -8335,8 +8771,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 242,
-          "column": 48
+          "line": 176,
+          "column": 50
         }
       ]
     },
@@ -8388,7 +8824,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 481,
+          "line": 489,
           "column": 16
         }
       ]
@@ -8400,7 +8836,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 485,
+          "line": 506,
           "column": 75
         }
       ]
@@ -8424,7 +8860,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 195,
+          "line": 196,
           "column": 50
         }
       ]
@@ -8454,7 +8890,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 309,
+          "line": 310,
           "column": 25
         }
       ]
@@ -8478,8 +8914,20 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 201,
+          "line": 203,
           "column": 43
+        }
+      ]
+    },
+    "4c4c617e44a0714c": {
+      "source": "每 12 小时自动更新一次参考汇率",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 220,
+          "column": 24
         }
       ]
     },
@@ -8502,7 +8950,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 205,
+          "line": 212,
           "column": 15
         }
       ]
@@ -8514,7 +8962,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 670,
+          "line": 671,
           "column": 22
         }
       ]
@@ -8596,7 +9044,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 131,
+          "line": 132,
           "column": 62
         },
         {
@@ -8635,7 +9083,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 256,
+          "line": 301,
           "column": 26
         }
       ]
@@ -8712,6 +9160,21 @@
         }
       ]
     },
+    "4e650a7c99134cf7": {
+      "source": "停止测试 ({done}/{total})",
+      "kind": "template",
+      "placeholders": [
+        "done",
+        "total"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 420,
+          "column": 19
+        }
+      ]
+    },
     "4e6fd0e28c55860b": {
       "source": "停用",
       "kind": "text",
@@ -8721,6 +9184,28 @@
           "file": "features/skills/SkillRepoPanel.tsx",
           "line": 179,
           "column": 51
+        }
+      ]
+    },
+    "4e78105e8f629efe": {
+      "source": "服务端未返回连通性检测数据流",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/api.ts",
+          "line": 1986,
+          "column": 23
+        },
+        {
+          "file": "shared/api.ts",
+          "line": 1990,
+          "column": 23
+        },
+        {
+          "file": "shared/api.ts",
+          "line": 2039,
+          "column": 25
         }
       ]
     },
@@ -8748,7 +9233,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 107,
+          "line": 115,
           "column": 38
         }
       ]
@@ -8770,7 +9255,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 839,
+          "line": 840,
           "column": 21
         },
         {
@@ -8802,7 +9287,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 599,
+          "line": 600,
           "column": 16
         }
       ]
@@ -8850,7 +9335,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 31,
+          "line": 34,
           "column": 10
         }
       ]
@@ -8862,7 +9347,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 568,
+          "line": 589,
           "column": 23
         }
       ]
@@ -8876,7 +9361,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 986,
+          "line": 1001,
           "column": 12
         }
       ]
@@ -8948,7 +9433,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 384,
+          "line": 429,
           "column": 49
         }
       ]
@@ -9017,7 +9502,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 160,
+          "line": 184,
           "column": 15
         }
       ]
@@ -9029,7 +9514,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 835,
+          "line": 836,
           "column": 26
         }
       ]
@@ -9055,7 +9540,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 391,
+          "line": 398,
           "column": 13
         }
       ]
@@ -9067,7 +9552,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 561,
+          "line": 643,
           "column": 28
         }
       ]
@@ -9134,6 +9619,18 @@
         }
       ]
     },
+    "52be1a8fe37bab4a": {
+      "source": "收起更早版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 109,
+          "column": 22
+        }
+      ]
+    },
     "5304f6a146f04e7e": {
       "source": "Claude 设置已保存",
       "kind": "text",
@@ -9155,7 +9652,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 954,
+          "line": 969,
           "column": 12
         }
       ]
@@ -9221,7 +9718,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 196,
+          "line": 258,
           "column": 15
         }
       ]
@@ -9252,6 +9749,20 @@
           "file": "features/claude/claudeConnectionView.ts",
           "line": 178,
           "column": 35
+        }
+      ]
+    },
+    "5371cde79cfdb0f2": {
+      "source": "已忽略 {count} · 恢复",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/extensions/RestoreIgnoredButton.tsx",
+          "line": 26,
+          "column": 14
         }
       ]
     },
@@ -9326,7 +9837,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 582,
+          "line": 596,
           "column": 46
         }
       ]
@@ -9420,7 +9931,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 465,
+          "line": 472,
           "column": 47
         }
       ]
@@ -9518,7 +10029,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 888,
+          "line": 891,
           "column": 17
         }
       ]
@@ -9540,7 +10051,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 641,
+          "line": 655,
           "column": 83
         }
       ]
@@ -9618,12 +10129,12 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 339,
+          "line": 340,
           "column": 59
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 272,
+          "line": 273,
           "column": 30
         }
       ]
@@ -9663,7 +10174,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 165,
+          "line": 188,
           "column": 11
         }
       ]
@@ -9675,7 +10186,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 136,
+          "line": 185,
           "column": 25
         }
       ]
@@ -9687,7 +10198,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1023,
+          "line": 1038,
           "column": 89
         }
       ]
@@ -9699,7 +10210,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 254,
+          "line": 290,
           "column": 13
         }
       ]
@@ -9771,7 +10282,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 562,
+          "line": 563,
           "column": 13
         }
       ]
@@ -9809,7 +10320,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 257,
+          "line": 293,
           "column": 29
         }
       ]
@@ -9821,7 +10332,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 589,
+          "line": 671,
           "column": 51
         }
       ]
@@ -9849,7 +10360,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 177,
+          "line": 239,
           "column": 17
         }
       ]
@@ -9885,7 +10396,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 414,
+          "line": 435,
           "column": 45
         }
       ]
@@ -9914,7 +10425,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 345,
+          "line": 567,
           "column": 36
         }
       ]
@@ -9940,7 +10451,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 650,
+          "line": 664,
           "column": 63
         }
       ]
@@ -9964,7 +10475,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 534,
+          "line": 539,
           "column": 82
         }
       ]
@@ -9993,7 +10504,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 950,
+          "line": 965,
           "column": 42
         }
       ]
@@ -10019,6 +10530,20 @@
           "file": "features/settings/HarnessHealthCard.tsx",
           "line": 322,
           "column": 16
+        }
+      ]
+    },
+    "5c1ae77bff13cf15": {
+      "source": "汇率设置已保存：1 USD = {rate} CNY",
+      "kind": "template",
+      "placeholders": [
+        "rate"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 179,
+          "column": 9
         }
       ]
     },
@@ -10062,7 +10587,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 25,
+          "line": 28,
           "column": 12
         }
       ]
@@ -10074,7 +10599,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 838,
+          "line": 839,
           "column": 24
         },
         {
@@ -10118,7 +10643,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 435,
+          "line": 480,
           "column": 7
         }
       ]
@@ -10178,7 +10703,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 423,
+          "line": 424,
           "column": 19
         }
       ]
@@ -10193,7 +10718,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 374,
+          "line": 465,
           "column": 13
         }
       ]
@@ -10205,7 +10730,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1075,
+          "line": 1090,
           "column": 24
         }
       ]
@@ -10293,7 +10818,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1225,
+          "line": 1239,
           "column": 24
         }
       ]
@@ -10341,8 +10866,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 107,
-          "column": 27
+          "line": 106,
+          "column": 25
         },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
@@ -10453,12 +10978,12 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 114,
+          "line": 163,
           "column": 23
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 121,
+          "line": 123,
           "column": 23
         }
       ]
@@ -10553,7 +11078,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 289,
+          "line": 290,
           "column": 101
         },
         {
@@ -10628,7 +11153,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 319,
+          "line": 334,
           "column": 27
         }
       ]
@@ -10640,7 +11165,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 467,
+          "line": 549,
           "column": 51
         }
       ]
@@ -10657,7 +11182,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 980,
+          "line": 995,
           "column": 23
         }
       ]
@@ -10669,7 +11194,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 104,
+          "line": 109,
           "column": 13
         }
       ]
@@ -10743,8 +11268,8 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 283,
-          "column": 18
+          "line": 303,
+          "column": 36
         }
       ]
     },
@@ -10805,12 +11330,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 116,
+          "line": 121,
           "column": 22
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 259,
+          "line": 304,
           "column": 11
         }
       ]
@@ -10822,7 +11347,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 377,
+          "line": 459,
           "column": 39
         }
       ]
@@ -10882,7 +11407,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 423,
+          "line": 468,
           "column": 13
         }
       ]
@@ -10911,42 +11436,42 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 684,
+          "line": 687,
           "column": 66
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 834,
+          "line": 837,
           "column": 55
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 865,
+          "line": 868,
           "column": 55
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 890,
+          "line": 893,
           "column": 55
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 919,
+          "line": 922,
           "column": 55
         },
         {
           "file": "shared/api.ts",
-          "line": 1262,
+          "line": 1328,
           "column": 21
         },
         {
           "file": "shared/api.ts",
-          "line": 1405,
+          "line": 1471,
           "column": 29
         },
         {
           "file": "shared/api.ts",
-          "line": 1430,
+          "line": 1496,
           "column": 29
         }
       ]
@@ -10958,7 +11483,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 134,
+          "line": 135,
           "column": 38
         },
         {
@@ -11115,7 +11640,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 721,
+          "line": 722,
           "column": 16
         }
       ]
@@ -11192,7 +11717,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 329,
+          "line": 409,
           "column": 17
         }
       ]
@@ -11230,7 +11755,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 148,
+          "line": 197,
           "column": 17
         }
       ]
@@ -11254,12 +11779,12 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 329,
+          "line": 330,
           "column": 54
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 460,
+          "line": 461,
           "column": 30
         },
         {
@@ -11269,7 +11794,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 129,
+          "line": 131,
           "column": 14
         },
         {
@@ -11315,8 +11840,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 483,
-          "column": 102
+          "line": 491,
+          "column": 70
         },
         {
           "file": "features/settings/SettingsPage.tsx",
@@ -11325,7 +11850,7 @@
         },
         {
           "file": "shared/ui/SearchInput.tsx",
-          "line": 69,
+          "line": 78,
           "column": 19
         }
       ]
@@ -11401,12 +11926,12 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 223,
+          "line": 259,
           "column": 73
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 351,
+          "line": 436,
           "column": 23
         }
       ]
@@ -11575,6 +12100,18 @@
         }
       ]
     },
+    "676fd8a0ab913768": {
+      "source": "汇率设置",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 192,
+          "column": 14
+        }
+      ]
+    },
     "67f6fce7d91fa68d": {
       "source": "正在读取用量数据…",
       "kind": "text",
@@ -11601,6 +12138,21 @@
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
           "line": 140,
           "column": 16
+        }
+      ]
+    },
+    "68354375f87870e7": {
+      "source": "当前汇率：1 USD = {rate} CNY（{origin}）",
+      "kind": "template",
+      "placeholders": [
+        "rate",
+        "origin"
+      ],
+      "refs": [
+        {
+          "file": "shared/ui/CurrencySwitch.tsx",
+          "line": 54,
+          "column": 20
         }
       ]
     },
@@ -11635,12 +12187,12 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 184,
+          "line": 186,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 185,
+          "line": 187,
           "column": 102
         },
         {
@@ -11711,7 +12263,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 456,
+          "line": 538,
           "column": 28
         }
       ]
@@ -11752,8 +12304,20 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 559,
+          "line": 560,
           "column": 11
+        }
+      ]
+    },
+    "6a16c6086b39e52a": {
+      "source": "仅用于单币种模型（如 GPT、Claude、Gemini）的折算显示；已分别维护人民币与美元单价的模型仍优先使用各自的独立官方单价。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 345,
+          "column": 12
         }
       ]
     },
@@ -11800,7 +12364,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 432,
+          "line": 433,
           "column": 19
         },
         {
@@ -11835,7 +12399,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 721,
+          "line": 724,
           "column": 23
         },
         {
@@ -11850,22 +12414,22 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 31,
+          "line": 42,
           "column": 44
         },
         {
           "file": "shared/api.ts",
-          "line": 1270,
+          "line": 1336,
           "column": 20
         },
         {
           "file": "shared/api.ts",
-          "line": 1405,
+          "line": 1471,
           "column": 41
         },
         {
           "file": "shared/api.ts",
-          "line": 1430,
+          "line": 1496,
           "column": 41
         }
       ]
@@ -11947,6 +12511,18 @@
         }
       ]
     },
+    "6b0b848160431ace": {
+      "source": "TLS 证书或安全握手失败，请检查代理与证书配置",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 29,
+          "column": 14
+        }
+      ]
+    },
     "6b0d76e3c28943b3": {
       "source": "工具独立开关（{count} 项）",
       "kind": "template",
@@ -11958,6 +12534,18 @@
           "file": "features/settings/ExternalUsageSettingsCard.tsx",
           "line": 285,
           "column": 54
+        }
+      ]
+    },
+    "6b128cb1d64ee6ff": {
+      "source": "未找到命令，请确认已安装对应程序或检查 PATH",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 17,
+          "column": 14
         }
       ]
     },
@@ -11995,7 +12583,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 228,
+          "line": 278,
           "column": 11
         }
       ]
@@ -12010,8 +12598,23 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 421,
+          "line": 422,
           "column": 17
+        }
+      ]
+    },
+    "6b7c05a57711aa97": {
+      "source": "请输入 {min} 到 {max} 之间的有效数字",
+      "kind": "template",
+      "placeholders": [
+        "min",
+        "max"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 336,
+          "column": 16
         }
       ]
     },
@@ -12026,7 +12629,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 449,
+          "line": 456,
           "column": 23
         },
         {
@@ -12045,7 +12648,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 298,
+          "line": 446,
           "column": 76
         }
       ]
@@ -12071,7 +12674,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 476,
+          "line": 497,
           "column": 19
         }
       ]
@@ -12109,18 +12712,6 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 81,
           "column": 67
-        }
-      ]
-    },
-    "6c89d3260903e5f9": {
-      "source": "更新内容",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/UpdateCard.tsx",
-          "line": 278,
-          "column": 47
         }
       ]
     },
@@ -12254,7 +12845,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 1774,
+          "line": 1840,
           "column": 23
         }
       ]
@@ -12302,12 +12893,12 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 336,
+          "line": 558,
           "column": 34
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 405,
+          "line": 426,
           "column": 24
         }
       ]
@@ -12343,8 +12934,22 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 755,
+          "line": 756,
           "column": 111
+        }
+      ]
+    },
+    "6f104005fc2f87e0": {
+      "source": "展开更早的 {count} 个版本",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 104,
+          "column": 22
         }
       ]
     },
@@ -12355,7 +12960,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 358,
+          "line": 422,
           "column": 9
         }
       ]
@@ -12415,7 +13020,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 561,
+          "line": 562,
           "column": 13
         }
       ]
@@ -12451,22 +13056,8 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 878,
+          "line": 881,
           "column": 21
-        }
-      ]
-    },
-    "7067e9cb1bd14feb": {
-      "source": "参考汇率：1 USD = {rate} CNY",
-      "kind": "template",
-      "placeholders": [
-        "rate"
-      ],
-      "refs": [
-        {
-          "file": "shared/ui/CurrencySwitch.tsx",
-          "line": 19,
-          "column": 20
         }
       ]
     },
@@ -12537,7 +13128,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 215,
+          "line": 230,
           "column": 15
         }
       ]
@@ -12614,7 +13205,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 202,
+          "line": 225,
           "column": 18
         }
       ]
@@ -12626,7 +13217,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 532,
+          "line": 537,
           "column": 37
         }
       ]
@@ -12731,7 +13322,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 419,
+          "line": 501,
           "column": 16
         }
       ]
@@ -12750,6 +13341,18 @@
         }
       ]
     },
+    "742196e8cfb45423": {
+      "source": "暂无更新记录",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 62,
+          "column": 38
+        }
+      ]
+    },
     "746aa33b30b110f6": {
       "source": "思考强度：{effort}",
       "kind": "template",
@@ -12759,7 +13362,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 212,
+          "line": 213,
           "column": 26
         }
       ]
@@ -12819,7 +13422,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 324,
+          "line": 388,
           "column": 16
         }
       ]
@@ -12872,6 +13475,18 @@
         }
       ]
     },
+    "76d85db794cdc491": {
+      "source": "远程服务返回异常 HTTP 状态",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 43,
+          "column": 11
+        }
+      ]
+    },
     "76e66853823a2559": {
       "source": "Haiku 别名",
       "kind": "text",
@@ -12891,7 +13506,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 365,
+          "line": 429,
           "column": 69
         }
       ]
@@ -13034,8 +13649,20 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 234,
+          "line": 249,
           "column": 17
+        }
+      ]
+    },
+    "795d5116bafe3669": {
+      "source": "确认下载",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 196,
+          "column": 21
         }
       ]
     },
@@ -13048,7 +13675,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 185,
+          "line": 187,
           "column": 34
         }
       ]
@@ -13096,7 +13723,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1230,
+          "line": 1244,
           "column": 38
         }
       ]
@@ -13108,7 +13735,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 1761,
+          "line": 1827,
           "column": 43
         }
       ]
@@ -13144,8 +13771,20 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 160,
+          "line": 161,
           "column": 69
+        }
+      ]
+    },
+    "7a5e375f6659641a": {
+      "source": "完整日志",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 422,
+          "column": 66
         }
       ]
     },
@@ -13204,7 +13843,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 385,
+          "line": 430,
           "column": 47
         }
       ]
@@ -13245,6 +13884,23 @@
         }
       ]
     },
+    "7bf25421c6df4ad7": {
+      "source": "待审核",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 346,
+          "column": 71
+        },
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 76,
+          "column": 76
+        }
+      ]
+    },
     "7c10d97162c96dbd": {
       "source": "正在验证插件运行时",
       "kind": "text",
@@ -13252,7 +13908,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 468,
+          "line": 513,
           "column": 31
         }
       ]
@@ -13314,7 +13970,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1209,
+          "line": 1223,
           "column": 24
         }
       ]
@@ -13331,7 +13987,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 636,
+          "line": 650,
           "column": 67
         }
       ]
@@ -13454,6 +14110,18 @@
         }
       ]
     },
+    "7eb336e42cb5076b": {
+      "source": "自动",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/ui/CurrencySwitch.tsx",
+          "line": 50,
+          "column": 7
+        }
+      ]
+    },
     "7ed9f96f513813a4": {
       "source": "外部 API 设置已保存",
       "kind": "text",
@@ -13502,7 +14170,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 671,
+          "line": 672,
           "column": 21
         }
       ]
@@ -13514,12 +14182,12 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 354,
+          "line": 439,
           "column": 25
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 464,
+          "line": 485,
           "column": 12
         }
       ]
@@ -13558,8 +14226,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 493,
-          "column": 24
+          "line": 501,
+          "column": 22
         }
       ]
     },
@@ -13570,7 +14238,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 143,
+          "line": 144,
           "column": 30
         }
       ]
@@ -13638,6 +14306,20 @@
         }
       ]
     },
+    "8079fcc9fa5aec32": {
+      "source": "服务端可达（HTTP {status}），当前凭据无权访问",
+      "kind": "template",
+      "placeholders": [
+        "status"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 38,
+          "column": 11
+        }
+      ]
+    },
     "808ca8fc00d9f9de": {
       "source": "缓存读取 {tokens} Token",
       "kind": "template",
@@ -13659,7 +14341,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 354,
+          "line": 418,
           "column": 9
         }
       ]
@@ -13671,7 +14353,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 381,
+          "line": 426,
           "column": 82
         }
       ]
@@ -13721,7 +14403,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 1202,
+          "line": 1268,
           "column": 11
         },
         {
@@ -13738,8 +14420,25 @@
       "refs": [
         {
           "file": "shared/ui/CurrencySwitch.tsx",
-          "line": 25,
+          "line": 63,
           "column": 19
+        }
+      ]
+    },
+    "81b5a01d66fe0cab": {
+      "source": "离线兜底汇率（可选）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 265,
+          "column": 22
+        },
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 279,
+          "column": 33
         }
       ]
     },
@@ -13769,7 +14468,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 301,
+          "line": 302,
           "column": 25
         }
       ]
@@ -13781,7 +14480,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 227,
+          "line": 277,
           "column": 27
         }
       ]
@@ -13930,7 +14629,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 260,
+          "line": 296,
           "column": 18
         }
       ]
@@ -13942,12 +14641,12 @@
       "refs": [
         {
           "file": "features/pricing/PricingPage.tsx",
-          "line": 50,
+          "line": 54,
           "column": 29
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1170,
+          "line": 1187,
           "column": 16
         },
         {
@@ -13977,12 +14676,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 239,
-          "column": 25
+          "line": 288,
+          "column": 23
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 453,
+          "line": 498,
           "column": 20
         }
       ]
@@ -14051,6 +14750,11 @@
           "file": "features/claude/ClaudeDesktopTab.tsx",
           "line": 186,
           "column": 54
+        },
+        {
+          "file": "shared/ui/CurrencySwitch.tsx",
+          "line": 53,
+          "column": 9
         }
       ]
     },
@@ -14061,7 +14765,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1134,
+          "line": 1149,
           "column": 58
         }
       ]
@@ -14075,6 +14779,11 @@
           "file": "features/calls/CallDetails.tsx",
           "line": 117,
           "column": 51
+        },
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 529,
+          "column": 43
         }
       ]
     },
@@ -14109,7 +14818,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 688,
+          "line": 689,
           "column": 22
         }
       ]
@@ -14198,7 +14907,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 138,
+          "line": 139,
           "column": 51
         }
       ]
@@ -14244,7 +14953,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 241,
+          "line": 269,
           "column": 21
         }
       ]
@@ -14268,7 +14977,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 231,
+          "line": 232,
           "column": 21
         }
       ]
@@ -14295,7 +15004,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 569,
+          "line": 651,
           "column": 14
         }
       ]
@@ -14307,7 +15016,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 680,
+          "line": 681,
           "column": 22
         }
       ]
@@ -14379,7 +15088,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 32,
+          "line": 43,
           "column": 45
         }
       ]
@@ -14455,7 +15164,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 299,
+          "line": 344,
           "column": 11
         }
       ]
@@ -14546,18 +15255,6 @@
         }
       ]
     },
-    "88fd1a855ab8a3e6": {
-      "source": "添加一个模型后，Grok Build、Codex 和 Claude 都能用它。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/ModelLibraryPage.tsx",
-          "line": 489,
-          "column": 24
-        }
-      ]
-    },
     "8911e4f1407d58cb": {
       "source": "正在下载插件运行时",
       "kind": "text",
@@ -14565,7 +15262,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 465,
+          "line": 510,
           "column": 32
         }
       ]
@@ -14589,12 +15286,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 472,
+          "line": 473,
           "column": 51
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 489,
+          "line": 490,
           "column": 20
         }
       ]
@@ -14618,7 +15315,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 439,
+          "line": 521,
           "column": 45
         }
       ]
@@ -14630,7 +15327,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 207,
+          "line": 209,
           "column": 19
         }
       ]
@@ -14666,12 +15363,12 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 305,
+          "line": 320,
           "column": 27
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 444,
+          "line": 465,
           "column": 30
         }
       ]
@@ -14786,12 +15483,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 959,
+          "line": 974,
           "column": 16
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 996,
+          "line": 1011,
           "column": 44
         }
       ]
@@ -14803,7 +15500,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 250,
+          "line": 265,
           "column": 17
         }
       ]
@@ -14827,7 +15524,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 137,
+          "line": 138,
           "column": 30
         }
       ]
@@ -14863,7 +15560,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 1721,
+          "line": 1787,
           "column": 23
         }
       ]
@@ -14877,6 +15574,23 @@
           "file": "features/home/metrics/peakOffPeakPricing.ts",
           "line": 261,
           "column": 21
+        }
+      ]
+    },
+    "8c39ff77b1b8f30b": {
+      "source": "近期更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 419,
+          "column": 20
+        },
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 47,
+          "column": 14
         }
       ]
     },
@@ -14906,6 +15620,18 @@
         }
       ]
     },
+    "8c82897e7c19821d": {
+      "source": "默认兜底",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 50,
+          "column": 33
+        }
+      ]
+    },
     "8c90febf94fb3c54": {
       "source": "输入/M",
       "kind": "text",
@@ -14925,7 +15651,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 306,
+          "line": 321,
           "column": 35
         }
       ]
@@ -14976,7 +15702,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 265,
+          "line": 301,
           "column": 20
         }
       ]
@@ -15000,7 +15726,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 600,
+          "line": 601,
           "column": 22
         }
       ]
@@ -15048,7 +15774,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 419,
+          "line": 440,
           "column": 19
         }
       ]
@@ -15060,7 +15786,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1008,
+          "line": 1023,
           "column": 34
         }
       ]
@@ -15108,7 +15834,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 355,
+          "line": 356,
           "column": 46
         }
       ]
@@ -15120,7 +15846,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 644,
+          "line": 726,
           "column": 26
         }
       ]
@@ -15201,7 +15927,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 666,
+          "line": 680,
           "column": 87
         }
       ]
@@ -15213,7 +15939,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 618,
+          "line": 700,
           "column": 51
         }
       ]
@@ -15249,7 +15975,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 742,
+          "line": 743,
           "column": 18
         }
       ]
@@ -15273,7 +15999,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 713,
+          "line": 714,
           "column": 16
         }
       ]
@@ -15287,8 +16013,20 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 289,
+          "line": 369,
           "column": 19
+        }
+      ]
+    },
+    "9120b47dbe8b8e7a": {
+      "source": "目标平台",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 211,
+          "column": 18
         }
       ]
     },
@@ -15323,7 +16061,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 392,
+          "line": 437,
           "column": 53
         }
       ]
@@ -15415,7 +16153,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 208,
+          "line": 270,
           "column": 15
         }
       ]
@@ -15429,7 +16167,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 183,
+          "line": 245,
           "column": 17
         }
       ]
@@ -15529,6 +16267,18 @@
         }
       ]
     },
+    "9335a75bceadc400": {
+      "source": "汇率已拉取，但保存设置失败，请稍后重试",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 141,
+          "column": 23
+        }
+      ]
+    },
     "9337a95ad6e1f088": {
       "source": "已将 {name} 设为 0 并锁定",
       "kind": "template",
@@ -15538,7 +16288,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 863,
+          "line": 866,
           "column": 17
         }
       ]
@@ -15577,7 +16327,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 525,
+          "line": 529,
           "column": 22
         }
       ]
@@ -15589,8 +16339,20 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 430,
+          "line": 512,
           "column": 28
+        }
+      ]
+    },
+    "93d6be05b395a254": {
+      "source": "请先至少为 1 个服务勾选同步工具，或在行尾菜单单独测试",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 410,
+          "column": 72
         }
       ]
     },
@@ -15601,12 +16363,12 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 339,
+          "line": 354,
           "column": 25
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 567,
+          "line": 588,
           "column": 16
         }
       ]
@@ -15642,12 +16404,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1151,
+          "line": 1166,
           "column": 57
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1160,
+          "line": 1175,
           "column": 26
         }
       ]
@@ -15659,7 +16421,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 467,
+          "line": 512,
           "column": 31
         }
       ]
@@ -15671,7 +16433,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 605,
+          "line": 619,
           "column": 14
         }
       ]
@@ -15733,7 +16495,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 142,
+          "line": 144,
           "column": 17
         }
       ]
@@ -15813,7 +16575,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 269,
+          "line": 305,
           "column": 20
         }
       ]
@@ -15825,7 +16587,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 492,
+          "line": 574,
           "column": 51
         }
       ]
@@ -15861,8 +16623,20 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 104,
-          "column": 56
+          "line": 103,
+          "column": 54
+        }
+      ]
+    },
+    "962f41ef825b7266": {
+      "source": "手动",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/ui/CurrencySwitch.tsx",
+          "line": 52,
+          "column": 9
         }
       ]
     },
@@ -15938,6 +16712,20 @@
         }
       ]
     },
+    "96a278337df3ef87": {
+      "source": "全部 {count} 个 MCP 服务连通正常",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 85,
+          "column": 17
+        }
+      ]
+    },
     "96ec02963e6ab5f1": {
       "source": "已锁定，参考价同步不会覆盖",
       "kind": "text",
@@ -15957,8 +16745,20 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 463,
+          "line": 464,
           "column": 20
+        }
+      ]
+    },
+    "979a332955c855bf": {
+      "source": "详情",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 84,
+          "column": 28
         }
       ]
     },
@@ -16049,7 +16849,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 690,
+          "line": 693,
           "column": 23
         }
       ]
@@ -16063,6 +16863,20 @@
           "file": "shell/UpdateNotice.tsx",
           "line": 66,
           "column": 18
+        }
+      ]
+    },
+    "98a1d42e5769d47a": {
+      "source": "{count} 小时前更新",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 42,
+          "column": 29
         }
       ]
     },
@@ -16126,7 +16940,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 164,
+          "line": 213,
           "column": 15
         }
       ]
@@ -16164,6 +16978,18 @@
           "file": "features/settings/StorageSettingsCard.tsx",
           "line": 229,
           "column": 18
+        }
+      ]
+    },
+    "997a5e6e513f2a90": {
+      "source": "最近",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 343,
+          "column": 99
         }
       ]
     },
@@ -16227,6 +17053,18 @@
         }
       ]
     },
+    "99f8d8270afe71ee": {
+      "source": "填写 1 美元折合多少人民币，支持小数点后 4 位",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 301,
+          "column": 21
+        }
+      ]
+    },
     "9a00b7fdcfe19e87": {
       "source": "检查 Codex 界面缓存失败。",
       "kind": "text",
@@ -16250,7 +17088,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 389,
+          "line": 396,
           "column": 11
         }
       ]
@@ -16291,8 +17129,20 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 1215,
+          "line": 1281,
           "column": 11
+        }
+      ]
+    },
+    "9aa830b55e301042": {
+      "source": "本地参考默认值",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 30,
+          "column": 10
         }
       ]
     },
@@ -16303,8 +17153,8 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 287,
-          "column": 18
+          "line": 306,
+          "column": 36
         }
       ]
     },
@@ -16449,7 +17299,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 136,
+          "line": 137,
           "column": 38
         },
         {
@@ -16548,7 +17398,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 441,
+          "line": 442,
           "column": 75
         }
       ]
@@ -16572,7 +17422,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 479,
+          "line": 561,
           "column": 51
         }
       ]
@@ -16616,7 +17466,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 564,
+          "line": 577,
           "column": 18
         },
         {
@@ -16626,7 +17476,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 155,
+          "line": 157,
           "column": 14
         },
         {
@@ -16645,7 +17495,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 434,
+          "line": 435,
           "column": 35
         }
       ]
@@ -16693,13 +17543,25 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 218,
+          "line": 268,
           "column": 11
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 437,
+          "line": 482,
           "column": 9
+        }
+      ]
+    },
+    "9db71cc75ccde794": {
+      "source": "握手超时（30s），服务冷启动过慢或网络不可达",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 21,
+          "column": 14
         }
       ]
     },
@@ -16710,7 +17572,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1126,
+          "line": 1141,
           "column": 58
         }
       ]
@@ -16798,7 +17660,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 178,
+          "line": 228,
           "column": 11
         }
       ]
@@ -16822,8 +17684,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 466,
+          "line": 511,
           "column": 30
+        }
+      ]
+    },
+    "9ed484e28d9685c6": {
+      "source": "这些客户端默认只使用厂商模型。本应用在本机接住模型请求，用你配置的模型回答；登录、账号、遥测这些请求原样转发，厂商登录照常可用。三个接入模块各自独立，共用模型库与统计数据。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 124,
+          "column": 13
         }
       ]
     },
@@ -16834,7 +17708,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1171,
+          "line": 1188,
           "column": 22
         }
       ]
@@ -16848,7 +17722,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 336,
+          "line": 381,
           "column": 17
         },
         {
@@ -16865,7 +17739,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 264,
+          "line": 378,
           "column": 20
         }
       ]
@@ -16913,8 +17787,22 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 836,
+          "line": 837,
           "column": 25
+        }
+      ]
+    },
+    "9fe710f2f79e8af4": {
+      "source": "失败 {count}",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 487,
+          "column": 49
         }
       ]
     },
@@ -16966,6 +17854,18 @@
         }
       ]
     },
+    "a0bacec44f47968a": {
+      "source": "更新中…",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 254,
+          "column": 35
+        }
+      ]
+    },
     "a0bc61d7924cd690": {
       "source": "配置已就绪，点击「应用到 Codex」。",
       "kind": "text",
@@ -16987,7 +17887,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 404,
+          "line": 411,
           "column": 22
         }
       ]
@@ -17011,7 +17911,7 @@
       "refs": [
         {
           "file": "shared/ui/FormControls.tsx",
-          "line": 15,
+          "line": 23,
           "column": 81
         }
       ]
@@ -17049,7 +17949,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 128,
+          "line": 130,
           "column": 13
         }
       ]
@@ -17162,7 +18062,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1155,
+          "line": 1170,
           "column": 25
         }
       ]
@@ -17174,7 +18074,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 337,
+          "line": 338,
           "column": 14
         }
       ]
@@ -17226,17 +18126,17 @@
         },
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 355,
+          "line": 419,
           "column": 9
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 569,
+          "line": 583,
           "column": 695
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 580,
+          "line": 594,
           "column": 195
         },
         {
@@ -17255,6 +18155,11 @@
           "column": 112
         },
         {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 195,
+          "column": 20
+        },
+        {
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 56,
           "column": 103
@@ -17266,8 +18171,8 @@
         },
         {
           "file": "shared/ui/Modal.tsx",
-          "line": 47,
-          "column": 271
+          "line": 48,
+          "column": 290
         }
       ]
     },
@@ -17290,7 +18195,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 125,
+          "line": 127,
           "column": 19
         }
       ]
@@ -17350,7 +18255,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 393,
+          "line": 615,
           "column": 23
         }
       ]
@@ -17393,7 +18298,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 286,
+          "line": 293,
           "column": 15
         }
       ]
@@ -17422,6 +18327,18 @@
         }
       ]
     },
+    "a4fd17c4d8b4a95e": {
+      "source": "刚刚更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 38,
+          "column": 28
+        }
+      ]
+    },
     "a54a0add54472cb1": {
       "source": "不再提示",
       "kind": "text",
@@ -17429,7 +18346,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 676,
+          "line": 677,
           "column": 15
         }
       ]
@@ -17455,7 +18372,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 402,
+          "line": 423,
           "column": 18
         }
       ]
@@ -17498,7 +18415,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 231,
+          "line": 281,
           "column": 36
         }
       ]
@@ -17510,7 +18427,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 392,
+          "line": 614,
           "column": 16
         }
       ]
@@ -17571,7 +18488,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 465,
+          "line": 466,
           "column": 13
         }
       ]
@@ -17585,7 +18502,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 179,
+          "line": 229,
           "column": 11
         }
       ]
@@ -17609,7 +18526,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 569,
+          "line": 583,
           "column": 1135
         }
       ]
@@ -17633,7 +18550,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1100,
+          "line": 1115,
           "column": 44
         }
       ]
@@ -17731,12 +18648,12 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 331,
+          "line": 332,
           "column": 40
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 332,
+          "line": 333,
           "column": 82
         },
         {
@@ -17763,6 +18680,18 @@
         }
       ]
     },
+    "a779b33b0382831d": {
+      "source": "远程地址无效，仅支持合法的 http / https URL",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 25,
+          "column": 14
+        }
+      ]
+    },
     "a7cf2de6c0747428": {
       "source": "没有证书就无法解析 Grok Build 的 HTTPS 请求。",
       "kind": "text",
@@ -17772,6 +18701,18 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 261,
           "column": 63
+        }
+      ]
+    },
+    "a7d4b0ba504badfa": {
+      "source": "无法连接到远程地址，请检查主机名、端口或系统代理",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 27,
+          "column": 14
         }
       ]
     },
@@ -17799,7 +18740,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 758,
+          "line": 759,
           "column": 58
         }
       ]
@@ -17811,7 +18752,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 978,
+          "line": 993,
           "column": 16
         }
       ]
@@ -17845,7 +18786,7 @@
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 443,
+          "line": 464,
           "column": 34
         },
         {
@@ -17874,7 +18815,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 158,
+          "line": 159,
           "column": 28
         }
       ]
@@ -17886,7 +18827,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 327,
+          "line": 493,
           "column": 22
         }
       ]
@@ -17922,7 +18863,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 452,
+          "line": 534,
           "column": 45
         },
         {
@@ -17951,12 +18892,12 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 159,
+          "line": 160,
           "column": 30
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 161,
+          "line": 162,
           "column": 75
         }
       ]
@@ -17975,6 +18916,18 @@
           "file": "features/settings/StorageSettingsCard.tsx",
           "line": 302,
           "column": 22
+        }
+      ]
+    },
+    "aa115b304c58c841": {
+      "source": "拉取实时汇率失败，已继续沿用当前汇率",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 148,
+          "column": 13
         }
       ]
     },
@@ -18035,8 +18988,20 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 755,
+          "line": 756,
           "column": 47
+        }
+      ]
+    },
+    "ab1c81979b7ae89f": {
+      "source": "未收到合法的 MCP initialize 握手响应，请核对传输类型",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 45,
+          "column": 14
         }
       ]
     },
@@ -18052,7 +19017,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 100,
+          "line": 105,
           "column": 9
         }
       ]
@@ -18177,7 +19142,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 219,
+          "line": 255,
           "column": 71
         },
         {
@@ -18194,7 +19159,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 685,
+          "line": 686,
           "column": 20
         }
       ]
@@ -18206,7 +19171,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 334,
+          "line": 556,
           "column": 29
         }
       ]
@@ -18259,7 +19224,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 554,
+          "line": 636,
           "column": 57
         }
       ]
@@ -18338,7 +19303,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 358,
+          "line": 374,
           "column": 22
         }
       ]
@@ -18362,7 +19327,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 106,
+          "line": 111,
           "column": 15
         }
       ]
@@ -18401,7 +19366,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 23,
+          "line": 26,
           "column": 35
         }
       ]
@@ -18495,7 +19460,7 @@
         },
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 280,
+          "line": 405,
           "column": 12
         },
         {
@@ -18510,12 +19475,12 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 228,
+          "line": 230,
           "column": 60
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 228,
+          "line": 230,
           "column": 135
         }
       ]
@@ -18659,18 +19624,6 @@
         }
       ]
     },
-    "b0895d3694991817": {
-      "source": "先看使用教程",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/ModelLibraryPage.tsx",
-          "line": 497,
-          "column": 112
-        }
-      ]
-    },
     "b097f1fe8c934e94": {
       "source": "外部 Agent 用量同步",
       "kind": "text",
@@ -18726,6 +19679,20 @@
           "file": "features/claude/claudeConnectionView.ts",
           "line": 267,
           "column": 29
+        }
+      ]
+    },
+    "b0e3d786063cdc99": {
+      "source": "{count} 天前更新",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 44,
+          "column": 10
         }
       ]
     },
@@ -18886,8 +19853,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 492,
-          "column": 53
+          "line": 500,
+          "column": 51
         }
       ]
     },
@@ -18898,7 +19865,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1197,
+          "line": 1211,
           "column": 30
         }
       ]
@@ -18932,7 +19899,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 456,
+          "line": 501,
           "column": 70
         }
       ]
@@ -18949,7 +19916,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 580,
+          "line": 594,
           "column": 51
         }
       ]
@@ -18990,7 +19957,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 223,
+          "line": 308,
           "column": 16
         }
       ]
@@ -19040,7 +20007,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 322,
+          "line": 323,
           "column": 28
         }
       ]
@@ -19124,7 +20091,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 252,
+          "line": 275,
           "column": 18
         }
       ]
@@ -19160,7 +20127,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 414,
+          "line": 435,
           "column": 26
         },
         {
@@ -19177,7 +20144,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 745,
+          "line": 746,
           "column": 15
         }
       ]
@@ -19189,8 +20156,20 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 681,
+          "line": 682,
           "column": 20
+        }
+      ]
+    },
+    "b4b536b7bc0996e5": {
+      "source": "仅看异常",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 529,
+          "column": 55
         }
       ]
     },
@@ -19201,7 +20180,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 223,
+          "line": 273,
           "column": 15
         }
       ]
@@ -19258,7 +20237,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 381,
+          "line": 402,
           "column": 22
         }
       ]
@@ -19270,7 +20249,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 482,
+          "line": 490,
           "column": 22
         }
       ]
@@ -19282,7 +20261,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 917,
+          "line": 920,
           "column": 17
         }
       ]
@@ -19330,7 +20309,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 609,
+          "line": 691,
           "column": 51
         }
       ]
@@ -19356,7 +20335,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 359,
+          "line": 375,
           "column": 24
         }
       ]
@@ -19386,8 +20365,20 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 229,
+          "line": 244,
           "column": 17
+        }
+      ]
+    },
+    "b71bccc2a86ff486": {
+      "source": "尚未自动同步",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 35,
+          "column": 12
         }
       ]
     },
@@ -19436,12 +20427,12 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 348,
+          "line": 349,
           "column": 75
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 324,
+          "line": 325,
           "column": 22
         },
         {
@@ -19483,12 +20474,12 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 319,
+          "line": 467,
           "column": 28
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 364,
+          "line": 380,
           "column": 18
         }
       ]
@@ -19514,6 +20505,20 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 210,
           "column": 24
+        }
+      ]
+    },
+    "b86631914f05c59a": {
+      "source": "远程服务返回异常状态（HTTP {status}）",
+      "kind": "template",
+      "placeholders": [
+        "status"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 42,
+          "column": 11
         }
       ]
     },
@@ -19553,7 +20558,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 434,
+          "line": 435,
           "column": 18
         },
         {
@@ -19578,7 +20583,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 609,
+          "line": 610,
           "column": 38
         },
         {
@@ -19646,7 +20651,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 182,
+          "line": 197,
           "column": 17
         }
       ]
@@ -19670,7 +20675,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 632,
+          "line": 714,
           "column": 18
         }
       ]
@@ -19684,7 +20689,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 325,
+          "line": 332,
           "column": 31
         }
       ]
@@ -19696,7 +20701,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 138,
+          "line": 139,
           "column": 38
         }
       ]
@@ -19766,7 +20771,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 378,
+          "line": 379,
           "column": 22
         }
       ]
@@ -19792,6 +20797,11 @@
           "file": "features/cursor/CommitSettingsCard.tsx",
           "line": 271,
           "column": 14
+        },
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 291,
+          "column": 22
         }
       ]
     },
@@ -19814,8 +20824,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 491,
-          "column": 54
+          "line": 499,
+          "column": 52
         }
       ]
     },
@@ -19838,8 +20848,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 107,
-          "column": 46
+          "line": 106,
+          "column": 44
         }
       ]
     },
@@ -19864,7 +20874,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 367,
+          "line": 383,
           "column": 42
         }
       ]
@@ -19915,7 +20925,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 392,
+          "line": 399,
           "column": 13
         }
       ]
@@ -19929,18 +20939,6 @@
           "file": "features/codex/codexConnectionView.ts",
           "line": 171,
           "column": 41
-        }
-      ]
-    },
-    "bb31c781faec9232": {
-      "source": "点「发现模型」拉取模型 ID",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/ModelLibraryPage.tsx",
-          "line": 492,
-          "column": 24
         }
       ]
     },
@@ -19982,7 +20980,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1018,
+          "line": 1033,
           "column": 26
         }
       ]
@@ -20051,6 +21049,18 @@
         }
       ]
     },
+    "bc484c4859e2da99": {
+      "source": "点击右上角「添加模型」填写接口地址与 API Key，Grok Build、Codex 和 Claude 都会共用它。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/ModelLibraryPage.tsx",
+          "line": 497,
+          "column": 24
+        }
+      ]
+    },
     "bcb7f9ea5643eb05": {
       "source": "请在桌面应用中打开日志目录",
       "kind": "text",
@@ -20058,7 +21068,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 1785,
+          "line": 1851,
           "column": 43
         }
       ]
@@ -20070,7 +21080,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 349,
+          "line": 434,
           "column": 21
         }
       ]
@@ -20151,8 +21161,22 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 556,
+          "line": 557,
           "column": 7
+        }
+      ]
+    },
+    "bd63ff766228c2f3": {
+      "source": "已连通 · {latency}",
+      "kind": "template",
+      "placeholders": [
+        "latency"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 67,
+          "column": 9
         }
       ]
     },
@@ -20199,8 +21223,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 242,
-          "column": 85
+          "line": 176,
+          "column": 87
         }
       ]
     },
@@ -20264,7 +21288,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 232,
+          "line": 282,
           "column": 38
         }
       ]
@@ -20292,12 +21316,12 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 585,
+          "line": 599,
           "column": 47
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 588,
+          "line": 602,
           "column": 44
         }
       ]
@@ -20357,7 +21381,7 @@
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 305,
+          "line": 320,
           "column": 37
         }
       ]
@@ -20422,7 +21446,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 693,
+          "line": 694,
           "column": 92
         },
         {
@@ -20439,8 +21463,8 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 493,
-          "column": 47
+          "line": 501,
+          "column": 45
         }
       ]
     },
@@ -20537,7 +21561,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 443,
+          "line": 488,
           "column": 45
         }
       ]
@@ -20583,7 +21607,7 @@
         },
         {
           "file": "features/home/HomePage.tsx",
-          "line": 694,
+          "line": 695,
           "column": 76
         }
       ]
@@ -20595,7 +21619,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 258,
+          "line": 303,
           "column": 11
         }
       ]
@@ -20732,7 +21756,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 632,
+          "line": 633,
           "column": 16
         }
       ]
@@ -20785,7 +21809,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 125,
+          "line": 130,
           "column": 28
         }
       ]
@@ -20799,7 +21823,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1143,
+          "line": 1158,
           "column": 23
         }
       ]
@@ -20900,7 +21924,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 313,
+          "line": 461,
           "column": 32
         }
       ]
@@ -20912,7 +21936,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1101,
+          "line": 1116,
           "column": 52
         }
       ]
@@ -20929,6 +21953,18 @@
         }
       ]
     },
+    "c50b5de976bf856d": {
+      "source": "需认证",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 334,
+          "column": 26
+        }
+      ]
+    },
     "c5169f023000510d": {
       "source": "全部停用",
       "kind": "text",
@@ -20936,7 +21972,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 269,
+          "line": 297,
           "column": 20
         }
       ]
@@ -20948,7 +21984,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 220,
+          "line": 270,
           "column": 13
         }
       ]
@@ -20960,8 +21996,22 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 232,
+          "line": 282,
           "column": 16
+        }
+      ]
+    },
+    "c6523a6f53f8dddb": {
+      "source": "按供应商分类折叠；单币种填写时自动按 1 USD = {rate} CNY 实时折算，可在右上角调整汇率或切换币种。",
+      "kind": "template",
+      "placeholders": [
+        "rate"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/PricingSettingsCard.tsx",
+          "line": 1200,
+          "column": 20
         }
       ]
     },
@@ -21032,7 +22082,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 158,
+          "line": 160,
           "column": 15
         }
       ]
@@ -21082,7 +22132,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 291,
+          "line": 439,
           "column": 12
         }
       ]
@@ -21132,7 +22182,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 121,
+          "line": 170,
           "column": 13
         }
       ]
@@ -21170,7 +22220,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 375,
+          "line": 376,
           "column": 70
         }
       ]
@@ -21182,7 +22232,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 569,
+          "line": 583,
           "column": 89
         }
       ]
@@ -21312,7 +22362,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 135,
+          "line": 136,
           "column": 38
         },
         {
@@ -21397,7 +22447,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 325,
+          "line": 326,
           "column": 45
         }
       ]
@@ -21423,7 +22473,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1217,
+          "line": 1231,
           "column": 24
         }
       ]
@@ -21486,7 +22536,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 570,
+          "line": 571,
           "column": 11
         }
       ]
@@ -21500,6 +22550,23 @@
           "file": "features/skills/SkillAddModal.tsx",
           "line": 230,
           "column": 30
+        }
+      ]
+    },
+    "cb62ebd689ee8f20": {
+      "source": "当前",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/UpdateCard.tsx",
+          "line": 343,
+          "column": 89
+        },
+        {
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 74,
+          "column": 70
         }
       ]
     },
@@ -21541,7 +22608,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 352,
+          "line": 353,
           "column": 17
         }
       ]
@@ -21558,7 +22625,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 564,
+          "line": 565,
           "column": 11
         }
       ]
@@ -21575,6 +22642,18 @@
         }
       ]
     },
+    "cbf2da97a149ecba": {
+      "source": "自动汇率",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 48,
+          "column": 54
+        }
+      ]
+    },
     "cc34125fc9f64ccf": {
       "source": "回到首页查看 Token 消耗、缓存命中与调用详情。",
       "kind": "text",
@@ -21582,7 +22661,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 689,
+          "line": 690,
           "column": 20
         }
       ]
@@ -21618,7 +22697,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 201,
+          "line": 203,
           "column": 29
         }
       ]
@@ -21714,7 +22793,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 501,
+          "line": 583,
           "column": 51
         }
       ]
@@ -21734,7 +22813,7 @@
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 327,
+          "line": 407,
           "column": 15
         }
       ]
@@ -21770,7 +22849,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 230,
+          "line": 280,
           "column": 16
         }
       ]
@@ -21799,6 +22878,18 @@
         }
       ]
     },
+    "ce8b1798aeba01f6": {
+      "source": "连接配置格式无效，请检查必填字段与请求头格式",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 23,
+          "column": 14
+        }
+      ]
+    },
     "cea1aafe9416de7b": {
       "source": "请求头",
       "kind": "text",
@@ -21816,7 +22907,7 @@
         },
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 23,
+          "line": 26,
           "column": 47
         }
       ]
@@ -21946,7 +23037,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 703,
+          "line": 704,
           "column": 16
         }
       ]
@@ -21958,7 +23049,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 331,
+          "line": 332,
           "column": 54
         }
       ]
@@ -22011,7 +23102,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 837,
+          "line": 838,
           "column": 26
         }
       ]
@@ -22100,7 +23191,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 299,
+          "line": 447,
           "column": 19
         }
       ]
@@ -22155,6 +23246,18 @@
         }
       ]
     },
+    "d240298597263245": {
+      "source": "已恢复忽略的 Skill 提示",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/skills/SkillsManagementPage.tsx",
+          "line": 171,
+          "column": 15
+        }
+      ]
+    },
     "d2579d80f68dd3ec": {
       "source": "最近 {count} 条实时记录，每 2 秒刷新",
       "kind": "template",
@@ -22164,7 +23267,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 466,
+          "line": 467,
           "column": 13
         }
       ]
@@ -22210,6 +23313,20 @@
         }
       ]
     },
+    "d2b3063e25fc3a9e": {
+      "source": "仅在首次未联网或缓存无效时使用，留空默认为 {rate}",
+      "kind": "template",
+      "placeholders": [
+        "rate"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 266,
+          "column": 21
+        }
+      ]
+    },
     "d2c7369bdaf2f46b": {
       "source": "本机代理",
       "kind": "text",
@@ -22246,7 +23363,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 193,
+          "line": 221,
           "column": 114
         }
       ]
@@ -22258,7 +23375,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 365,
+          "line": 410,
           "column": 20
         }
       ]
@@ -22269,9 +23386,28 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 544,
+          "column": 37
+        },
+        {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 386,
+          "line": 407,
           "column": 27
+        }
+      ]
+    },
+    "d30f51482eaea0f8": {
+      "source": "需认证 {count}",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 484,
+          "column": 50
         }
       ]
     },
@@ -22316,8 +23452,25 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 585,
+          "line": 599,
           "column": 29
+        }
+      ]
+    },
+    "d3a18faf1859f204": {
+      "source": "停止测试",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpFormModal.tsx",
+          "line": 436,
+          "column": 16
+        },
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 421,
+          "column": 19
         }
       ]
     },
@@ -22345,12 +23498,12 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 569,
+          "line": 583,
           "column": 1055
         },
         {
           "file": "shared/ui/Modal.tsx",
-          "line": 111,
+          "line": 112,
           "column": 192
         }
       ]
@@ -22389,12 +23542,12 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 356,
+          "line": 578,
           "column": 33
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 425,
+          "line": 446,
           "column": 23
         }
       ]
@@ -22406,7 +23559,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 324,
+          "line": 325,
           "column": 50
         }
       ]
@@ -22418,7 +23571,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 184,
+          "line": 185,
           "column": 21
         }
       ]
@@ -22461,6 +23614,23 @@
         }
       ]
     },
+    "d5061c58ddc3bb77": {
+      "source": "测试连通性",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 295,
+          "column": 41
+        },
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 426,
+          "column": 16
+        }
+      ]
+    },
     "d507652243a2151e": {
       "source": "显示敏感内容",
       "kind": "text",
@@ -22468,7 +23638,7 @@
       "refs": [
         {
           "file": "shared/ui/FormControls.tsx",
-          "line": 15,
+          "line": 23,
           "column": 95
         }
       ]
@@ -22499,8 +23669,20 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 268,
+          "line": 269,
           "column": 71
+        }
+      ]
+    },
+    "d52b299c0e1bdf5f": {
+      "source": "保存汇率设置失败，请稍后重试",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 164,
+          "column": 17
         }
       ]
     },
@@ -22530,7 +23712,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 277,
+          "line": 278,
           "column": 43
         },
         {
@@ -22547,7 +23729,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 136,
+          "line": 185,
           "column": 45
         }
       ]
@@ -22559,7 +23741,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 400,
+          "line": 482,
           "column": 51
         },
         {
@@ -22739,7 +23921,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 457,
+          "line": 502,
           "column": 44
         }
       ]
@@ -22754,7 +23936,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 240,
+          "line": 241,
           "column": 28
         }
       ]
@@ -22768,7 +23950,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 832,
+          "line": 835,
           "column": 17
         }
       ]
@@ -22795,7 +23977,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 582,
+          "line": 596,
           "column": 29
         }
       ]
@@ -22834,7 +24016,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 323,
+          "line": 368,
           "column": 15
         }
       ]
@@ -22874,7 +24056,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 223,
+          "line": 225,
           "column": 48
         }
       ]
@@ -22966,7 +24148,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 231,
+          "line": 281,
           "column": 16
         }
       ]
@@ -22978,7 +24160,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 363,
+          "line": 364,
           "column": 16
         }
       ]
@@ -23002,7 +24184,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 834,
+          "line": 835,
           "column": 25
         }
       ]
@@ -23040,7 +24222,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 357,
+          "line": 421,
           "column": 9
         }
       ]
@@ -23105,7 +24287,7 @@
         },
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 325,
+          "line": 332,
           "column": 78
         }
       ]
@@ -23134,6 +24316,18 @@
         }
       ]
     },
+    "dbbd7c21c8d1b6cf": {
+      "source": "将下载并安装插件运行时，下载完成后会自动校验文件完整性。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 204,
+          "column": 13
+        }
+      ]
+    },
     "dbfa94d00b890cba": {
       "source": "默认由客户端决定",
       "kind": "text",
@@ -23141,7 +24335,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 483,
+          "line": 565,
           "column": 34
         }
       ]
@@ -23205,7 +24399,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 219,
+          "line": 242,
           "column": 16
         }
       ]
@@ -23253,7 +24447,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1090,
+          "line": 1105,
           "column": 22
         }
       ]
@@ -23316,7 +24510,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 381,
+          "line": 382,
           "column": 28
         }
       ]
@@ -23328,7 +24522,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 140,
+          "line": 141,
           "column": 61
         }
       ]
@@ -23371,7 +24565,7 @@
         },
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 347,
+          "line": 348,
           "column": 18
         },
         {
@@ -23400,7 +24594,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 330,
+          "line": 345,
           "column": 27
         }
       ]
@@ -23424,7 +24618,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 139,
+          "line": 140,
           "column": 30
         }
       ]
@@ -23440,7 +24634,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 175,
+          "line": 190,
           "column": 17
         }
       ]
@@ -23454,7 +24648,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 421,
+          "line": 422,
           "column": 35
         }
       ]
@@ -23471,15 +24665,15 @@
         }
       ]
     },
-    "de2e338896dd1ec6": {
-      "source": "这些客户端默认只使用厂商模型。本应用在本机接住模型请求，用你配置的模型回答；登录、账号、遥测这些请求原样转发，厂商登录照常可用。三个接入模块各自独立，共用同一份模型库与统计数据。",
+    "de32e20193ad1042": {
+      "source": "知道了",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/tutorial/TutorialPage.tsx",
-          "line": 124,
-          "column": 13
+          "file": "features/settings/WhatsNewDialog.tsx",
+          "line": 53,
+          "column": 20
         }
       ]
     },
@@ -23490,7 +24684,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 381,
+          "line": 426,
           "column": 71
         }
       ]
@@ -23649,7 +24843,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 474,
+          "line": 475,
           "column": 16
         }
       ]
@@ -23683,7 +24877,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 181,
+          "line": 182,
           "column": 19
         }
       ]
@@ -23724,7 +24918,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 387,
+          "line": 388,
           "column": 20
         }
       ]
@@ -23748,7 +24942,7 @@
       "refs": [
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 184,
+          "line": 212,
           "column": 68
         },
         {
@@ -23767,6 +24961,18 @@
           "file": "features/calls/CallFacts.tsx",
           "line": 104,
           "column": 46
+        }
+      ]
+    },
+    "dfec7575f27cb1cb": {
+      "source": "运行时版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 207,
+          "column": 18
         }
       ]
     },
@@ -23844,7 +25050,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 583,
+          "line": 665,
           "column": 20
         }
       ]
@@ -23856,7 +25062,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 382,
+          "line": 383,
           "column": 34
         }
       ]
@@ -23882,7 +25088,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1154,
+          "line": 1169,
           "column": 25
         }
       ]
@@ -23942,7 +25148,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 411,
+          "line": 418,
           "column": 79
         }
       ]
@@ -23968,6 +25174,18 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 260,
           "column": 46
+        }
+      ]
+    },
+    "e1d83f877f7f4b7a": {
+      "source": "优化",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/whatsNew.ts",
+          "line": 115,
+          "column": 14
         }
       ]
     },
@@ -24045,7 +25263,7 @@
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 468,
+          "line": 489,
           "column": 12
         }
       ]
@@ -24125,7 +25343,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 243,
+          "line": 250,
           "column": 23
         }
       ]
@@ -24209,7 +25427,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 754,
+          "line": 755,
           "column": 18
         }
       ]
@@ -24233,7 +25451,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 746,
+          "line": 747,
           "column": 112
         }
       ]
@@ -24301,6 +25519,18 @@
         }
       ]
     },
+    "e4eec0c73df7fdaf": {
+      "source": "在线自动同步",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 239,
+          "column": 53
+        }
+      ]
+    },
     "e4efad3efb956ac8": {
       "source": "「概览」每 2 秒自动刷新最近调用，区间统计每 30 秒自动刷新；「调用」每 2 秒自动刷新；其他页面在打开或切回时更新。看到「服务未连接」说明本地管理服务没起来，先重启应用。",
       "kind": "text",
@@ -24320,7 +25550,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 400,
+          "line": 401,
           "column": 49
         }
       ]
@@ -24332,8 +25562,8 @@
       "refs": [
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
-          "line": 110,
-          "column": 111
+          "line": 109,
+          "column": 109
         }
       ]
     },
@@ -24399,7 +25629,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 122,
+          "line": 171,
           "column": 13
         }
       ]
@@ -24437,7 +25667,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 246,
+          "line": 247,
           "column": 36
         }
       ]
@@ -24542,7 +25772,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 402,
+          "line": 403,
           "column": 39
         },
         {
@@ -24613,7 +25843,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 726,
+          "line": 729,
           "column": 9
         }
       ]
@@ -24625,7 +25855,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 122,
+          "line": 127,
           "column": 28
         },
         {
@@ -24863,7 +26093,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 231,
+          "line": 316,
           "column": 16
         }
       ]
@@ -24889,6 +26119,18 @@
           "file": "features/claude/ClaudeDesktopTab.tsx",
           "line": 163,
           "column": 22
+        }
+      ]
+    },
+    "ea59fee3222afaee": {
+      "source": "服务端可达，当前凭据无权访问",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 39,
+          "column": 11
         }
       ]
     },
@@ -24923,7 +26165,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 139,
+          "line": 144,
           "column": 24
         }
       ]
@@ -24978,7 +26220,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 805,
+          "line": 806,
           "column": 47
         }
       ]
@@ -25002,8 +26244,8 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 308,
-          "column": 20
+          "line": 327,
+          "column": 36
         }
       ]
     },
@@ -25014,7 +26256,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 395,
+          "line": 440,
           "column": 51
         }
       ]
@@ -25026,7 +26268,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 252,
+          "line": 288,
           "column": 11
         }
       ]
@@ -25050,22 +26292,8 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 285,
+          "line": 300,
           "column": 15
-        }
-      ]
-    },
-    "ec783c55ddb2f778": {
-      "source": "按供应商分类折叠；单币种填写时自动按 1 USD = {rate} CNY 实时折算，支持右上角切换人民币与美元。",
-      "kind": "template",
-      "placeholders": [
-        "rate"
-      ],
-      "refs": [
-        {
-          "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 1186,
-          "column": 20
         }
       ]
     },
@@ -25078,7 +26306,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 133,
+          "line": 134,
           "column": 23
         }
       ]
@@ -25102,7 +26330,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 227,
+          "line": 263,
           "column": 70
         }
       ]
@@ -25140,7 +26368,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 609,
+          "line": 610,
           "column": 26
         },
         {
@@ -25157,7 +26385,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 684,
+          "line": 685,
           "column": 22
         }
       ]
@@ -25181,12 +26409,12 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 144,
+          "line": 145,
           "column": 69
         },
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 136,
+          "line": 144,
           "column": 49
         },
         {
@@ -25289,6 +26517,20 @@
         }
       ]
     },
+    "ee5f17a9444a4cd6": {
+      "source": "服务端可达（HTTP {status}），需要客户端登录或配置认证头",
+      "kind": "template",
+      "placeholders": [
+        "status"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 34,
+          "column": 11
+        }
+      ]
+    },
     "ee865a65727acf14": {
       "source": "模型已就绪。安装一次本地证书，Grok Build 的请求才能安全经过本机代理。",
       "kind": "text",
@@ -25308,7 +26550,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 640,
+          "line": 654,
           "column": 78
         }
       ]
@@ -25337,7 +26579,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 371,
+          "line": 372,
           "column": 16
         }
       ]
@@ -25391,7 +26633,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 475,
+          "line": 496,
           "column": 75
         }
       ]
@@ -25405,6 +26647,21 @@
           "file": "features/mcp/mcpDraft.ts",
           "line": 104,
           "column": 20
+        }
+      ]
+    },
+    "efedc16eae632e5b": {
+      "source": "已取消测试（已完成 {done}/{total}）",
+      "kind": "template",
+      "placeholders": [
+        "done",
+        "total"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 98,
+          "column": 15
         }
       ]
     },
@@ -25427,7 +26684,7 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 348,
+          "line": 349,
           "column": 14
         }
       ]
@@ -25439,7 +26696,7 @@
       "refs": [
         {
           "file": "features/mcp/McpFormModal.tsx",
-          "line": 320,
+          "line": 384,
           "column": 16
         }
       ]
@@ -25453,6 +26710,18 @@
           "file": "features/harness/harnessErrorText.ts",
           "line": 45,
           "column": 102
+        }
+      ]
+    },
+    "f05ab5db5bc25a51": {
+      "source": "服务进程启动后提前退出，请检查命令参数或依赖是否完整",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/connectivityText.ts",
+          "line": 19,
+          "column": 14
         }
       ]
     },
@@ -25520,7 +26789,7 @@
       "refs": [
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 129,
+          "line": 131,
           "column": 13
         }
       ]
@@ -25573,7 +26842,7 @@
       "refs": [
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 353,
+          "line": 438,
           "column": 25
         }
       ]
@@ -25638,7 +26907,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 256,
+          "line": 263,
           "column": 15
         }
       ]
@@ -25684,7 +26953,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 277,
+          "line": 278,
           "column": 91
         },
         {
@@ -25701,17 +26970,17 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 143,
+          "line": 145,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 144,
+          "line": 146,
           "column": 34
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 144,
+          "line": 146,
           "column": 70
         },
         {
@@ -25731,7 +27000,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 354,
+          "line": 355,
           "column": 19
         }
       ]
@@ -25781,7 +27050,7 @@
       "refs": [
         {
           "file": "features/calls/CallsPage.tsx",
-          "line": 409,
+          "line": 410,
           "column": 20
         }
       ]
@@ -25793,8 +27062,22 @@
       "refs": [
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 141,
+          "line": 142,
           "column": 63
+        }
+      ]
+    },
+    "f4a8d1894dc28c10": {
+      "source": "未配置自定义值，当前使用默认参考值 {rate}",
+      "kind": "template",
+      "placeholders": [
+        "rate"
+      ],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 117,
+          "column": 12
         }
       ]
     },
@@ -25962,6 +27245,23 @@
         }
       ]
     },
+    "f66e8279fea22773": {
+      "source": "汇率来源",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 211,
+          "column": 27
+        },
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 214,
+          "column": 24
+        }
+      ]
+    },
     "f69273dbbebfb3a1": {
       "source": "格式化",
       "kind": "text",
@@ -25974,6 +27274,20 @@
         }
       ]
     },
+    "f6a085ab12b2c66e": {
+      "source": "全部 {count} 个已启用 MCP 服务连通正常，均已完成 initialize 握手。",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 517,
+          "column": 27
+        }
+      ]
+    },
     "f6dc1b1641600dd0": {
       "source": "正在导入…",
       "kind": "text",
@@ -25981,7 +27295,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 355,
+          "line": 400,
           "column": 32
         }
       ]
@@ -26017,12 +27331,12 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 348,
+          "line": 570,
           "column": 27
         },
         {
           "file": "features/skills/SkillsManagementPage.tsx",
-          "line": 417,
+          "line": 438,
           "column": 17
         }
       ]
@@ -26046,12 +27360,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 158,
+          "line": 182,
           "column": 16
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 177,
+          "line": 179,
           "column": 14
         },
         {
@@ -26068,7 +27382,7 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 831,
+          "line": 832,
           "column": 38
         },
         {
@@ -26085,7 +27399,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 314,
+          "line": 462,
           "column": 34
         }
       ]
@@ -26157,7 +27471,7 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 183,
+          "line": 184,
           "column": 21
         }
       ]
@@ -26220,7 +27534,7 @@
         },
         {
           "file": "features/extensions/ToolMatrix.tsx",
-          "line": 184,
+          "line": 212,
           "column": 79
         },
         {
@@ -26325,7 +27639,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 386,
+          "line": 431,
           "column": 54
         }
       ]
@@ -26376,7 +27690,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 182,
+          "line": 232,
           "column": 20
         },
         {
@@ -26393,18 +27707,34 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 236,
-          "column": 77
+          "line": 285,
+          "column": 75
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 449,
+          "line": 494,
           "column": 76
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 302,
+          "line": 382,
           "column": 25
+        }
+      ]
+    },
+    "faeaa5e010396f5e": {
+      "source": "连通性测试完成：已连通 {ok}，需认证 {auth}，失败 {failed}",
+      "kind": "template",
+      "placeholders": [
+        "ok",
+        "auth",
+        "failed"
+      ],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 88,
+          "column": 11
         }
       ]
     },
@@ -26415,7 +27745,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 488,
+          "line": 496,
           "column": 18
         }
       ]
@@ -26427,22 +27757,22 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 98,
+          "line": 103,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 242,
-          "column": 21
+          "line": 176,
+          "column": 23
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 217,
+          "line": 253,
           "column": 73
         },
         {
           "file": "features/settings/UpdateCard.tsx",
-          "line": 347,
+          "line": 432,
           "column": 19
         }
       ]
@@ -26458,6 +27788,18 @@
           "file": "features/models/CursorModelEditor.tsx",
           "line": 238,
           "column": 22
+        }
+      ]
+    },
+    "fb43212daedbebb2": {
+      "source": "始终使用手动输入的固定汇率",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/pricing/ExchangeRateModal.tsx",
+          "line": 225,
+          "column": 24
         }
       ]
     },
@@ -26528,12 +27870,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 216,
+          "line": 266,
           "column": 9
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 464,
+          "line": 509,
           "column": 29
         }
       ]
@@ -26663,7 +28005,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 355,
+          "line": 400,
           "column": 45
         }
       ]
@@ -26716,7 +28058,7 @@
       "refs": [
         {
           "file": "features/models/ModelLibraryPage.tsx",
-          "line": 565,
+          "line": 579,
           "column": 17
         }
       ]
@@ -26757,12 +28099,12 @@
       "refs": [
         {
           "file": "features/home/HomePage.tsx",
-          "line": 805,
+          "line": 806,
           "column": 32
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 120,
+          "line": 122,
           "column": 14
         },
         {
@@ -26801,7 +28143,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 193,
+          "line": 195,
           "column": 14
         },
         {
@@ -26820,7 +28162,7 @@
       "refs": [
         {
           "file": "features/mcp/McpManagementPage.tsx",
-          "line": 323,
+          "line": 471,
           "column": 22
         }
       ]
@@ -26898,7 +28240,7 @@
         },
         {
           "file": "features/settings/PricingSettingsCard.tsx",
-          "line": 997,
+          "line": 1012,
           "column": 31
         },
         {
@@ -26910,6 +28252,18 @@
           "file": "features/settings/VisionSettingsCard.tsx",
           "line": 93,
           "column": 100
+        }
+      ]
+    },
+    "ff7c36eeaf99fc5a": {
+      "source": "已同步到工具（未检测连通性）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mcp/McpManagementPage.tsx",
+          "line": 356,
+          "column": 67
         }
       ]
     },
